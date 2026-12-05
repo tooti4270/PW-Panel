@@ -1,6 +1,70 @@
 package model
 
-import "slices"
+import (
+	"encoding/json"
+	"slices"
+)
+
+// UnmarshalJSON accepts, in addition to this panel's WireGuard client shape
+// (privateKey/publicKey/preSharedKey/allowedIPs/wireguardDevices), the
+// legacy fork shape a migrated database carries: privKey/pubKey/psk on the
+// client, a flat addresses[] list, and a devices[] list of
+// {privKey, pubKey, psk} entries paired by index with addresses[]. In the
+// legacy shape the client's own keys duplicate devices[0]; the first address
+// therefore becomes the primary device's AllowedIPs and the remaining
+// devices become additional WireguardDevices, so no peer is lost or doubled.
+func (c *Client) UnmarshalJSON(data []byte) error {
+	type clientAlias Client
+	var alias clientAlias
+	if err := json.Unmarshal(data, &alias); err != nil {
+		return err
+	}
+	*c = Client(alias)
+
+	var legacy struct {
+		PrivKey   string   `json:"privKey"`
+		PubKey    string   `json:"pubKey"`
+		Psk       string   `json:"psk"`
+		Addresses []string `json:"addresses"`
+		Devices   []struct {
+			PrivKey string `json:"privKey"`
+			PubKey  string `json:"pubKey"`
+			Psk     string `json:"psk"`
+		} `json:"devices"`
+	}
+	if err := json.Unmarshal(data, &legacy); err != nil {
+		return nil // legacy shape is best-effort; the modern shape already parsed
+	}
+	if c.PrivateKey == "" {
+		c.PrivateKey = legacy.PrivKey
+	}
+	if c.PublicKey == "" {
+		c.PublicKey = legacy.PubKey
+	}
+	if c.PreSharedKey == "" {
+		c.PreSharedKey = legacy.Psk
+	}
+	if len(c.AllowedIPs) == 0 && len(legacy.Addresses) > 0 {
+		c.AllowedIPs = []string{legacy.Addresses[0]}
+	}
+	if len(c.WireguardDevices) == 0 && len(legacy.Devices) > 1 {
+		devices := make([]WireguardDevice, 0, len(legacy.Devices)-1)
+		for i, d := range legacy.Devices[1:] {
+			device := WireguardDevice{
+				Enable:       true,
+				PrivateKey:   d.PrivKey,
+				PublicKey:    d.PubKey,
+				PreSharedKey: d.Psk,
+			}
+			if idx := i + 1; idx < len(legacy.Addresses) {
+				device.AllowedIPs = []string{legacy.Addresses[idx]}
+			}
+			devices = append(devices, device)
+		}
+		c.WireguardDevices = devices
+	}
+	return nil
+}
 
 const (
 	DefaultWireguardDeviceLimit = 5

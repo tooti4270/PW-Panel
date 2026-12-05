@@ -219,6 +219,20 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 		if inbound.Protocol == model.MTProto || inbound.Protocol == model.AmneziaWG || inbound.Protocol == model.TUIC {
 			continue
 		}
+		// Inbounds whose protocol this panel version does not know (e.g. rows
+		// migrated from a fork build that served extra protocols through
+		// sidecars/daemons) must not reach the core: Xray rejects the whole
+		// config for one unknown protocol, taking every healthy inbound down
+		// with it. Skip them with a warning instead — the rows stay in the DB
+		// untouched and light up once the protocol is supported.
+		switch inbound.Protocol {
+		case model.VMESS, model.VLESS, model.Tunnel, model.HTTP, model.Trojan,
+			model.Shadowsocks, model.Mixed, model.WireGuard, model.Hysteria,
+			model.MASQUE, model.Protocol("tun"), model.Protocol("socks"):
+		default:
+			logger.Warningf("Inbound %q: skipping protocol %q in Xray config — not supported by this panel version (migrated row kept inert)", inbound.Tag, inbound.Protocol)
+			continue
+		}
 		if err := normalizeVlessFallbacks(inbound); err != nil {
 			return nil, err
 		}

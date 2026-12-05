@@ -204,6 +204,40 @@ func instanceFromInbound(ib *model.Inbound, includeDisabled bool) (Instance, boo
 		}
 	}
 
+	// Migration fallback: panels migrated from xray-shaped storage (stock v2
+	// and forks) keep the TUIC certificate in streamSettings.tlsSettings
+	// .certificates[0] instead of settings.certificate/private_key, and use
+	// camelCase keys (congestionControl, zeroRttHandshake, authTimeout).
+	// Adopt those shapes when the native fields are absent so a migrated
+	// TUIC inbound starts instead of failing with "certificate missing".
+	if cert == "" || key == "" {
+		if c, k := tuicCertFromStreamSettings(ib.StreamSettings); c != "" && k != "" {
+			if cert == "" {
+				cert = c
+			}
+			if key == "" {
+				key = k
+			}
+		}
+	}
+	var legacy struct {
+		CongestionControl string `json:"congestionControl"`
+		ZeroRTTHandshake  *bool  `json:"zeroRttHandshake"`
+		AuthTimeout       int    `json:"authTimeout"`
+	}
+	if ib.Settings != "" {
+		_ = json.Unmarshal([]byte(ib.Settings), &legacy)
+	}
+	if cc == "" && legacy.CongestionControl != "" {
+		cc = legacy.CongestionControl
+	}
+	if parsed.ZeroRTTHandshake == nil && parsed.Server == nil && legacy.ZeroRTTHandshake != nil {
+		zeroRtt = *legacy.ZeroRTTHandshake
+	}
+	if authTimeout == 0 && legacy.AuthTimeout > 0 {
+		authTimeout = legacy.AuthTimeout
+	}
+
 	if normalized, err := NormalizeCongestionControl(cc); err == nil {
 		cc = normalized
 	} else {
@@ -268,6 +302,58 @@ func instanceFromInbound(ib *model.Inbound, includeDisabled bool) (Instance, boo
 		SNI:                   sni,
 		Clients:               clients,
 	}, true
+}
+
+// tuicCertFromStreamSettings extracts the first TLS certificate/key pair
+// from xray-shaped streamSettings (tlsSettings.certificates[0]). The entry
+// holds either inline PEM lines ("certificate"/"key" as a string or a list
+// of lines) or file paths ("certificateFile"/"keyFile"), which are passed
+// through for loadCertificate to read.
+func tuicCertFromStreamSettings(streamSettings string) (string, string) {
+	if strings.TrimSpace(streamSettings) == "" {
+		return "", ""
+	}
+	var stream struct {
+		TLSSettings struct {
+			Certificates []struct {
+				Certificate     json.RawMessage `json:"certificate"`
+				Key             json.RawMessage `json:"key"`
+				CertificateFile string          `json:"certificateFile"`
+				KeyFile         string          `json:"keyFile"`
+			} `json:"certificates"`
+		} `json:"tlsSettings"`
+	}
+	if err := json.Unmarshal([]byte(streamSettings), &stream); err != nil {
+		return "", ""
+	}
+	if len(stream.TLSSettings.Certificates) == 0 {
+		return "", ""
+	}
+	entry := stream.TLSSettings.Certificates[0]
+	cert := pemFromRaw(entry.Certificate)
+	key := pemFromRaw(entry.Key)
+	if cert == "" {
+		cert = entry.CertificateFile
+	}
+	if key == "" {
+		key = entry.KeyFile
+	}
+	return cert, key
+}
+
+func pemFromRaw(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var single string
+	if err := json.Unmarshal(raw, &single); err == nil {
+		return single
+	}
+	var lines []string
+	if err := json.Unmarshal(raw, &lines); err == nil && len(lines) > 0 {
+		return strings.Join(lines, "\n") + "\n"
+	}
+	return ""
 }
 
 func NormalizeCongestionControl(value string) (string, error) {

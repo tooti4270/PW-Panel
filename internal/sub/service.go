@@ -1,6 +1,7 @@
 package sub
 
 import (
+	"crypto/ecdh"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -2242,6 +2243,18 @@ func applyShareRealityParams(stream map[string]any, params map[string]string, cl
 		if pbkValue, ok := searchKey(realitySettings, "publicKey"); ok {
 			params["pbk"], _ = pbkValue.(string)
 		}
+		if params["pbk"] == "" {
+			// Migrated (stock v2 / fork) inbounds store only the REALITY
+			// private key; without a derived pbk the share link is unusable
+			// (clients reject an empty REALITY public key). Derive it.
+			if privValue, ok := searchKey(realitySetting, "privateKey"); ok {
+				if priv, _ := privValue.(string); priv != "" {
+					if pbk := deriveRealityPublicKey(priv); pbk != "" {
+						params["pbk"] = pbk
+					}
+				}
+			}
+		}
 		if sidValue, ok := searchKey(realitySetting, "shortIds"); ok {
 			if shortIds, _ := sidValue.([]any); len(shortIds) > 0 {
 				params["sid"], _ = shortIds[random.Num(len(shortIds))].(string)
@@ -2759,6 +2772,29 @@ func (s *SubService) statsByEmailFromDB(email string) (xray.ClientTraffic, bool)
 	}
 	s.statsByEmail[email] = row
 	return row, true
+}
+
+// deriveRealityPublicKey computes the X25519 public key (base64 URL, no
+// padding — the form xray prints and clients accept as pbk) for a REALITY
+// private key stored in an inbound's realitySettings. Returns "" when the
+// input is not a decodable 32-byte X25519 private key.
+func deriveRealityPublicKey(priv string) string {
+	var raw []byte
+	var err error
+	for _, enc := range []*base64.Encoding{base64.RawURLEncoding, base64.URLEncoding, base64.RawStdEncoding, base64.StdEncoding} {
+		if raw, err = enc.DecodeString(strings.TrimSpace(priv)); err == nil && len(raw) == 32 {
+			break
+		}
+		raw = nil
+	}
+	if len(raw) != 32 {
+		return ""
+	}
+	privKey, err := ecdh.X25519().NewPrivateKey(raw)
+	if err != nil {
+		return ""
+	}
+	return base64.RawURLEncoding.EncodeToString(privKey.PublicKey().Bytes())
 }
 
 func searchKey(data any, key string) (any, bool) {
