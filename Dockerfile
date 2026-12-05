@@ -64,7 +64,7 @@ RUN chmod +x \
   /app/pw-panel \
   /usr/bin/pw-panel
 
-ENV XUI_IN_DOCKER="true"
+ENV PWPANEL_IN_DOCKER="true"
 ENV XUI_MAIN_FOLDER="/app"
 ENV XUI_ENABLE_FAIL2BAN="true"
 ENV XUI_DB_TYPE=""

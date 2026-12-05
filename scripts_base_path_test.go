@@ -138,9 +138,9 @@ fail2ban_mode=install
 		}
 	}
 	if continueSetup {
-		parent := "update_x-ui"
+		parent := "update_pw-panel"
 		if script == "install.sh" {
-			parent = "install_x-ui"
+			parent = "install_pw-panel"
 		}
 		body := scriptFunction(t, script, parent)
 		startCall := function

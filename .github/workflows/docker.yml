@@ -24,7 +24,6 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: |
-            hsanaeii/PW-Panel
             ghcr.io/tooti4270/pw-panel
           tags: |
             type=ref,event=branch

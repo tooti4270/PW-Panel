@@ -1,6 +1,6 @@
-# 3x-ui threat model
+# PW-Panel threat model
 
-3x-ui is a self-hosted web control panel for Xray-core. One Go binary stores
+PW-Panel is a self-hosted web control panel for Xray-core. One Go binary stores
 inbounds, clients and settings in SQLite (default) or PostgreSQL, renders an
 Xray JSON config from that state, supervises Xray-core and the `mtg-multi`
 MTProto sidecar as child processes, runs AmneziaWG and TUIC servers in-process,
@@ -56,7 +56,7 @@ responses for limited tokens, or node sync payloads.
 
 ## How to exercise it
 
-- Checkout at `/src`; the panel binary is `/usr/local/bin/x-ui` (debug build),
+- Checkout at `/src`; the panel binary is `/usr/local/bin/pw-panel` (debug build),
   Xray-core is `/usr/local/bin/xray`, and the sidecars and geo files are in
   `/src/build/bin`.
 - Go tests: `cd /src && go test -count=1 ./...`. Real-DB helpers live in
@@ -64,13 +64,13 @@ responses for limited tokens, or node sync payloads.
   `initSubDB(t)` is the template for subscription tests. `httptest` is used
   for HTTP. `XRAY_E2E_BINARY` is set, so the xray gRPC end-to-end tests run.
 - Master + node end to end:
-  `go build -o /tmp/x-ui . && XUI_NODE_E2E_BINARY=/tmp/x-ui go test -count=1 -v ./internal/nodee2e/`.
+  `go build -o /tmp/pw-panel . && PWPANEL_NODE_E2E_BINARY=/tmp/pw-panel go test -count=1 -v ./internal/nodee2e/`.
 - Fuzz targets: `FuzzParseLink`, `FuzzDecodeCertPin` (`go test -fuzz=...`).
 - Frontend: `cd /src/frontend && npx vitest run --project unit --project components`.
   The Storybook browser project needs Chromium and is not provisioned.
 - Running a live panel: `XUI_DB_FOLDER=/tmp/xui XUI_LOG_FOLDER=/tmp/xui
-  XUI_BIN_FOLDER=/src/build/bin x-ui` (logs a generated username and password on
-  first start; `x-ui setting -h` changes port, base path and credentials).
+  XUI_BIN_FOLDER=/src/build/bin pw-panel` (logs a generated username and password on
+  first start; `pw-panel setting -h` changes port, base path and credentials).
 - Baseline logs from the image build: `/src/.oss-scanner-go-test.log` and
   `/src/.oss-scanner-vitest.log`. A built image does not prove the tests passed.
 - PostgreSQL is not installed: tests gated on `XUI_TEST_PG_DSN` skip, so a
@@ -109,8 +109,8 @@ test that fails without the fix. Merge findings sharing one root cause.
 - Anything requiring the admin account or an admin-scope token, including
   admin-supplied Xray config, custom geo files, panel update and DB import.
 - Vulnerabilities inside Xray-core, mtg-multi, amneziawg-go or other
-  dependencies, unless 3x-ui itself makes them reachable in a way upstream
-  does not; report the 3x-ui path.
+  dependencies, unless PW-Panel itself makes them reachable in a way upstream
+  does not; report the PW-Panel path.
 - `skip` TLS mode accepting any node certificate: it is an explicit,
   documented opt-out.
 - The `docs/` site, `tools/`, install scripts and CI workflows.
