@@ -115,6 +115,35 @@ type Inbound struct {
 
 	DisableFlow bool `json:"disableFlow" form:"disableFlow" gorm:"column:disable_flow;default:false" example:"false"`
 
+	// §10 traffic weighting (fork trafficmultiplier.go composition):
+	// Coefficient is the flat per-inbound weight (0.01–100, default 1)
+	// applied to the RAW traffic delta FIRST; the threshold multiplier
+	// (TrafficMultiplier* — bytes past TrafficMultiplierAfter bill at
+	// TrafficMultiplier×) evaluates on the coefficient-scaled figure.
+	// Downstream, the §3 node multiplier has already scaled agent-reported
+	// deltas before they reach the fold, and §7a silo coefficients charge
+	// on top of the billed counters — each layer applies exactly once.
+	Coefficient             float64 `json:"coefficient" form:"coefficient" gorm:"column:coefficient;default:1" example:"1"`
+	TrafficMultiplierEnable bool    `json:"trafficMultiplierEnable" form:"trafficMultiplierEnable" gorm:"column:traffic_multiplier_enable;default:false"`
+	TrafficMultiplierAfter  int64   `json:"trafficMultiplierAfter" form:"trafficMultiplierAfter" gorm:"column:traffic_multiplier_after;default:0"`
+	TrafficMultiplier       float64 `json:"trafficMultiplier" form:"trafficMultiplier" gorm:"column:traffic_multiplier;default:0"`
+
+	// §10 inbound-level speed-limit defaults (fork speedlimit.go): the
+	// per-client document rates resolve as client override (Client.
+	// SpeedLimitDown/Up, >0 wins) else these inbound defaults when
+	// SpeedLimitEnable is set. Rates are KB/s per direction;
+	// SpeedLimitSeparate=false mirrors the down rate onto up;
+	// SpeedLimitAfter (bytes of cumulative usage) arms the limit.
+	SpeedLimitEnable   bool  `json:"speedLimitEnable" form:"speedLimitEnable" gorm:"column:speed_limit_enable;default:false"`
+	SpeedLimitSeparate bool  `json:"speedLimitSeparate" form:"speedLimitSeparate" gorm:"column:speed_limit_separate;default:false"`
+	SpeedLimitDown     int   `json:"speedLimitDown" form:"speedLimitDown" gorm:"column:inbound_speed_limit_down;default:0"`
+	SpeedLimitUp       int   `json:"speedLimitUp" form:"speedLimitUp" gorm:"column:inbound_speed_limit_up;default:0"`
+	SpeedLimitAfter    int64 `json:"speedLimitAfter" form:"speedLimitAfter" gorm:"column:speed_limit_after;default:0"`
+
+	// OutboundBinding is the inbound's "Exit via" outbound tag (§10),
+	// DERIVED from the Xray template's routing rules — never persisted.
+	OutboundBinding string `json:"outboundBinding,omitempty" gorm:"-"`
+
 	// OriginNodeGuid is the panelGuid of the node that physically hosts this
 	// inbound, propagated up across hops (#4983). Empty for an inbound that
 	// lives on this panel's own xray; set to the originating node's GUID when
@@ -1417,6 +1446,13 @@ type Host struct {
 	// "sticky" (FNV pick of client identity + host id + TTL bucket).
 	RotationMode       string `json:"rotationMode" form:"rotationMode" gorm:"column:rotation_mode;default:''" validate:"omitempty,oneof=random sticky" example:"sticky"`
 	RotationTTLMinutes int    `json:"rotationTtlMinutes" form:"rotationTtlMinutes" gorm:"column:rotation_ttl_minutes;default:0" example:"60"`
+
+	// §10 per-host whole-document template pins (§6 resolution): a pin
+	// wins over the global per-format template for documents delivered
+	// through this host alone (fork hostPinnedTemplate semantics).
+	ClashTemplate   string `json:"clashTemplate" form:"clashTemplate" gorm:"type:text;column:clash_template"`
+	SingboxTemplate string `json:"singboxTemplate" form:"singboxTemplate" gorm:"type:text;column:singbox_template"`
+	JsonTemplate    string `json:"jsonTemplate" form:"jsonTemplate" gorm:"type:text;column:json_template"`
 
 	NodeGuids []string `json:"nodeGuids,omitempty" form:"nodeGuids" gorm:"serializer:json;column:node_guids"`
 

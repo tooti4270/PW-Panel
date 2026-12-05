@@ -52,6 +52,14 @@ func GetGeoipPath() string {
 	return config.GetBinFolderPath() + "/geoip.dat"
 }
 
+// GetSpeedLimitPath returns the path of the speed-limit sidecar
+// document (§10): the panel rewrites it as limits change and the
+// patched core (common/speedlimit, driven by XRAY_SPEEDLIMIT_FILE)
+// watches it. A stock core simply never reads the file.
+func GetSpeedLimitPath() string {
+	return config.GetBinFolderPath() + "/speedlimits.json"
+}
+
 // GetIPLimitLogPath returns the path to the IP limit log file.
 func GetIPLimitLogPath() string {
 	return config.GetLogFolder() + "/pwipl.log"
@@ -180,7 +188,17 @@ type process struct {
 	// populates entries per cron tick and clears them when a probe fails. The
 	// mutex guards this map, onlineClients, and localLastOnline above so the
 	// online getters never see a torn read.
-	nodeOnlineTrees map[int]map[string][]string
+	// liveOnlineClients (§10) is the core API's live-connection set
+	// (GetOnlineUsers), replaced wholesale every poll by the traffic
+	// job — no grace: a user leaves it the first poll after their last
+	// connection closes. While it is being fed (liveMode), the
+	// traffic-delta set below prunes under a short grace instead of
+	// the full 20s, so a disconnect reads offline within ~2 polls
+	// (~4–6s at the 2s cadence) while an idle-but-connected client
+	// stays online through this live set alone.
+	liveOnlineClients []string
+	liveMode          bool
+	nodeOnlineTrees   map[int]map[string][]string
 	// nodeActiveInboundTrees mirrors nodeOnlineTrees for active inbound tags:
 	// each direct node reports a GUID-keyed subtree of inbound tags that carried
 	// traffic within its own grace window. The inbounds page combines this with
@@ -430,7 +448,7 @@ func (p *Process) GetOnlineClients() []string {
 	p.onlineMu.RLock()
 	defer p.onlineMu.RUnlock()
 
-	if len(p.nodeOnlineTrees) == 0 {
+	if len(p.nodeOnlineTrees) == 0 && len(p.liveOnlineClients) == 0 {
 		// Hot path for single-panel deployments: avoid the map+dedupe
 		// work entirely and return the local slice as-is.
 		return p.onlineClients
@@ -448,6 +466,7 @@ func (p *Process) GetOnlineClients() []string {
 		}
 	}
 	add(p.onlineClients)
+	add(p.liveOnlineClients)
 	for _, tree := range p.nodeOnlineTrees {
 		for _, emails := range tree {
 			add(emails)
@@ -462,11 +481,20 @@ func (p *Process) GetOnlineClients() []string {
 func (p *Process) GetLocalOnlineClients() []string {
 	p.onlineMu.RLock()
 	defer p.onlineMu.RUnlock()
-	if len(p.onlineClients) == 0 {
+	if len(p.onlineClients) == 0 && len(p.liveOnlineClients) == 0 {
 		return nil
 	}
-	out := make([]string, len(p.onlineClients))
-	copy(out, p.onlineClients)
+	seen := make(map[string]struct{}, len(p.onlineClients)+len(p.liveOnlineClients))
+	out := make([]string, 0, len(p.onlineClients)+len(p.liveOnlineClients))
+	for _, src := range [][]string{p.onlineClients, p.liveOnlineClients} {
+		for _, e := range src {
+			if _, dup := seen[e]; dup {
+				continue
+			}
+			seen[e] = struct{}{}
+			out = append(out, e)
+		}
+	}
 	return out
 }
 
@@ -559,6 +587,39 @@ func (p *Process) GetMergedActiveInboundTrees() map[string][]string {
 	return out
 }
 
+// liveDeltaGraceMs bounds the traffic-delta set while the live
+// connection set is being fed: long enough to cover a short-lived
+// connection that closed between polls, short enough that a
+// disconnect shows offline in ~2–6s (§10).
+const liveDeltaGraceMs int64 = 6000
+
+// SetLiveOnlineClients replaces the live-connection set wholesale
+// (called by the traffic job each poll with the core API's current
+// GetOnlineUsers result). live=false clears the set and restores the
+// full-grace delta behaviour for cores without the online API.
+func (p *Process) SetLiveOnlineClients(emails []string, live bool) {
+	p.onlineMu.Lock()
+	defer p.onlineMu.Unlock()
+	p.liveMode = live
+	if !live {
+		p.liveOnlineClients = nil
+		return
+	}
+	out := make([]string, 0, len(emails))
+	seen := make(map[string]struct{}, len(emails))
+	for _, e := range emails {
+		if e == "" {
+			continue
+		}
+		if _, dup := seen[e]; dup {
+			continue
+		}
+		seen[e] = struct{}{}
+		out = append(out, e)
+	}
+	p.liveOnlineClients = out
+}
+
 // RefreshLocalOnline records that each email in activeEmails and each tag in
 // activeInboundTags had local xray traffic at now, then rebuilds onlineClients
 // and localActiveInbounds from every entry seen within graceMs, pruning older
@@ -574,9 +635,16 @@ func (p *Process) RefreshLocalOnline(activeEmails, activeInboundTags []string, n
 	for _, email := range activeEmails {
 		p.localLastOnline[email] = now
 	}
+	// §10: while the live-connection set is fed, delta-only entries age
+	// out under the short live grace; the live set itself (unioned in
+	// the getters) carries idle-but-connected clients exactly.
+	deltaGrace := graceMs
+	if p.liveMode && liveDeltaGraceMs < deltaGrace {
+		deltaGrace = liveDeltaGraceMs
+	}
 	online := make([]string, 0, len(p.localLastOnline))
 	for email, ts := range p.localLastOnline {
-		if now-ts < graceMs {
+		if now-ts < deltaGrace {
 			online = append(online, email)
 		} else {
 			delete(p.localLastOnline, email)
@@ -797,6 +865,9 @@ func (p *process) Start() (err error) {
 	}
 
 	cmd := exec.CommandContext(context.Background(), GetBinaryPath(), "-c", configPath)
+	// §10: point the core at the speed-limit sidecar. The patched core
+	// reads it (common/speedlimit); a stock core ignores the variable.
+	cmd.Env = append(os.Environ(), "XRAY_SPEEDLIMIT_FILE="+GetSpeedLimitPath())
 	cmd.Stdout = p.logWriter
 	cmd.Stderr = p.logWriter
 

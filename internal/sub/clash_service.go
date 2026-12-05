@@ -207,7 +207,12 @@ func (s *SubClashService) getClash(subId string, host string, legacy bool) (stri
 
 	// §6 whole-document template: wraps the pre-rendered fragments; a
 	// render failure serves the built-in document (see client_template.go).
-	if s.template != "" && !legacy {
+	// §10: a single-host pin wins over the global template.
+	effectiveTemplate := s.template
+	if !legacy {
+		effectiveTemplate = subReq.pinOrGlobalTemplate(s.template, inbounds, service.ClientTemplateClash)
+	}
+	if effectiveTemplate != "" && !legacy {
 		ctx := subReq.templateContext(subId, host, firstEmailOf(emails), proxyDisplayName(proxies), traffic)
 		if frag, err := yaml.Marshal(proxies); err == nil {
 			ctx.Proxies = string(frag)
@@ -224,7 +229,7 @@ func (s *SubClashService) getClash(subId string, host string, legacy bool) (stri
 			}
 		}
 		ctx.Entries = ctx.Proxies
-		return renderClientTemplate(service.ClientTemplateClash, s.template, ctx, string(finalYAML)), header, nil
+		return renderClientTemplate(service.ClientTemplateClash, effectiveTemplate, ctx, string(finalYAML)), header, nil
 	}
 
 	return string(finalYAML), header, nil

@@ -305,7 +305,7 @@ const (
 	cadenceXrayRunning   = "@every 1s"
 	cadenceRealityWatch  = "@every 10m"
 	cadenceXrayRestart   = "@every 30s"
-	cadenceXrayTraffic   = "@every 5s"
+	cadenceXrayTraffic   = "@every 2s" // §10: 2s probe cadence (fork parity) — online within ~2s, offline ~2–6s via the live set
 	cadenceMtproto       = "@every 10s"
 	cadenceAmneziaWG     = "@every 10s"
 	cadenceTuic          = "@every 10s"
@@ -565,6 +565,10 @@ func (s *Server) start(restartXray bool, startTgBot bool) (err error) {
 		return err
 	}
 	service.StartTrafficWriter()
+
+	// §10: the ingress decoy (loopback static page) — the default
+	// fallback destination rendered configs point at.
+	service.StartDecoyListener()
 
 	// SkipIfStillRunning stops a slow job (e.g. the 5s traffic poll on a large
 	// install) from overlapping itself: two concurrent runs of the same job race

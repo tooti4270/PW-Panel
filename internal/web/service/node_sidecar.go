@@ -46,9 +46,8 @@ type agentDaemonInbound struct {
 }
 
 // agentAuxLimitsDoc mirrors the agent's auxLimitsDoc. Shapes is the
-// per-port speed-shape list; v3 carries no speed-limit fields to
-// resolve shapes from (§4 note in singbox_limits.go), so it is always
-// the empty list in this section.
+// per-port speed-shape list, resolved since §10 from the inbound
+// speed-limit model (auxShapesForInbounds in speedlimit.go).
 type agentAuxLimitsDoc struct {
 	IPCaps []agentAuxIPCapInbound `json:"ipCaps"`
 	Shapes []agentAuxShape        `json:"shapes"`
@@ -205,14 +204,14 @@ func (s *NodeService) NodeEnginesDocument(node *model.Node) (*agentEnginesDoc, [
 
 // NodeAuxLimitsDocument computes one agent node's resolved auxiliary
 // limits: the sing-box inbounds' per-account IP caps (enabled clients
-// only, exactly the local worker's resolution) and the (empty, §4)
-// shapes list.
+// only, exactly the local worker's resolution) and the per-port speed
+// shapes resolved from the §10 inbound speed-limit defaults.
 func (s *NodeService) NodeAuxLimitsDocument(node *model.Node) (*agentAuxLimitsDoc, []byte, error) {
 	set, clientsBy, enableByEmail, err := s.nodeSidecarSet(node)
 	if err != nil {
 		return nil, nil, err
 	}
-	doc := &agentAuxLimitsDoc{IPCaps: []agentAuxIPCapInbound{}, Shapes: []agentAuxShape{}}
+	doc := &agentAuxLimitsDoc{IPCaps: []agentAuxIPCapInbound{}, Shapes: auxShapesForInbounds(set)}
 	for _, ib := range set {
 		var enabled []model.Client
 		for _, c := range clientsBy[ib.Id] {

@@ -351,7 +351,9 @@ func (s *SubJsonService) GetJson(subId string, host string, alwaysReturnArray bo
 
 	// §6 whole-document template: wraps the built-in document as the
 	// {{ .Configs }} fragment; a render failure serves the built-in.
-	if s.template != "" {
+	// §10: a single-host pin wins over the global template.
+	effectiveTemplate := subReq.pinOrGlobalTemplate(s.template, inbounds, service.ClientTemplateJSON)
+	if effectiveTemplate != "" {
 		ctx := subReq.templateContext(subId, host, firstEmailOf(emails), "", traffic)
 		ctx.Configs = string(finalJson)
 		if len(configArray) > 0 {
@@ -359,7 +361,7 @@ func (s *SubJsonService) GetJson(subId string, host string, alwaysReturnArray bo
 			ctx.Config = string(first)
 		}
 		ctx.Entries = ctx.Configs
-		return renderClientTemplate(service.ClientTemplateJSON, s.template, ctx, string(finalJson)), header, nil
+		return renderClientTemplate(service.ClientTemplateJSON, effectiveTemplate, ctx, string(finalJson)), header, nil
 	}
 
 	return string(finalJson), header, nil

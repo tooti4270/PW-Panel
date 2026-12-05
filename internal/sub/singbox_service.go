@@ -212,7 +212,8 @@ func (s *SubSingboxService) GetSingbox(subId string, host string) (string, strin
 	header := subReq.subscriptionUserinfo(traffic)
 
 	builtin := string(b)
-	if s.template != "" {
+	effectiveTemplate := subReq.pinOrGlobalTemplate(s.template, inbounds, service.ClientTemplateSingbox)
+	if effectiveTemplate != "" {
 		ctx := subReq.templateContext(subId, host, firstEmail, tags[0], traffic)
 		if ob, err := json.Marshal(outbounds); err == nil {
 			ctx.Outbounds = string(ob)
@@ -221,7 +222,7 @@ func (s *SubSingboxService) GetSingbox(subId string, host string) (string, strin
 			ctx.ProxyOutbounds = string(pb)
 		}
 		ctx.Entries = ctx.ProxyOutbounds
-		builtin = renderClientTemplate(service.ClientTemplateSingbox, s.template, ctx, builtin)
+		builtin = renderClientTemplate(service.ClientTemplateSingbox, effectiveTemplate, ctx, builtin)
 	}
 	return builtin, header, nil
 }

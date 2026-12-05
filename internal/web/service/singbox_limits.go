@@ -34,12 +34,40 @@ import (
 // pushed to nodes resolves identically, so a cap means the same thing
 // on a node as on this server.
 //
-// Speed shaping: v3 has no per-inbound/per-client speed-limit fields
-// to resolve shapes from, so the shapes half of the auxlimits document
-// is empty by construction in this section (the fork resolved it from
-// its speed-limit model, which v3 does not carry). The document field
-// exists and the agent's tc tree reconciles against it; when v3 gains
-// speed-limit fields the renderer fills it.
+// Speed shaping: since §10 the shapes half of the auxlimits document
+// resolves from the inbound speed-limit model (auxShapesForInbounds in
+// speedlimit.go) — see LocalAuxLimitsDocument below.
+
+// LocalAuxLimitsDocument computes the LOCAL auxiliary-limits document
+// (same shape nodes receive): the local sing-box inbounds' per-account
+// IP caps plus the §10 per-port speed shapes. It is the local mirror
+// of NodeService.NodeAuxLimitsDocument.
+func LocalAuxLimitsDocument() (*agentAuxLimitsDoc, []byte, error) {
+	var sb SingboxService
+	set, clientsBy, enableByEmail, err := sb.loadSidecarInbounds()
+	if err != nil {
+		return nil, nil, err
+	}
+	doc := &agentAuxLimitsDoc{IPCaps: []agentAuxIPCapInbound{}, Shapes: auxShapesForInbounds(set)}
+	for _, ib := range set {
+		var enabled []model.Client
+		for _, c := range clientsBy[ib.Id] {
+			if singboxClientEnabled(c, enableByEmail) {
+				enabled = append(enabled, c)
+			}
+		}
+		if caps := sidecarIPCaps(ib, enabled); len(caps) > 0 {
+			doc.IPCaps = append(doc.IPCaps, agentAuxIPCapInbound{
+				Tag: ib.Tag, ConnTags: sidecarConnTags(ib), Caps: caps,
+			})
+		}
+	}
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		return nil, nil, err
+	}
+	return doc, raw, nil
+}
 
 // sidecarIPCap is one client's resolved IP limit on one sidecar inbound.
 type sidecarIPCap struct {

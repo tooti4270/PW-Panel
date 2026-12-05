@@ -137,7 +137,12 @@ func (j *XrayTrafficJob) Run() {
 	// in the delta. Older cores fall back to deltas alone.
 	if onlineUsers, apiMode, ouErr := j.xrayService.GetOnlineUsers(); ouErr != nil {
 		logger.Debug("get online users from xray api failed:", ouErr)
+		j.xrayService.SetLiveOnlineClients(nil, false)
 	} else if apiMode {
+		// §10: the live-connection set is authoritative for connected
+		// clients — feed it wholesale so disconnects surface at the
+		// next poll (~2s cadence), not after the delta grace.
+		j.xrayService.SetLiveOnlineClients(onlineUsers, true)
 		idleOnline := make([]string, 0, len(onlineUsers))
 		for _, u := range onlineUsers {
 			if !deltaActive[u.Email] {
@@ -163,6 +168,12 @@ func (j *XrayTrafficJob) Run() {
 		}
 	}
 	j.inboundService.RefreshLocalOnlineClients(activeEmails, activeInboundTags)
+
+	// §10: republish the local speed-limit sidecar (writes only on
+	// change; the patched core watches the file, a stock core ignores
+	// it). Usage-driven arming moves with traffic, so the traffic tick
+	// is the natural republish point.
+	service.WriteLocalSpeedLimits()
 
 	if !websocket.HasClients() {
 		return

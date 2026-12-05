@@ -210,6 +210,7 @@ func (s *InboundService) getInboundsFromDB(db *gorm.DB, userId int) ([]*model.In
 	}
 	s.enrichClientStats(db, inbounds)
 	s.annotateFallbackParents(db, inbounds)
+	FillOutboundBindings(inbounds) // §10 Exit-via badges (best-effort)
 	return inbounds, nil
 }
 
@@ -725,6 +726,15 @@ func canonicalizeStreamNetworkKey(streamSettings string) string {
 // validateInboundBuildInput refuses what xray-core's in-process build would expand without
 // bound; certificate paths are checked only where this host is the one opening them.
 func validateInboundBuildInput(inbound *model.Inbound) error {
+	// §10: a coefficient outside 0.01–100 (and not the unset 0/1) is a
+	// poisoned weight — refuse it at save; accounting also fails safe
+	// to raw (effectiveCoefficient).
+	if inbound.Coefficient != 0 && inbound.Coefficient != 1 && !validCoefficient(inbound.Coefficient) {
+		return common.NewErrorf("coefficient must be between %v and %v", MinCoefficient, MaxCoefficient)
+	}
+	if inbound.TrafficMultiplierEnable && !validMultiplier(inbound.TrafficMultiplier) {
+		return common.NewErrorf("traffic multiplier must be > 1 and <= %v", MaxTrafficMultiplier)
+	}
 	if err := validateXhttpDownload(inbound.StreamSettings); err != nil {
 		return err
 	}

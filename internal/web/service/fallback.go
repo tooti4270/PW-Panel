@@ -166,7 +166,10 @@ func (s *FallbackService) BuildFallbacksJSON(tx *gorm.DB, masterId int) ([]map[s
 		}
 		out = append(out, entry)
 	}
-	return out, nil
+	// §10 decoy default: a master with fallbacks but no operator-set
+	// catch-all gets the loopback decoy as its default route, so
+	// unmatched fallback traffic lands on a neutral static page.
+	return withDecoyDefault(out), nil
 }
 
 // HasDerivedFallbackTo reports whether a master's fallback takes its dest and xver from childId.

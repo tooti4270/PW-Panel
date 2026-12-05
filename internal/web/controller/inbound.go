@@ -97,6 +97,9 @@ func (a *InboundController) initRouter(g *gin.RouterGroup) {
 	g.POST("/import", a.importInbound)
 	g.POST("/:id/fallbacks", a.setFallbacks)
 	g.POST("/pushClientTraffics", a.pushClientTraffics)
+
+	// §10 extras: presets + Exit-via binding (inbound_extras.go).
+	registerInboundExtras(g, a)
 }
 
 // getInbounds retrieves the list of inbounds for the logged-in user.

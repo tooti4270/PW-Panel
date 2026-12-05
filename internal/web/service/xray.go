@@ -1488,6 +1488,22 @@ func (s *XrayService) GetOnlineUsers() ([]xray.OnlineUser, bool, error) {
 	return users, true, nil
 }
 
+// SetLiveOnlineClients feeds the core API's live-connection set into
+// the process's online view (§10): replaced wholesale each poll, so a
+// disconnect leaves the set at the next poll instead of after the
+// traffic-delta grace.
+func (s *XrayService) SetLiveOnlineClients(users []xray.OnlineUser, live bool) {
+	process := currentXrayProcess()
+	if process == nil {
+		return
+	}
+	emails := make([]string, 0, len(users))
+	for _, u := range users {
+		emails = append(emails, u.Email)
+	}
+	process.SetLiveOnlineClients(emails, live)
+}
+
 // BalancerStatus is the live view of one balancer for the panel UI. Running
 // is false when the balancer isn't present in the running core (e.g. xray is
 // stopped or the balancer hasn't been saved/applied yet).

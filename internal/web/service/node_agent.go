@@ -740,6 +740,12 @@ func (s *NodeService) SyncAgentNode(ctx context.Context, node *model.Node) ([]st
 	// §4: the sing-box engines + auxlimits documents ride the same
 	// drift-heal tick (full-state, hash-idempotent on the agent).
 	s.pushNodeSidecarEngines(ctx, node)
+
+	// §10: the speed-limit document rides the same tick (full-state;
+	// the agent reconciles its core sidecar against it).
+	if serr := s.PushAgentSpeedLimits(ctx, node); serr != nil {
+		logger.Warningf("agent speedlimits: node %d (%s) push failed: %v", node.Id, node.Name, serr)
+	}
 	return online, nil
 }
 
@@ -758,11 +764,23 @@ func (s *NodeService) ResetAgentNodeUsage(id int) error {
 		UpdateColumn("used_traffic", 0).Error
 }
 
-// PushAgentSpeedLimits is the §3 hook for the /node/v1/speedlimits
-// push: the driver call path is complete, but v3 has no per-client or
-// per-inbound speed-limit fields to render a document from yet — that
-// renderer is §4 scope. Until then this returns a clear deferred error
-// rather than pushing an empty document that would lift real limits.
-func (s *NodeService) PushAgentSpeedLimits(_ context.Context, _ *model.Node) error {
-	return fmt.Errorf("%w: agent speed-limit document renderer lands with the §4 sidecar stack", runtime.ErrAgentUnsupported)
+// PushAgentSpeedLimits renders the node's speed-limit document from
+// the §10 model (inbound defaults + per-client overrides, resolved in
+// speedlimit.go — the same schema the local core's sidecar file
+// carries) and pushes it over /node/v1/speedlimits. §10 un-deferred
+// this §3 hook. An empty-but-valid document is pushed when the node
+// has no limited inbounds: that is how a removed limit is lifted.
+func (s *NodeService) PushAgentSpeedLimits(ctx context.Context, node *model.Node) error {
+	if node == nil || !node.IsAgent() {
+		return fmt.Errorf("%w: speed limits push is agent-node only", runtime.ErrAgentUnsupported)
+	}
+	driver, err := agentDriverFor(node)
+	if err != nil {
+		return err
+	}
+	doc, err := NodeSpeedLimitDocument(node.Id)
+	if err != nil {
+		return err
+	}
+	return driver.PushSpeedLimits(ctx, doc)
 }

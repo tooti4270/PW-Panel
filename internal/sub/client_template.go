@@ -3,6 +3,8 @@ package sub
 import (
 	"strings"
 
+	"github.com/tooti4270/pw-panel/v3/internal/database"
+	"github.com/tooti4270/pw-panel/v3/internal/database/model"
 	"github.com/tooti4270/pw-panel/v3/internal/logger"
 	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 	"github.com/tooti4270/pw-panel/v3/internal/xray"
@@ -15,8 +17,8 @@ import (
 // render failure at request time is logged and the built-in document is
 // served — a template can never break a subscription.
 //
-// The fork also had per-host template pins; v3's Host model carries no
-// pin fields, so only the global per-format templates apply here.
+// §10 added the fork's per-host template pins on top: see
+// hostPinTemplate below.
 
 // subURLPaths carries the configured subscription paths of every format,
 // set by the controller at construction so templates can reference the
@@ -66,6 +68,71 @@ func (s *SubService) templateContext(subId, host, email, remark string, traffic 
 		}
 	}
 	return ctx
+}
+
+// hostPinTemplate resolves the §10 per-host template pin for one
+// document (fork semantics): when the document is delivered through
+// exactly ONE host and that host pins a template for the format, the
+// pin wins over the global template. Multi-host documents keep the
+// global template — a pin is one host's document shape, not a merge.
+func (s *SubService) hostPinTemplate(inbounds []*model.Inbound, format service.ClientTemplateFormat) string {
+	if len(inbounds) == 0 {
+		return ""
+	}
+	ids := make([]int, 0, len(inbounds))
+	for _, ib := range inbounds {
+		if ib != nil {
+			ids = append(ids, ib.Id)
+		}
+	}
+	if len(ids) == 0 {
+		return ""
+	}
+	var hosts []model.Host
+	if err := database.GetDB().Model(&model.Host{}).
+		Where("inbound_id IN ? AND is_disabled = ?", ids, false).
+		Find(&hosts).Error; err != nil {
+		return ""
+	}
+	formatName := string(format)
+	var single *model.Host
+	count := 0
+	for i := range hosts {
+		h := &hosts[i]
+		excluded := false
+		for _, t := range h.ExcludeFromSubTypes {
+			if t == formatName {
+				excluded = true
+				break
+			}
+		}
+		if excluded {
+			continue
+		}
+		count++
+		single = h
+	}
+	if count != 1 || single == nil {
+		return ""
+	}
+	switch format {
+	case service.ClientTemplateClash:
+		return single.ClashTemplate
+	case service.ClientTemplateSingbox:
+		return single.SingboxTemplate
+	case service.ClientTemplateJSON:
+		return single.JsonTemplate
+	}
+	return ""
+}
+
+// effectiveTemplate returns the pin when one applies, else the
+// service's global template.
+func (s *SubService) pinOrGlobalTemplate(global string, inbounds []*model.Inbound, format service.ClientTemplateFormat) string {
+	if pin := s.hostPinTemplate(inbounds, format); strings.TrimSpace(pin) != "" {
+		return pin
+	}
+	return global
 }
 
 // renderClientTemplate renders the format's template for one document, or

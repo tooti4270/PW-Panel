@@ -233,6 +233,7 @@ var defaultValueMap = map[string]string{
 	"subJsonTemplate":             "",
 	"subPageTemplate":             "",
 	"subHostCustomVars":           "",
+	"inboundPresets":              "", // §10 custom inbound presets (one JSON row)
 	"datepicker":                  "gregorian",
 	"warp":                        "",
 	"warpUpdateInterval":          "0",
