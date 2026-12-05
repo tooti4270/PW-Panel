@@ -92,6 +92,11 @@ type ResellerInput struct {
 	PricePerGB        float64 `json:"pricePerGb"`
 	Enable            *bool   `json:"enable"`
 	InboundIds        []int   `json:"inboundIds"`
+	AllowSubResellers bool    `json:"allowSubResellers"`
+	TemplateOnly      bool    `json:"templateOnly"`
+	SubDomain         string  `json:"subDomain"`
+	SubTitle          string  `json:"subTitle"`
+	SupportUrl        string  `json:"supportUrl"`
 }
 
 func profileFromInput(in ResellerInput) model.ResellerProfile {
@@ -106,6 +111,8 @@ func profileFromInput(in ResellerInput) model.ResellerProfile {
 		DeleteCreditBytes: in.DeleteCreditBytes, MaxSpeedKBs: in.MaxSpeedKBs,
 		MaxIPCount: in.MaxIPCount, ExpireAt: in.ExpireAt, LowBalancePercent: lbp,
 		PricingEnabled: in.PricingEnabled, PricePerGB: in.PricePerGB,
+		AllowSubResellers: in.AllowSubResellers, TemplateOnly: in.TemplateOnly,
+		SubDomain: in.SubDomain, SubTitle: in.SubTitle, SupportUrl: in.SupportUrl,
 	}
 }
 
@@ -179,6 +186,8 @@ func (s *ResellerService) UpdateReseller(actor *model.User, userId int, in Resel
 		"max_ip_count": np.MaxIPCount, "expire_at": np.ExpireAt,
 		"low_balance_percent": np.LowBalancePercent, "pricing_enabled": np.PricingEnabled,
 		"price_per_gb": np.PricePerGB,
+		"allow_sub_resellers": np.AllowSubResellers, "template_only": np.TemplateOnly,
+		"sub_domain": np.SubDomain, "sub_title": np.SubTitle, "support_url": np.SupportUrl,
 	}
 	err = database.GetDB().Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&model.ResellerProfile{}).Where("user_id = ?", userId).Updates(updates).Error; err != nil {

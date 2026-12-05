@@ -106,6 +106,8 @@ func allModels() []any {
 		&model.ResellerTransaction{},
 		&model.ResellerDailyUsage{},
 		&model.ResellerSilo{},
+		&model.AccountTemplate{},
+		&model.ResellerTemplate{},
 	}
 }
 

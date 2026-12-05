@@ -75,6 +75,8 @@ func migrationModels() []any {
 		&model.ResellerTransaction{},
 		&model.ResellerDailyUsage{},
 		&model.ResellerSilo{},
+		&model.AccountTemplate{},
+		&model.ResellerTemplate{},
 	}
 }
 

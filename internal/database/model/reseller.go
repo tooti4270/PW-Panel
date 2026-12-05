@@ -65,6 +65,40 @@ type ResellerProfile struct {
 	CutoffHadLogin     bool   `json:"-" gorm:"default:0"`
 
 	CreatedBy int `json:"createdBy" gorm:"index"`
+
+	// §7b sub-resellers (one level): ParentId>0 means this reseller is a sub
+	// funded by carve-outs from the parent's wallet; a sub's ParentId is
+	// never itself a parent. AllowSubResellers gates creating subs.
+	ParentId          int  `json:"parentId" gorm:"default:0;index"`
+	AllowSubResellers bool `json:"allowSubResellers" gorm:"default:0"`
+	// §7b templates: in TemplateOnly mode the creation funnel accepts only
+	// template-shaped creations.
+	TemplateOnly bool `json:"templateOnly" gorm:"default:0"`
+	// §7b branding: subscription links for this reseller's clients are
+	// generated on SubDomain (host[:port] only) when set; the sub page
+	// shows SubTitle/SupportUrl for their clients.
+	SubDomain  string `json:"subDomain" gorm:"default:''"`
+	SubTitle   string `json:"subTitle" gorm:"default:''"`
+	SupportUrl string `json:"supportUrl" gorm:"default:''"`
+}
+
+// AccountTemplate (§7b): a sellable shape — volume/duration/inbound set.
+// TotalGB is BYTES despite the name (fork parity).
+type AccountTemplate struct {
+	Id           int    `json:"id" gorm:"primaryKey;autoIncrement"`
+	Name         string `json:"name" gorm:"uniqueIndex;not null"`
+	TotalGB      int64  `json:"totalBytes" gorm:"default:0"`
+	DurationDays int    `json:"durationDays" gorm:"default:0"`
+	Price        float64 `json:"price" gorm:"default:0"`
+	InboundIds   string `json:"-" gorm:"default:'[]'"` // JSON []int
+	CreatedBy    int    `json:"createdBy" gorm:"index"`
+}
+
+// ResellerTemplate assigns an AccountTemplate to a reseller.
+type ResellerTemplate struct {
+	Id         int `json:"id" gorm:"primaryKey;autoIncrement"`
+	ResellerId int `json:"resellerId" gorm:"uniqueIndex:idx_reseller_template,priority:1;index"`
+	TemplateId int `json:"templateId" gorm:"uniqueIndex:idx_reseller_template,priority:2;index"`
 }
 
 // ResellerClient: ownership + charge ledger, one row per owned client.

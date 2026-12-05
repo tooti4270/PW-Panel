@@ -32,6 +32,16 @@ func NewResellerController(g *gin.RouterGroup) *ResellerController {
 	g.POST("/silos/del/:id", a.delSilo)
 	g.GET("/pricing", a.getPricing)
 	g.POST("/pricing", a.setPricing)
+	// §7b sub-resellers (parent reseller session) + templates.
+	g.GET("/subs/list", a.subsList)
+	g.POST("/subs/add", a.subsAdd)
+	g.POST("/subs/adjust/:id", a.subsAdjust)
+	g.POST("/subs/del/:id", a.subsDel)
+	g.GET("/templates/list", a.templatesList)
+	g.POST("/templates/add", a.templatesAdd)
+	g.POST("/templates/del/:id", a.templatesDel)
+	g.POST("/templates/assign", a.templatesAssign)
+	g.GET("/templates/assigned/:id", a.templatesAssigned)
 	// Own wallet (reseller session).
 	g.GET("/me", a.me)
 	g.GET("/me/history", a.meHistory)
@@ -256,4 +266,146 @@ func (a *ResellerController) meHistory(c *gin.Context) {
 		return
 	}
 	jsonObj(c, rows, nil)
+}
+
+// --- §7b sub-resellers ---
+
+func (a *ResellerController) subsList(c *gin.Context) {
+	views, err := a.svc.ListSubs(actorOf(c))
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, views, nil)
+}
+
+type subAddBody struct {
+	Spec       service.SubSpec `json:"spec"`
+	GrantBytes int64           `json:"grantBytes"`
+}
+
+func (a *ResellerController) subsAdd(c *gin.Context) {
+	var body subAddBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	v, err := a.svc.CreateSubReseller(actorOf(c), body.Spec, body.GrantBytes)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, v, nil)
+}
+
+func (a *ResellerController) subsAdjust(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	var body struct {
+		DeltaBytes int64 `json:"deltaBytes"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	if err := a.svc.AdjustSub(actorOf(c), id, body.DeltaBytes); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySuccess"), nil)
+}
+
+func (a *ResellerController) subsDel(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	if err := a.svc.CloseSub(actorOf(c), id); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.settings.toasts.deleteSuccess"), nil)
+}
+
+// --- §7b templates ---
+
+func (a *ResellerController) templatesList(c *gin.Context) {
+	rows, err := a.svc.ListTemplates()
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, rows, nil)
+}
+
+type templateAddBody struct {
+	Name         string  `json:"name"`
+	TotalBytes   int64   `json:"totalBytes"`
+	DurationDays int     `json:"durationDays"`
+	Price        float64 `json:"price"`
+	InboundIds   []int   `json:"inboundIds"`
+}
+
+func (a *ResellerController) templatesAdd(c *gin.Context) {
+	var body templateAddBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	tpl, err := a.svc.CreateTemplate(actorOf(c), model.AccountTemplate{
+		Name: body.Name, TotalGB: body.TotalBytes, DurationDays: body.DurationDays, Price: body.Price,
+	}, body.InboundIds)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, tpl, nil)
+}
+
+func (a *ResellerController) templatesDel(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	if err := a.svc.DeleteTemplate(actorOf(c), id); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.settings.toasts.deleteSuccess"), nil)
+}
+
+func (a *ResellerController) templatesAssign(c *gin.Context) {
+	var body struct {
+		ResellerId int  `json:"resellerId"`
+		TemplateId int  `json:"templateId"`
+		Assign     bool `json:"assign"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	if err := a.svc.AssignTemplate(actorOf(c), body.ResellerId, body.TemplateId, body.Assign); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySuccess"), nil)
+}
+
+func (a *ResellerController) templatesAssigned(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	ids, err := a.svc.AssignedTemplateIds(id)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, ids, nil)
 }

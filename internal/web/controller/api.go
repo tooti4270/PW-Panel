@@ -49,7 +49,19 @@ func (a *APIController) requireMCPEnabled(c *gin.Context) {
 }
 
 func (a *APIController) checkAPIAuth(c *gin.Context) {
+	// §7b: a matched personal key authenticates as its OWNER; a legacy
+	// ownerless token resolves to the first user (ResolveOwner handles
+	// both). The token's scope allowlist still applies on top.
+	var matchedRow *model.ApiToken
 	setAuthenticated := func(scope string) {
+		if matchedRow != nil {
+			if u, ok := a.apiTokenService.ResolveOwner(matchedRow); ok {
+				session.SetAPIAuthUser(c, u)
+				c.Set("api_authed", true)
+				c.Set("api_token_scope", scope)
+				return
+			}
+		}
 		if u, err := a.userService.GetFirstUser(); err == nil {
 			session.SetAPIAuthUser(c, u)
 		}
@@ -57,9 +69,21 @@ func (a *APIController) checkAPIAuth(c *gin.Context) {
 		c.Set("api_token_scope", scope)
 	}
 	matchedScope := ""
+	presented := ""
 	if after, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer "); ok {
-		if row, matched := a.apiTokenService.MatchToken(after); matched {
-			matchedScope = row.Scope
+		presented = after
+	} else if k := c.GetHeader("X-Api-Key"); k != "" {
+		presented = k
+	}
+	if presented != "" {
+		if row, matched := a.apiTokenService.MatchToken(presented); matched {
+			if _, ok := a.apiTokenService.ResolveOwner(row); ok {
+				matchedRow = row
+				matchedScope = row.Scope
+				c.Set("api_token_owner_id", row.UserId)
+			}
+			// Owner gone/disabled: a dead key — matchedScope stays empty
+			// and the request falls through to refusal.
 		}
 	}
 	// Verified mTLS keeps its historical node-sync identity. Only an explicit
@@ -79,6 +103,11 @@ func (a *APIController) checkAPIAuth(c *gin.Context) {
 		return
 	}
 	if !session.IsLogin(c) {
+		// §7b: bot paths always answer in the bot envelope.
+		if strings.Contains(c.Request.URL.Path, "/panel/api/bot/") {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"success": false, "error": gin.H{"code": "UNAUTHORIZED", "message": "a valid personal API key is required"}})
+			return
+		}
 		// A presented Bearer token is not an anonymous scan: return 401 so
 		// callers can distinguish a bad/disabled token from a wrong base path
 		// (NoRoute still 404s). XHR keeps 401; bare unauthenticated stays 404.
@@ -229,6 +258,12 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	clients := api.Group("/clients")
 	NewClientController(clients)
 	NewGroupController(clients)
+
+	// §7b personal API keys (own keys; admin management via ?userId=)
+	NewApiKeyController(api.Group("/apikeys"))
+	// §7b sales-bot API (own auth envelope inside the controller; the group
+	// still sits behind checkAPIAuth so keys resolve to owners first).
+	NewBotController(api.Group("/bot/v1"))
 
 	// §7a multi-user + resellers
 	admins := api.Group("/admins")

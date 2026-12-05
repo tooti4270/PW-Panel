@@ -26,6 +26,10 @@ type ApiTokenView struct {
 	CreatedAt int64  `json:"createdAt" example:"1736000000"`
 	Scope     string `json:"scope" example:"admin"`
 	ExpiresAt int64  `json:"expiresAt" example:"0"`
+	// §7b personal-key metadata.
+	UserId     int    `json:"userId,omitempty"`
+	Prefix     string `json:"prefix,omitempty"`
+	LastUsedAt int64  `json:"lastUsedAt,omitempty"`
 }
 
 func apiTokenCreatedAtSeconds(createdAt int64) int64 {
@@ -46,6 +50,9 @@ func toView(t *model.ApiToken) *ApiTokenView {
 		CreatedAt: apiTokenCreatedAtSeconds(t.CreatedAt),
 		Scope:     t.Scope,
 		ExpiresAt: t.ExpiresAt,
+		UserId:    t.UserId,
+		Prefix:    t.Prefix,
+		LastUsedAt: t.LastUsedAt,
 	}
 }
 

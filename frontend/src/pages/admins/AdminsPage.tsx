@@ -23,6 +23,8 @@ import { useTheme } from '@/hooks/useTheme';
 import AppSidebar from '@/layouts/AppSidebar';
 import { HttpUtil } from '@/utils';
 
+import MyApiKeys from '../settings/MyApiKeys';
+
 // §7a Admins + permission profiles (super-admin only surface; the API 404s
 // it for everyone else).
 
@@ -46,6 +48,7 @@ interface ProfileRow {
 }
 
 export default function AdminsPage() {
+  const [keysOf, setKeysOf] = useState<AdminRow | null>(null);
   const { t } = useTranslation();
   const { antdThemeConfig } = useTheme();
   const [admins, setAdmins] = useState<AdminRow[]>([]);
@@ -159,6 +162,7 @@ export default function AdminsPage() {
                         <Button size="small" onClick={() => openAdmin(r)}>
                           {t('pages.admins.edit')}
                         </Button>
+                        <Button size="small" onClick={() => setKeysOf(r)}>API keys</Button>
                         {!r.isSuperAdmin && (
                           <Popconfirm title={t('pages.admins.confirmDelete')} onConfirm={async () => {
                             await HttpUtil.post(`/panel/api/admins/del/${r.id}`);
@@ -273,6 +277,7 @@ export default function AdminsPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </ConfigProvider>
+    <Modal open={!!keysOf} title={keysOf ? `API keys — ${keysOf.username}` : 'API keys'} footer={null} width={720} onCancel={() => setKeysOf(null)}>{keysOf && <MyApiKeys userId={keysOf.id} />}</Modal>
+      </ConfigProvider>
   );
 }

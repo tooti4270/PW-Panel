@@ -306,7 +306,7 @@ func (a *ClientController) create(c *gin.Context) {
 	}
 	// §7a charge seam: price once on the home inbound before any write; a
 	// refusal here leaves NO charge and NO client.
-	ticket, terr := resellerSvc.PrepareClientCreateFor(actorOf(c), payload.Client.Email, payload.InboundIds, payload.Client)
+	ticket, terr := resellerSvc.PrepareClientCreateForT(actorOf(c), payload.Client.Email, payload.InboundIds, &payload.Client)
 	if terr != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), terr)
 		return

@@ -16,6 +16,8 @@ import {
 } from 'antd';
 import { ApiOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
 import { ClipboardManager, HttpUtil, IntlUtil, RandomUtil } from '@/utils';
+
+import MyApiKeys from './MyApiKeys';
 import type { AllSetting } from '@/models/setting';
 import { SettingListItem } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -398,6 +400,10 @@ export default function SecurityTab({ allSetting, updateSetting, saveSetting }: 
                     onChange={(v) => updateSetting({ mcpEnable: v })}
                   />
                 </SettingListItem>
+                <div style={{ padding: '0 20px 16px' }}>
+                  <h4 style={{ margin: '4px 0 8px' }}>My API keys</h4>
+                  <MyApiKeys />
+                </div>
                 <div className="api-token-header">
                   <p className="api-token-hint">{t('pages.nodes.apiTokenHint')}</p>
                   <Button type="primary" size="small" onClick={openCreateModal}>

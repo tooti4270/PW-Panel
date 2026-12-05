@@ -679,8 +679,26 @@ func (s *ResellerService) PrepareClientCreate(user *model.User, email string, in
 // PrepareClientCreateFor prices a multi-inbound create ONCE, on its home
 // (first) inbound — the fan-out must never charge per inbound.
 func (s *ResellerService) PrepareClientCreateFor(user *model.User, email string, inboundIds []int, c model.Client) (ChargeTicket, error) {
+	return s.PrepareClientCreateForT(user, email, inboundIds, &c)
+}
+
+// PrepareClientCreateForT is PrepareClientCreateFor with the client passed
+// by pointer so a template in force rewrites its volume/expiry in place
+// (§7b) and the funnel persists exactly what was priced.
+func (s *ResellerService) PrepareClientCreateForT(user *model.User, email string, inboundIds []int, cp *model.Client) (ChargeTicket, error) {
+	c := *cp
+	defer func() { *cp = c }()
 	if len(inboundIds) == 0 {
 		return ChargeTicket{}, ErrInboundNotGranted
+	}
+	// §7b template gate: template-only resellers and template-shaped
+	// creates are judged here so EVERY funnel (panel, bot, bulk) obeys it.
+	if user != nil && user.IsReseller && (c.TemplateId > 0 || true) {
+		if profile, perr := s.ProfileFor(user.Id); perr == nil && (profile.TemplateOnly || c.TemplateId > 0) {
+			if _, terr := s.ApplyTemplateForCreate(profile, c.TemplateId, inboundIds, &c); terr != nil {
+				return ChargeTicket{}, terr
+			}
+		}
 	}
 	if user != nil && user.IsReseller {
 		grants, err := s.EffectiveInboundIds(user)

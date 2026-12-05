@@ -49,6 +49,12 @@ interface ResellerView {
     lowBalancePercent: number;
     pricingEnabled: boolean;
     pricePerGb: number;
+    parentId?: number;
+    allowSubResellers?: boolean;
+    templateOnly?: boolean;
+    subDomain?: string;
+    subTitle?: string;
+    supportUrl?: string;
     autoDisabled: boolean;
     autoDisabledReason: string;
   };
@@ -90,6 +96,12 @@ export default function ResellersPage() {
   const [historyOf, setHistoryOf] = useState<ResellerView | null>(null);
   const [history, setHistory] = useState<TxRow[]>([]);
   const [silosOf, setSilosOf] = useState<ResellerView | null>(null);
+  const [subsOpen, setSubsOpen] = useState(false);
+  const [subs, setSubs] = useState<ResellerView[]>([]);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [templates, setTemplates] = useState<{ id: number; name: string; totalBytes: number; durationDays: number; price: number }[]>([]);
+  const [tplForm] = Form.useForm();
+  const [subForm] = Form.useForm();
   const [silos, setSilos] = useState<SiloRow[]>([]);
   const [pricing, setPricing] = useState<{ pricePerGB: number; currencyLabel: string }>({ pricePerGB: 0, currencyLabel: '' });
   const [form] = Form.useForm();
@@ -132,6 +144,11 @@ export default function ResellersPage() {
         pricePerGb: row.profile.pricePerGb,
         enable: row.user.enable,
         inboundIds: row.grantedInboundIds,
+        allowSubResellers: !!row.profile.allowSubResellers,
+        templateOnly: !!row.profile.templateOnly,
+        subDomain: row.profile.subDomain ?? '',
+        subTitle: row.profile.subTitle ?? '',
+        supportUrl: row.profile.supportUrl ?? '',
       });
     } else {
       form.resetFields();
@@ -161,6 +178,11 @@ export default function ResellersPage() {
       pricePerGb: v.pricePerGb ?? 0,
       enable: v.enable,
       inboundIds: v.inboundIds ?? [],
+      allowSubResellers: !!v.allowSubResellers,
+      templateOnly: !!v.templateOnly,
+      subDomain: v.subDomain ?? '',
+      subTitle: v.subTitle ?? '',
+      supportUrl: v.supportUrl ?? '',
     };
     const msg = editing
       ? await HttpUtil.post(`/panel/api/resellers/update/${editing.user.id}`, payload)
@@ -261,6 +283,8 @@ export default function ResellersPage() {
                         </Button>
                         <Button size="small" onClick={() => void openHistory(r)}>{t('pages.resellers.history')}</Button>
                         <Button size="small" onClick={() => void openSilos(r)}>{t('pages.resellers.silos')}</Button>
+                        <Button size="small" onClick={async () => { const m = await HttpUtil.get<{ id: number; name: string; totalBytes: number; durationDays: number; price: number }[]>('/panel/api/resellers/templates/list'); if (m?.success && m.obj) setTemplates(m.obj); setTemplatesOpen(true); }}>Templates</Button>
+                        <Button size="small" onClick={async () => { const l = await HttpUtil.get<ResellerView[]>('/panel/api/resellers/subs/list'); if (l?.success && l.obj) setSubs(l.obj); setSubsOpen(true); }}>Sub-resellers</Button>
                         <Popconfirm title={t('pages.resellers.confirmDelete')} onConfirm={async () => {
                           await HttpUtil.post(`/panel/api/resellers/del/${r.user.id}`);
                           void load();
@@ -325,6 +349,11 @@ export default function ResellersPage() {
             <Form.Item name="maxSpeedKbs" label={t('pages.resellers.maxSpeedKbs')}><InputNumber min={0} /></Form.Item>
             <Form.Item name="maxIpCount" label={t('pages.resellers.maxIpCount')}><InputNumber min={0} /></Form.Item>
             <Form.Item name="lowBalancePercent" label={t('pages.resellers.lowBalancePercent')}><InputNumber min={0} max={100} /></Form.Item>
+            <Form.Item name="allowSubResellers" label="Allow sub-resellers" valuePropName="checked"><Switch /></Form.Item>
+            <Form.Item name="templateOnly" label="Template-only mode" valuePropName="checked"><Switch /></Form.Item>
+            <Form.Item name="subDomain" label="Subscription domain (branding)"><Input placeholder="brand.example.com" /></Form.Item>
+            <Form.Item name="subTitle" label="Subscription title (branding)"><Input /></Form.Item>
+            <Form.Item name="supportUrl" label="Support URL (branding)"><Input /></Form.Item>
           </Space>
           <Space wrap>
             <Form.Item name="pricingEnabled" label={t('pages.resellers.pricingEnabled')} valuePropName="checked">

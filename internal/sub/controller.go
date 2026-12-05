@@ -553,6 +553,19 @@ func (a *SUBController) buildSubPageData(c *gin.Context) (PageData, bool) {
 	basePathStr := basePath.(string)
 	metadata := a.metadataForSubRequest(func() *SubService { return subReq }, subId, "")
 	page := subReq.BuildPageData(subId, hostHeader, traffic, lastOnline, subs, emails, subURL, subJsonURL, subClashURL, basePathStr, metadata.Title, metadata.SupportURL)
+	// §7b branding: a reseller-owned subscription shows the reseller's
+	// title/support instead of the panel's (owner via the ledger, cached).
+	for _, em := range emails {
+		if b := resellerBrandingFor(em); b.SubTitle != "" || b.SupportUrl != "" {
+			if b.SubTitle != "" {
+				page.SubTitle = b.SubTitle
+			}
+			if b.SupportUrl != "" {
+				page.SubSupportUrl = b.SupportUrl
+			}
+			break
+		}
+	}
 	page.SubSingboxUrl = subSingboxURL
 	page.SubAnnounce = metadata.Announce
 	return page, true

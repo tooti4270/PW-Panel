@@ -35,7 +35,11 @@ func (a *APIController) enforceRBAC(c *gin.Context) {
 	if actor.IsReseller {
 		switch {
 		case strings.HasPrefix(path, "/clients"),
+			strings.HasPrefix(path, "/bot"),
+			strings.HasPrefix(path, "/apikeys"),
 			strings.HasPrefix(path, "/resellers/me"),
+			strings.HasPrefix(path, "/resellers/subs"),
+			strings.HasPrefix(path, "/resellers/templates"),
 			path == "/server/status",
 			method == http.MethodGet && strings.HasPrefix(path, "/inbounds"):
 			c.Next()
@@ -49,6 +53,9 @@ func (a *APIController) enforceRBAC(c *gin.Context) {
 	// Plain admins.
 	need := func(p model.Permission) bool { return actor.Can(p) }
 	switch {
+	case strings.HasPrefix(path, "/apikeys"):
+		c.Next()
+		return
 	case strings.HasPrefix(path, "/admins"):
 		deny404(c)
 		return

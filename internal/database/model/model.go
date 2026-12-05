@@ -222,6 +222,13 @@ type ApiToken struct {
 	CreatedAt int64  `json:"createdAt" gorm:"autoCreateTime"`
 	Scope     string `json:"scope" gorm:"not null;default:admin"`
 	ExpiresAt int64  `json:"expiresAt" gorm:"not null;default:0"`
+	// §7b per-user keys (additive): UserId is the OWNER. 0 = legacy ownerless
+	// token (authenticates as the first user, back-compat). >0 = personal key:
+	// authentication resolves to the owner, inheriting role/profile/grants
+	// exactly. Prefix is the non-secret display head of the plaintext.
+	UserId     int    `json:"userId" gorm:"default:0;index"`
+	Prefix     string `json:"prefix" gorm:"default:''"`
+	LastUsedAt int64  `json:"lastUsedAt" gorm:"default:0"` // unix seconds, throttled write
 }
 
 // PreservesClientTraffic reports whether a scheduled inbound reset keeps client usage.
@@ -1118,6 +1125,8 @@ type Client struct {
 	// §10's enforcement will read it.
 	SpeedLimitDown int `json:"speedLimitDown,omitempty"`
 	SpeedLimitUp   int `json:"speedLimitUp,omitempty"`
+	// §7b: account-template id for a create (transient, never persisted).
+	TemplateId     int    `json:"templateId,omitempty" gorm:"-"`
 	Email          string `json:"email"` // Client email identifier
 	LimitIP             int              `json:"limitIp"`                          // IP limit for this client
 	TotalGB             int64            `json:"totalGB" form:"totalGB"`           // Total traffic limit in GB
