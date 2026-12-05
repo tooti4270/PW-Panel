@@ -102,10 +102,25 @@ func (a *InboundController) initRouter(g *gin.RouterGroup) {
 // getInbounds retrieves the list of inbounds for the logged-in user.
 func (a *InboundController) getInbounds(c *gin.Context) {
 	user := session.GetLoginUser(c)
+	// §7a: a reseller (or a grant-scoped admin) sees their granted inbounds,
+	// sanitised; admins do not see reseller customers in the stats unless
+	// the showResellerClients opt-in is set.
+	if user != nil && !user.IsSuperAdmin {
+		all, err := a.inboundService.GetAllInbounds()
+		if err != nil {
+			jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.obtain"), err)
+			return
+		}
+		jsonObj(c, scopeInboundsFor(c, user, all, c.Query("showResellerClients") == "1"), nil)
+		return
+	}
 	inbounds, err := a.inboundService.GetInbounds(user.Id)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.obtain"), err)
 		return
+	}
+	if c.Query("showResellerClients") != "1" {
+		hideResellerStats(inbounds)
 	}
 	jsonObj(c, inbounds, nil)
 }
@@ -159,6 +174,27 @@ func (a *InboundController) getInbound(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "get"), err)
+		return
+	}
+	// §7a: non-super callers may only open an inbound they are granted;
+	// anything else answers like a nonexistent inbound.
+	if user := session.GetLoginUser(c); user != nil && !user.IsSuperAdmin {
+		grants, gerr := resellerSvc.EffectiveInboundIds(user)
+		if gerr != nil || grants == nil || !grants[id] {
+			jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.obtain"), service.ErrInboundNotGranted)
+			return
+		}
+		inbound, err := a.inboundService.GetInboundDetail(id)
+		if err != nil {
+			jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.obtain"), err)
+			return
+		}
+		if user.IsReseller {
+			inbound = sanitiseInboundForReseller(user, inbound)
+		} else if c.Query("showResellerClients") != "1" {
+			hideResellerStats([]*model.Inbound{inbound})
+		}
+		jsonObj(c, inbound, nil)
 		return
 	}
 	inbound, err := a.inboundService.GetInboundDetail(id)

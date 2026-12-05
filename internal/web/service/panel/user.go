@@ -66,6 +66,12 @@ func (s *UserService) CheckUser(username string, password string, twoFactorCode 
 		return nil, err
 	}
 
+	// §7a: a disabled operator cannot log in at all (fork rule; the cutoff
+	// worker disables reseller logins by flipping this flag).
+	if !user.Enable {
+		return nil, errors.New("invalid credentials")
+	}
+
 	if !crypto.CheckPasswordHash(user.Password, password) {
 		ldapEnabled, _ := s.settingService.GetLdapEnable()
 		if !ldapEnabled {
@@ -99,6 +105,15 @@ func (s *UserService) CheckUser(username string, password string, twoFactorCode 
 		}
 	}
 
+	// §7a: per-admin 2FA wins when the operator has their own token;
+	// otherwise the panel-global pair applies (pre-§7a behaviour).
+	if user.TwoFactorEnable && user.TwoFactorToken != "" {
+		if !totp.VerifyWithSkew(user.TwoFactorToken, twoFactorCode, time.Now()) {
+			return nil, errors.New("invalid 2fa code")
+		}
+		return user, nil
+	}
+
 	twoFactorEnable, err := s.settingService.GetTwoFactorEnable()
 	if err != nil {
 		logger.Warning("check two factor err:", err)
@@ -117,6 +132,14 @@ func (s *UserService) CheckUser(username string, password string, twoFactorCode 
 		}
 	}
 
+	// §7a: attach the resolved profile so the session copy carries scope.
+	if user.ProfileId > 0 {
+		profile := &model.PermissionProfile{}
+		if err := database.GetDB().Model(model.PermissionProfile{}).
+			Where("id = ?", user.ProfileId).First(profile).Error; err == nil {
+			user.ResolvedProfile = profile
+		}
+	}
 	return user, nil
 }
 
@@ -178,6 +201,8 @@ func (s *UserService) UpdateFirstUser(username string, password string) error {
 	if database.IsNotFound(err) {
 		user.Username = username
 		user.Password = hashedPassword
+		user.IsSuperAdmin = true
+		user.Enable = true
 		return db.Model(model.User{}).Create(user).Error
 	} else if err != nil {
 		return err

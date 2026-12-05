@@ -124,6 +124,8 @@ var defaultValueMap = map[string]string{
 	"wechatCpu":                   "80",
 	"wechatMemory":                "80",
 	"twoFactorEnable":             "false",
+	"pricePerGB":                  "0",
+	"currencyLabel":               "",
 	"twoFactorToken":              "",
 	"happLinkEnable":              "false",
 	"subEnable":                   "true",
@@ -519,6 +521,22 @@ func effectiveSettingValue(key, stored string) string {
 		}
 	}
 	return stored
+}
+
+func (s *SettingService) getFloat(key string) (float64, error) {
+	str, err := s.getString(key)
+	if err != nil {
+		return 0, err
+	}
+	v, err := strconv.ParseFloat(effectiveSettingValue(key, str), 64)
+	if err != nil {
+		return 0, nil
+	}
+	return v, nil
+}
+
+func (s *SettingService) setFloat(key string, value float64) error {
+	return s.saveSetting(key, strconv.FormatFloat(value, 'f', -1, 64))
 }
 
 func (s *SettingService) getBool(key string) (bool, error) {
@@ -2301,4 +2319,23 @@ func (s *SettingService) GetFactoryDefaults() map[string]string {
 		}
 	}
 	return result
+}
+
+// §7a money layer (reporting only): the panel-wide default price per GB and
+// the currency label money snapshots are displayed in. Money never gates a
+// charge — see ResellerService.MoneyFor.
+func (s *SettingService) GetPricePerGB() (float64, error) {
+	return s.getFloat("pricePerGB")
+}
+
+func (s *SettingService) SetPricePerGB(value float64) error {
+	return s.setFloat("pricePerGB", value)
+}
+
+func (s *SettingService) GetCurrencyLabel() (string, error) {
+	return s.getString("currencyLabel")
+}
+
+func (s *SettingService) SetCurrencyLabel(value string) error {
+	return s.setString("currencyLabel", value)
 }

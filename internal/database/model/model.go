@@ -58,9 +58,26 @@ const (
 // User represents a user account in the PW-Panel panel.
 type User struct {
 	Id         int    `json:"id" gorm:"primaryKey;autoIncrement"`
-	Username   string `json:"username"`
+	Username   string `json:"username" gorm:"uniqueIndex"`
 	Password   string `json:"password"`
 	LoginEpoch int64  `json:"-" gorm:"default:0"`
+
+	// §7a multi-user foundation (additive; see permission.go / reseller.go).
+	// Nickname is a human label only. IsSuperAdmin: exactly one seeded (the
+	// first user); only the super admin manages admins. Permissions is the
+	// stored mask, replaced by the assigned profile's mask when ProfileId is
+	// set and resolved (ResolvedProfile). IsReseller is a ROLE, not a bit:
+	// its mask is derived (see Can). Enable=false refuses login.
+	Nickname        string             `json:"nickname" gorm:"default:''"`
+	IsSuperAdmin    bool               `json:"isSuperAdmin" gorm:"default:0"`
+	Permissions     Permission         `json:"-" gorm:"default:0"`
+	ProfileId       int                `json:"profileId" gorm:"default:0"`
+	ResolvedProfile *PermissionProfile `json:"-" gorm:"-"`
+	IsReseller      bool               `json:"isReseller" gorm:"default:0"`
+	Enable          bool               `json:"enable" gorm:"default:1"`
+	TwoFactorEnable bool               `json:"twoFactorEnable" gorm:"default:0"`
+	TwoFactorToken  string             `json:"-" gorm:"default:''"`
+	CreatedBy       int                `json:"createdBy" gorm:"default:0;index"`
 }
 
 // Inbound represents an Xray inbound configuration with traffic statistics and settings.
@@ -1096,7 +1113,12 @@ type Client struct {
 	// by the render (it cannot authenticate).
 	ShadowTlsPassword string `json:"shadowTlsPassword,omitempty"`
 	SnellUserkey      string `json:"snellUserkey,omitempty"`
-	Email             string `json:"email"` // Client email identifier
+	// §7a per-client speed limit (KB/s per direction; 0 = inherit/unlimited).
+	// v3 had no such field; the fork's reseller MaxSpeedKBs cap needs it and
+	// §10's enforcement will read it.
+	SpeedLimitDown int `json:"speedLimitDown,omitempty"`
+	SpeedLimitUp   int `json:"speedLimitUp,omitempty"`
+	Email          string `json:"email"` // Client email identifier
 	LimitIP             int              `json:"limitIp"`                          // IP limit for this client
 	TotalGB             int64            `json:"totalGB" form:"totalGB"`           // Total traffic limit in GB
 	ExpiryTime          int64            `json:"expiryTime" form:"expiryTime"`     // Expiration timestamp
@@ -1143,6 +1165,8 @@ type ClientRecord struct {
 	// §4 sidecar credentials (see Client.ShadowTlsPassword).
 	ShadowTlsPassword string `json:"shadowTlsPassword" gorm:"column:shadow_tls_password;default:''"`
 	SnellUserkey      string `json:"snellUserkey" gorm:"column:snell_userkey;default:''"`
+	SpeedLimitDown    int    `json:"speedLimitDown" gorm:"column:speed_limit_down;default:0"`
+	SpeedLimitUp      int    `json:"speedLimitUp" gorm:"column:speed_limit_up;default:0"`
 	// §6 host salt: a stable per-client random string minted once by the
 	// subscription service and substituted for "*" in host address
 	// templates (see internal/sub/host_salt.go). Never rotated once set.
@@ -1496,6 +1520,8 @@ func (c *Client) ToRecord() *ClientRecord {
 		AdTag:             c.AdTag,
 		ShadowTlsPassword: c.ShadowTlsPassword,
 		SnellUserkey:      c.SnellUserkey,
+		SpeedLimitDown:    c.SpeedLimitDown,
+		SpeedLimitUp:      c.SpeedLimitUp,
 	}
 	if c.Reverse != nil {
 		if b, err := json.Marshal(c.Reverse); err == nil {
@@ -1560,6 +1586,8 @@ func (r *ClientRecord) ToClient() *Client {
 		AdTag:             r.AdTag,
 		ShadowTlsPassword: r.ShadowTlsPassword,
 		SnellUserkey:      r.SnellUserkey,
+		SpeedLimitDown:    r.SpeedLimitDown,
+		SpeedLimitUp:      r.SpeedLimitUp,
 	}
 	if r.Reverse != "" {
 		var rev ClientReverse

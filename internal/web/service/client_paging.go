@@ -63,6 +63,16 @@ type ClientPageParams struct {
 	HasTgID    string `form:"hasTgId"`
 	HasComment string `form:"hasComment"`
 	Group      string `form:"group"`
+
+	// §7a caller scoping, set by the controller from the session (never bound
+	// from the request): OwnerScopeUserId > 0 restricts to that reseller's
+	// ledger; HideResellerOwned drops every reseller-owned client (the admin
+	// default; the showResellerClients opt-in turns it off).
+	OwnerScopeUserId  int  `form:"-"`
+	HideResellerOwned bool `form:"-"`
+	// ScopeEmails, when non-nil, restricts to exactly these emails (an
+	// OWN-scope admin's visible set, computed by the controller).
+	ScopeEmails []string `form:"-"`
 }
 
 // ClientPageResponse is the shape returned by ListPaged. `Total` is the
@@ -169,6 +179,9 @@ type clientQuery struct {
 	nowMs            int64
 	expireDiffMs     int64
 	trafficDiffBytes int64
+	// §7a scope predicate applied by from() to every statement.
+	scopeSQL  string
+	scopeArgs []any
 }
 
 type clientQueryJoin struct {
@@ -205,6 +218,9 @@ func (q clientQuery) from() *gorm.DB {
 	tx := q.db.Table("clients AS c")
 	for _, j := range q.joins {
 		tx = tx.Joins(j.sql, j.args...)
+	}
+	if q.scopeSQL != "" {
+		tx = tx.Where(q.scopeSQL, q.scopeArgs...)
 	}
 	return tx
 }
@@ -393,9 +409,42 @@ func (s *ClientService) ListPaged(inboundSvc *InboundService, settingSvc *Settin
 
 	onlines := inboundSvc.GetOnlineClients()
 	q := newClientQuery(db, time.Now().UnixMilli(), expireDiffMs, trafficDiffBytes)
+	// §7a scoping (see ClientPageParams): reseller callers see only their own
+	// ledger; admin callers do not see reseller customers by default.
+	switch {
+	case params.ScopeEmails != nil:
+		q.scopeSQL = "c.email IN (SELECT email FROM reseller_clients WHERE 1 = 0)"
+		if len(params.ScopeEmails) > 0 {
+			ph := make([]string, len(params.ScopeEmails))
+			args := make([]any, len(params.ScopeEmails))
+			for i, e := range params.ScopeEmails {
+				ph[i] = "?"
+				args[i] = e
+			}
+			q.scopeSQL = "c.email IN (" + strings.Join(ph, ",") + ")"
+			q.scopeArgs = args
+		}
+	case params.OwnerScopeUserId > 0:
+		q.scopeSQL = "c.email IN (SELECT email FROM reseller_clients WHERE user_id = ?)"
+		q.scopeArgs = []any{params.OwnerScopeUserId}
+	case params.HideResellerOwned:
+		q.scopeSQL = "c.email NOT IN (SELECT email FROM reseller_clients)"
+	}
 
 	var total int64
-	if err := db.Model(&model.ClientRecord{}).Count(&total).Error; err != nil {
+	totalQ := db.Model(&model.ClientRecord{})
+	if params.ScopeEmails != nil {
+		if len(params.ScopeEmails) == 0 {
+			totalQ = totalQ.Where("1 = 0")
+		} else {
+			totalQ = totalQ.Where("email IN (?)", params.ScopeEmails)
+		}
+	} else if params.OwnerScopeUserId > 0 {
+		totalQ = totalQ.Where("email IN (SELECT email FROM reseller_clients WHERE user_id = ?)", params.OwnerScopeUserId)
+	} else if params.HideResellerOwned {
+		totalQ = totalQ.Where("email NOT IN (SELECT email FROM reseller_clients)")
+	}
+	if err := totalQ.Count(&total).Error; err != nil {
 		return nil, err
 	}
 

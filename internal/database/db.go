@@ -98,6 +98,14 @@ func allModels() []any {
 		&model.XrayTrafficReceipt{},
 		&model.ClientTrafficWindow{},
 		&model.ClientChangeLog{},
+		// §7a multi-user + reseller foundation.
+		&model.PermissionProfile{},
+		&model.InboundAccess{},
+		&model.ResellerProfile{},
+		&model.ResellerClient{},
+		&model.ResellerTransaction{},
+		&model.ResellerDailyUsage{},
+		&model.ResellerSilo{},
 	}
 }
 
@@ -186,6 +194,9 @@ func initModels() error {
 		}
 	}
 	if err := backfillAgentNodeKind(db); err != nil {
+		return err
+	}
+	if err := seedSuperAdmin(); err != nil {
 		return err
 	}
 	if err := dropLegacyInboundPortUnique(); err != nil {
@@ -1539,10 +1550,33 @@ func EnsureFirstUser() (username, password string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	if err := db.Create(&model.User{Username: username, Password: hashedPassword}).Error; err != nil {
+	if err := db.Create(&model.User{Username: username, Password: hashedPassword, IsSuperAdmin: true, Enable: true}).Error; err != nil {
 		return "", "", err
 	}
 	return username, password, nil
+}
+
+// seedSuperAdmin (§7a): exactly one super admin exists — the first user.
+// Promotes the lowest-id user when none is flagged (fresh installs via
+// EnsureFirstUser already flag theirs; this covers migrated databases) and
+// demotes any extras, keeping the invariant the admin rules rely on.
+func seedSuperAdmin() error {
+	var supers int64
+	if err := db.Model(&model.User{}).Where("is_super_admin = ?", true).Count(&supers).Error; err != nil {
+		return err
+	}
+	if supers == 1 {
+		return nil
+	}
+	first := &model.User{}
+	if err := db.Model(&model.User{}).Order("id ASC").First(first).Error; err != nil {
+		return nil // no users yet; EnsureFirstUser seeds the super admin
+	}
+	if err := db.Model(&model.User{}).Where("id <> ?", first.Id).Update("is_super_admin", false).Error; err != nil {
+		return err
+	}
+	return db.Model(&model.User{}).Where("id = ?", first.Id).
+		Updates(map[string]any{"is_super_admin": true, "enable": true}).Error
 }
 
 func seedRandomSubscriptionPaths() error {

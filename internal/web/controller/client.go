@@ -114,6 +114,29 @@ func (a *ClientController) list(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.obtain"), err)
 		return
 	}
+	// §7a: resellers see only their own clients; admins do not see reseller
+	// customers unless the showResellerClients opt-in is set.
+	if actor := actorOf(c); actor != nil && actor.IsReseller {
+		owned, _ := resellerSvc.OwnedEmails(actor.Id)
+		filtered := rows[:0]
+		for _, r := range rows {
+			if owned[strings.ToLower(r.Email)] {
+				filtered = append(filtered, r)
+			}
+		}
+		rows = filtered
+	} else if actor != nil {
+		if c.Query("showResellerClients") != "1" {
+			owned, _ := resellerSvc.AllOwnedEmails()
+			filtered := rows[:0]
+			for _, r := range rows {
+				if !owned[strings.ToLower(r.Email)] {
+					filtered = append(filtered, r)
+				}
+			}
+			rows = filtered
+		}
+	}
 	jsonObj(c, rows, nil)
 }
 
@@ -132,6 +155,16 @@ func (a *ClientController) listPaged(c *gin.Context) {
 	if err := c.ShouldBindQuery(&params); err != nil {
 		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.obtain"), err)
 		return
+	}
+	// §7a scoping (service applies it inside the paging query).
+	if actor := actorOf(c); actor != nil {
+		if actor.IsReseller {
+			params.OwnerScopeUserId = actor.Id
+		} else if !actor.IsSuperAdmin && actor.ClientScope() == model.ClientScopeOwn {
+			params.ScopeEmails = ownScopeVisibleEmails(actor)
+		} else if c.Query("showResellerClients") != "1" {
+			params.HideResellerOwned = true
+		}
 	}
 	resp, err := a.clientService.ListPaged(&a.inboundService, &a.settingService, params)
 	if err != nil {
@@ -204,6 +237,9 @@ func (a *ClientController) get(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if !guardOwned(c, email) {
+		return
+	}
 	rec, err := a.clientService.GetRecordByEmail(nil, email)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.obtain"), err)
@@ -268,7 +304,20 @@ func (a *ClientController) create(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
+	// §7a charge seam: price once on the home inbound before any write; a
+	// refusal here leaves NO charge and NO client.
+	ticket, terr := resellerSvc.PrepareClientCreateFor(actorOf(c), payload.Client.Email, payload.InboundIds, payload.Client)
+	if terr != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), terr)
+		return
+	}
+	if ticket.Active && ticket.Quote.ForceExpiry {
+		payload.Client.ExpiryTime = ticket.Quote.ExpiryTime
+	}
 	needRestart, err := a.clientService.Create(&a.inboundService, &payload)
+	if err != nil {
+		_ = resellerSvc.Rollback(ticket)
+	}
 	// Flagged before the error check: a partly-applied create leaves clients
 	// committed on the inbounds that succeeded, and those still need the restart.
 	if needRestart {
@@ -296,8 +345,29 @@ func (a *ClientController) update(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
+	if !guardOwned(c, email) {
+		return
+	}
 	inboundFilter := parseInboundIdsQuery(c.Query("inboundIds"))
+	// §7a charge seam: price the resulting client before the write.
+	var ticket service.ChargeTicket
+	if actor := actorOf(c); actor != nil && actor.IsReseller {
+		old, oerr := a.clientService.GetRecordByEmail(nil, email)
+		if oerr != nil {
+			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), oerr)
+			return
+		}
+		var terr error
+		ticket, terr = resellerSvc.PrepareClientUpdate(actor, email, *old, parseUpdateClient(body, old))
+		if terr != nil {
+			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), terr)
+			return
+		}
+	}
 	needRestart, err := a.clientService.UpdateByEmailJSON(&a.inboundService, email, body, inboundFilter...)
+	if err != nil {
+		_ = resellerSvc.Rollback(ticket)
+	}
 	// Flagged before the error check: a partly-applied edit leaves the change
 	// committed on the inbounds that succeeded, and those still need the restart.
 	if needRestart {
@@ -320,8 +390,18 @@ func (a *ClientController) delete(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if !guardOwned(c, email) {
+		return
+	}
 	keepTraffic := c.Query("keepTraffic") == "1"
+	// §7a: snapshot usage BEFORE the delete (the traffic row is the only
+	// proof of consumption) and settle the refund after it lands.
+	usageSnap, _ := resellerSvc.UsageSnapshot([]string{email})
+	ownerId, _ := resellerSvc.ClientOwner(email)
 	needRestart, err := a.clientService.DeleteByEmail(&a.inboundService, email, keepTraffic)
+	if err == nil && ownerId > 0 {
+		_ = resellerSvc.RefundDeleted(0, email, usageSnap[strings.ToLower(email)])
+	}
 	// Flagged before the error check: a partly-applied delete already removed
 	// the client from the inbounds that succeeded, and those need the restart.
 	if needRestart {
@@ -349,6 +429,9 @@ type externalLinksBody struct {
 
 func (a *ClientController) attach(c *gin.Context) {
 	email := c.Param("email")
+	if !guardOwned(c, email) {
+		return
+	}
 	var body attachDetachBody
 	if err := c.ShouldBindJSON(&body); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
@@ -424,7 +507,16 @@ func (a *ClientController) bulkAdjust(c *gin.Context) {
 		}
 		result, err = a.clientService.BulkAppendExternalLinks(req.Emails, req.ExternalLinks)
 	} else {
+		var bulkTicket service.ChargeTicket
+		req.Emails, bulkTicket, err = resellerSvc.PrepareBulk(actorOf(c), req.Emails, req.AddBytes)
+		if err != nil {
+			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+			return
+		}
 		result, needRestart, err = a.clientService.BulkAdjust(&a.inboundService, req.Emails, req.AddDays, req.AddBytes, req.Flow, req.LimitHwid, req.AdTag)
+		if err != nil {
+			_ = resellerSvc.RollbackBulk(bulkTicket)
+		}
 	}
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
@@ -462,6 +554,7 @@ func (a *ClientController) bulkAttach(c *gin.Context) {
 		a.beginBulkAttach(c, req.InboundIds, *req.Selection)
 		return
 	}
+	req.Emails = scopeEmails(c, req.Emails)
 	result, needRestart, err := a.clientService.BulkAttach(&a.inboundService, req.Emails, req.InboundIds)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
@@ -485,6 +578,7 @@ func (a *ClientController) bulkDetach(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
+	req.Emails = scopeEmails(c, req.Emails)
 	result, needRestart, err := a.clientService.BulkDetach(&a.inboundService, req.Emails, req.InboundIds)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
@@ -503,7 +597,16 @@ func (a *ClientController) bulkDelete(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
+	req.Emails = scopeEmails(c, req.Emails)
+	usageSnap, _ := resellerSvc.UsageSnapshot(req.Emails)
 	result, needRestart, err := a.clientService.BulkDelete(&a.inboundService, req.Emails, req.KeepTraffic)
+	if err == nil {
+		for _, e := range req.Emails {
+			if ownerId, _ := resellerSvc.ClientOwner(e); ownerId > 0 {
+				_ = resellerSvc.RefundDeleted(0, e, usageSnap[strings.ToLower(e)])
+			}
+		}
+	}
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
@@ -533,6 +636,7 @@ func (a *ClientController) bulkSetEnable(c *gin.Context, enable bool) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
+	req.Emails = scopeEmails(c, req.Emails)
 	result, needRestart, err := a.clientService.BulkSetEnable(&a.inboundService, req.Emails, enable)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
@@ -551,7 +655,29 @@ func (a *ClientController) bulkCreate(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
+	// §7a: price every payload first; any refusal aborts the whole batch
+	// before a single client or charge exists.
+	var tickets []service.ChargeTicket
+	for i := range payloads {
+		t, terr := resellerSvc.PrepareClientCreateFor(actorOf(c), payloads[i].Client.Email, payloads[i].InboundIds, payloads[i].Client)
+		if terr != nil {
+			for _, pt := range tickets {
+				_ = resellerSvc.Rollback(pt)
+			}
+			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), terr)
+			return
+		}
+		if t.Active && t.Quote.ForceExpiry {
+			payloads[i].Client.ExpiryTime = t.Quote.ExpiryTime
+		}
+		tickets = append(tickets, t)
+	}
 	result, needRestart, err := a.clientService.BulkCreate(&a.inboundService, payloads)
+	if err != nil {
+		for _, t := range tickets {
+			_ = resellerSvc.Rollback(t)
+		}
+	}
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
@@ -634,7 +760,24 @@ func (a *ClientController) delOrphans(c *gin.Context) {
 
 func (a *ClientController) resetTrafficByEmail(c *gin.Context) {
 	email := c.Param("email")
+	if !guardOwned(c, email) {
+		return
+	}
+	// §7a: a reset is a purchase of the bytes it clears.
+	var ticket service.ChargeTicket
+	if actor := actorOf(c); actor != nil && actor.IsReseller {
+		snap, _ := resellerSvc.UsageSnapshot([]string{email})
+		var terr error
+		ticket, terr = resellerSvc.PrepareClientReset(actor, email, snap[strings.ToLower(email)])
+		if terr != nil {
+			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), terr)
+			return
+		}
+	}
 	needRestart, err := a.clientService.ResetTrafficByEmail(&a.inboundService, email)
+	if err != nil {
+		_ = resellerSvc.Rollback(ticket)
+	}
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
@@ -839,6 +982,7 @@ func (a *ClientController) bulkResetTraffic(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
+	req.Emails = scopeEmails(c, req.Emails)
 	affected, err := a.clientService.BulkResetTraffic(&a.inboundService, req.Emails)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)

@@ -214,6 +214,7 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	api := g.Group("/panel/api")
 	api.Use(a.checkAPIAuth)
 	api.Use(a.enforceTokenScope)
+	api.Use(a.enforceRBAC)
 	// Decode + verify the node config envelope (zstd + X-Config-Sha256) and
 	// advertise support, before CSRF/handlers read the body.
 	api.Use(middleware.ConfigEnvelopeMiddleware())
@@ -228,6 +229,12 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	clients := api.Group("/clients")
 	NewClientController(clients)
 	NewGroupController(clients)
+
+	// §7a multi-user + resellers
+	admins := api.Group("/admins")
+	NewAdminController(admins)
+	resellers := api.Group("/resellers")
+	NewResellerController(resellers)
 
 	// Server API
 	server := api.Group("/server")

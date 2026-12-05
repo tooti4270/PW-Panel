@@ -159,6 +159,17 @@ func getUserByID(id int) (*model.User, error) {
 	if err := db.Model(model.User{}).Where("id = ?", id).First(user).Error; err != nil {
 		return nil, err
 	}
+	if !user.Enable {
+		return nil, http.ErrServerClosed // disabled operator: session is dropped by the caller
+	}
+	// §7a: resolve the permission profile/scope for this request
+	// (fork's ResolvedProfile pattern).
+	if user.ProfileId > 0 {
+		profile := &model.PermissionProfile{}
+		if err := db.Model(model.PermissionProfile{}).Where("id = ?", user.ProfileId).First(profile).Error; err == nil {
+			user.ResolvedProfile = profile
+		}
+	}
 	return user, nil
 }
 
