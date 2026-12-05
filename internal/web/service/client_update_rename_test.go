@@ -83,7 +83,7 @@ func TestUpdateInboundClientCaseOnlyRenameSurvivesExistingClientIpsRow(t *testin
 	svc := &ClientService{}
 	inboundSvc := &InboundService{}
 
-	source := []model.Client{{Email: "Sanaei", ID: "aaaaaaaa-0000-0000-0000-000000000009", SubID: "sub-ips", Enable: true}}
+	source := []model.Client{{Email: "Sample", ID: "aaaaaaaa-0000-0000-0000-000000000009", SubID: "sub-ips", Enable: true}}
 	ib := mkInbound(t, 22011, model.VLESS, clientsSettings(t, source))
 	if err := svc.SyncInbound(nil, ib.Id, source); err != nil {
 		t.Fatalf("seed linkage: %v", err)
