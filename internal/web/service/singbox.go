@@ -643,7 +643,11 @@ func renderNaive(inbound *model.Inbound, clients []model.Client, enableByEmail m
 		if c.Password == "" {
 			continue
 		}
-		users = append(users, map[string]any{"name": c.Email, "username": c.Email, "password": c.Password})
+		// No "name" key: sing-box's naive user struct is exactly
+		// {username, password} and its strict decoder rejects unknown
+		// fields. Stats attribution keys on the username, which IS
+		// the email here, so accounting still lands on the account.
+		users = append(users, map[string]any{"username": c.Email, "password": c.Password})
 		emails = append(emails, c.Email)
 	}
 	if len(users) == 0 {

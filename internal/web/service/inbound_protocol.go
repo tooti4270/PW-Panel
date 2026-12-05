@@ -72,10 +72,33 @@ var nodeProtocolFirstRelease = map[model.Protocol]string{
 	model.MASQUE:    "v3.9.1",
 }
 
+// agentAuxProtocols are the engine families an AGENT-flavour node
+// (§3 driver) serves through its engines document (§4/§5): the
+// sing-box lane protocols and the two daemon families. Panel-flavour
+// nodes still refuse them — their own panel renders sidecars locally
+// only for its own rows, and the master never pushes engines to them.
+var agentAuxProtocols = map[model.Protocol]bool{
+	model.ShadowTLS:   true,
+	model.Snell:       true,
+	model.AnyTLS:      true,
+	model.Naive:       true,
+	model.Mieru:       true,
+	model.TrustTunnel: true,
+}
+
 // checkNodeCanHostProtocol refuses assigning protocol to nodeID unless the
 // protocol may live on a node and that node's panel is new enough to run it.
 func checkNodeCanHostProtocol(db *gorm.DB, nodeID int, protocol model.Protocol) error {
 	if !nodeEligibleProtocols[protocol] {
+		// §5: agent-flavour nodes host the auxiliary engine families
+		// through the engines push; the agent's reported engine list
+		// is capability-checked by the engines push path itself.
+		if agentAuxProtocols[protocol] {
+			var node model.Node
+			if err := db.Select("id", "kind").First(&node, nodeID).Error; err == nil && node.IsAgent() {
+				return nil
+			}
+		}
 		return common.NewErrorf("%s inbounds cannot be assigned to a node", protocol)
 	}
 	firstRelease, ok := nodeProtocolFirstRelease[protocol]
