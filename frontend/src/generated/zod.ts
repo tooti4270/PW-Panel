@@ -475,9 +475,12 @@ export const ApiTokenSchema = z.object({
   enabled: z.boolean(),
   expiresAt: z.number().int(),
   id: z.number().int(),
+  lastUsedAt: z.number().int(),
   name: z.string(),
+  prefix: z.string(),
   scope: z.string(),
   token: z.string(),
+  userId: z.number().int(),
 });
 export type ApiToken = z.infer<typeof ApiTokenSchema>;
 
@@ -486,9 +489,12 @@ export const ApiTokenViewSchema = z.object({
   enabled: z.boolean(),
   expiresAt: z.number().int(),
   id: z.number().int(),
+  lastUsedAt: z.number().int().optional(),
   name: z.string(),
+  prefix: z.string().optional(),
   scope: z.string(),
   token: z.string().optional(),
+  userId: z.number().int().optional(),
 });
 export type ApiTokenView = z.infer<typeof ApiTokenViewSchema>;
 
@@ -584,7 +590,10 @@ export const ClientSchema = z.object({
   security: z.string(),
   shadowTlsPassword: z.string().optional(),
   snellUserkey: z.string().optional(),
+  speedLimitDown: z.number().int().optional(),
+  speedLimitUp: z.number().int().optional(),
   subId: z.string(),
+  templateId: z.number().int().optional(),
   tgId: z.number().int(),
   totalGB: z.number().int(),
   trafficReset: z.enum(['never', 'hourly', 'daily', 'weekly', 'monthly']).optional(),
@@ -664,6 +673,8 @@ export const ClientRecordSchema = z.object({
   security: z.string(),
   shadowTlsPassword: z.string(),
   snellUserkey: z.string(),
+  speedLimitDown: z.number().int(),
+  speedLimitUp: z.number().int(),
   subId: z.string(),
   tgId: z.number().int(),
   totalGB: z.number().int(),
@@ -1470,12 +1481,14 @@ export type Setting = z.infer<typeof SettingSchema>;
 
 export const SponsorSchema = z.object({
   enable: z.boolean().nullable().optional(),
+  endTime: z.string().optional(),
   from: z.string().nullable().optional(),
   id: z.string(),
   link: z.string(),
   logo: z.string().optional(),
   name: z.string(),
   slots: z.array(z.string()),
+  startTime: z.string().optional(),
   text: z.record(z.string(), z.string()),
   title: z.record(z.string(), z.string()),
   until: z.string(),
@@ -1590,8 +1603,15 @@ export const TuicServerSettingsSchema = z.object({
 export type TuicServerSettings = z.infer<typeof TuicServerSettingsSchema>;
 
 export const UserSchema = z.object({
+  createdBy: z.number().int(),
+  enable: z.boolean(),
   id: z.number().int(),
+  isReseller: z.boolean(),
+  isSuperAdmin: z.boolean(),
+  nickname: z.string(),
   password: z.string(),
+  profileId: z.number().int(),
+  twoFactorEnable: z.boolean(),
   username: z.string(),
 });
 export type User = z.infer<typeof UserSchema>;

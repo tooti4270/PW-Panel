@@ -463,18 +463,24 @@ export const EXAMPLES: Record<string, unknown> = {
     "enabled": false,
     "expiresAt": 0,
     "id": 0,
+    "lastUsedAt": 0,
     "name": "",
+    "prefix": "",
     "scope": "",
-    "token": ""
+    "token": "",
+    "userId": 0
   },
   "ApiTokenView": {
     "createdAt": 1736000000,
     "enabled": true,
     "expiresAt": 0,
     "id": 2,
+    "lastUsedAt": 0,
     "name": "central-panel-a",
+    "prefix": "",
     "scope": "admin",
-    "token": "new-token-string"
+    "token": "new-token-string",
+    "userId": 0
   },
   "AttachCandidate": {
     "alreadyAttached": false,
@@ -569,7 +575,10 @@ export const EXAMPLES: Record<string, unknown> = {
     "security": "",
     "shadowTlsPassword": "",
     "snellUserkey": "",
+    "speedLimitDown": 0,
+    "speedLimitUp": 0,
     "subId": "",
+    "templateId": 0,
     "tgId": 0,
     "totalGB": 0,
     "trafficReset": "never",
@@ -695,6 +704,8 @@ export const EXAMPLES: Record<string, unknown> = {
     "security": "",
     "shadowTlsPassword": "",
     "snellUserkey": "",
+    "speedLimitDown": 0,
+    "speedLimitUp": 0,
     "subId": "",
     "tgId": 0,
     "totalGB": 0,
@@ -1570,6 +1581,7 @@ export const EXAMPLES: Record<string, unknown> = {
   },
   "Sponsor": {
     "enable": true,
+    "endTime": "02:00",
     "from": "2026-10-01T00:00:00Z",
     "id": "acme-2026-10",
     "link": "https://acme.example/?utm_source=pw-panel",
@@ -1578,6 +1590,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "slots": [
       ""
     ],
+    "startTime": "22:00",
     "text": {},
     "title": {},
     "until": "2026-11-01T00:00:00Z"
@@ -1587,6 +1600,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "sponsors": [
       {
         "enable": true,
+        "endTime": "02:00",
         "from": "2026-10-01T00:00:00Z",
         "id": "acme-2026-10",
         "link": "https://acme.example/?utm_source=pw-panel",
@@ -1595,6 +1609,7 @@ export const EXAMPLES: Record<string, unknown> = {
         "slots": [
           ""
         ],
+        "startTime": "22:00",
         "text": {},
         "title": {},
         "until": "2026-11-01T00:00:00Z"
@@ -1711,8 +1726,15 @@ export const EXAMPLES: Record<string, unknown> = {
     "zero_rtt_handshake": false
   },
   "User": {
+    "createdBy": 0,
+    "enable": false,
     "id": 0,
+    "isReseller": false,
+    "isSuperAdmin": false,
+    "nickname": "",
     "password": "",
+    "profileId": 0,
+    "twoFactorEnable": false,
     "username": ""
   },
   "WireguardDevice": {

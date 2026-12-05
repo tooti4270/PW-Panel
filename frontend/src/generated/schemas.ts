@@ -1914,7 +1914,15 @@ export const SCHEMAS: Record<string, unknown> = {
       "id": {
         "type": "integer"
       },
+      "lastUsedAt": {
+        "description": "unix seconds, throttled write",
+        "format": "int64",
+        "type": "integer"
+      },
       "name": {
+        "type": "string"
+      },
+      "prefix": {
         "type": "string"
       },
       "scope": {
@@ -1923,6 +1931,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "token": {
         "description": "SHA-256 hash; the plaintext is shown only once at creation",
         "type": "string"
+      },
+      "userId": {
+        "description": "§7b per-user keys (additive): UserId is the OWNER. 0 = legacy ownerless\ntoken (authenticates as the first user, back-compat). \u003e0 = personal key:\nauthentication resolves to the owner, inheriting role/profile/grants\nexactly. Prefix is the non-secret display head of the plaintext.",
+        "type": "integer"
       }
     },
     "required": [
@@ -1930,9 +1942,12 @@ export const SCHEMAS: Record<string, unknown> = {
       "enabled",
       "expiresAt",
       "id",
+      "lastUsedAt",
       "name",
+      "prefix",
       "scope",
-      "token"
+      "token",
+      "userId"
     ],
     "type": "object"
   },
@@ -1956,8 +1971,15 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": 2,
         "type": "integer"
       },
+      "lastUsedAt": {
+        "format": "int64",
+        "type": "integer"
+      },
       "name": {
         "example": "central-panel-a",
+        "type": "string"
+      },
+      "prefix": {
         "type": "string"
       },
       "scope": {
@@ -1967,6 +1989,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "token": {
         "example": "new-token-string",
         "type": "string"
+      },
+      "userId": {
+        "description": "§7b personal-key metadata.",
+        "type": "integer"
       }
     },
     "required": [
@@ -2342,9 +2368,20 @@ export const SCHEMAS: Record<string, unknown> = {
       "snellUserkey": {
         "type": "string"
       },
+      "speedLimitDown": {
+        "description": "§7a per-client speed limit (KB/s per direction; 0 = inherit/unlimited).\nv3 had no such field; the fork's reseller MaxSpeedKBs cap needs it and\n§10's enforcement will read it.",
+        "type": "integer"
+      },
+      "speedLimitUp": {
+        "type": "integer"
+      },
       "subId": {
         "description": "Subscription identifier",
         "type": "string"
+      },
+      "templateId": {
+        "description": "§7b: account-template id for a create (transient, never persisted).",
+        "type": "integer"
       },
       "tgId": {
         "description": "Telegram user ID for notifications",
@@ -2663,6 +2700,12 @@ export const SCHEMAS: Record<string, unknown> = {
       "snellUserkey": {
         "type": "string"
       },
+      "speedLimitDown": {
+        "type": "integer"
+      },
+      "speedLimitUp": {
+        "type": "integer"
+      },
       "subId": {
         "type": "string"
       },
@@ -2727,6 +2770,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "security",
       "shadowTlsPassword",
       "snellUserkey",
+      "speedLimitDown",
+      "speedLimitUp",
       "subId",
       "tgId",
       "totalGB",
@@ -6162,6 +6207,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "nullable": true,
         "type": "boolean"
       },
+      "endTime": {
+        "example": "02:00",
+        "type": "string"
+      },
       "from": {
         "example": "2026-10-01T00:00:00Z",
         "format": "date-time",
@@ -6189,6 +6238,11 @@ export const SCHEMAS: Record<string, unknown> = {
           "type": "string"
         },
         "type": "array"
+      },
+      "startTime": {
+        "description": "StartTime / EndTime are the §9 daily Tehran window (\"HH:MM\"),\nboth empty = no window. Extension over the upstream payload;\nsee the package comment.",
+        "example": "22:00",
+        "type": "string"
       },
       "text": {
         "additionalProperties": {
@@ -6648,19 +6702,48 @@ export const SCHEMAS: Record<string, unknown> = {
   "User": {
     "description": "User represents a user account in the PW-Panel panel.",
     "properties": {
+      "createdBy": {
+        "type": "integer"
+      },
+      "enable": {
+        "type": "boolean"
+      },
       "id": {
         "type": "integer"
       },
+      "isReseller": {
+        "type": "boolean"
+      },
+      "isSuperAdmin": {
+        "type": "boolean"
+      },
+      "nickname": {
+        "description": "§7a multi-user foundation (additive; see permission.go / reseller.go).\nNickname is a human label only. IsSuperAdmin: exactly one seeded (the\nfirst user); only the super admin manages admins. Permissions is the\nstored mask, replaced by the assigned profile's mask when ProfileId is\nset and resolved (ResolvedProfile). IsReseller is a ROLE, not a bit:\nits mask is derived (see Can). Enable=false refuses login.",
+        "type": "string"
+      },
       "password": {
         "type": "string"
+      },
+      "profileId": {
+        "type": "integer"
+      },
+      "twoFactorEnable": {
+        "type": "boolean"
       },
       "username": {
         "type": "string"
       }
     },
     "required": [
+      "createdBy",
+      "enable",
       "id",
+      "isReseller",
+      "isSuperAdmin",
+      "nickname",
       "password",
+      "profileId",
+      "twoFactorEnable",
       "username"
     ],
     "type": "object"

@@ -1940,7 +1940,15 @@
           "id": {
             "type": "integer"
           },
+          "lastUsedAt": {
+            "description": "unix seconds, throttled write",
+            "format": "int64",
+            "type": "integer"
+          },
           "name": {
+            "type": "string"
+          },
+          "prefix": {
             "type": "string"
           },
           "scope": {
@@ -1949,6 +1957,10 @@
           "token": {
             "description": "SHA-256 hash; the plaintext is shown only once at creation",
             "type": "string"
+          },
+          "userId": {
+            "description": "§7b per-user keys (additive): UserId is the OWNER. 0 = legacy ownerless\ntoken (authenticates as the first user, back-compat). >0 = personal key:\nauthentication resolves to the owner, inheriting role/profile/grants\nexactly. Prefix is the non-secret display head of the plaintext.",
+            "type": "integer"
           }
         },
         "required": [
@@ -1956,9 +1968,12 @@
           "enabled",
           "expiresAt",
           "id",
+          "lastUsedAt",
           "name",
+          "prefix",
           "scope",
-          "token"
+          "token",
+          "userId"
         ],
         "type": "object"
       },
@@ -1982,8 +1997,15 @@
             "example": 2,
             "type": "integer"
           },
+          "lastUsedAt": {
+            "format": "int64",
+            "type": "integer"
+          },
           "name": {
             "example": "central-panel-a",
+            "type": "string"
+          },
+          "prefix": {
             "type": "string"
           },
           "scope": {
@@ -1993,6 +2015,10 @@
           "token": {
             "example": "new-token-string",
             "type": "string"
+          },
+          "userId": {
+            "description": "§7b personal-key metadata.",
+            "type": "integer"
           }
         },
         "required": [
@@ -2368,9 +2394,20 @@
           "snellUserkey": {
             "type": "string"
           },
+          "speedLimitDown": {
+            "description": "§7a per-client speed limit (KB/s per direction; 0 = inherit/unlimited).\nv3 had no such field; the fork's reseller MaxSpeedKBs cap needs it and\n§10's enforcement will read it.",
+            "type": "integer"
+          },
+          "speedLimitUp": {
+            "type": "integer"
+          },
           "subId": {
             "description": "Subscription identifier",
             "type": "string"
+          },
+          "templateId": {
+            "description": "§7b: account-template id for a create (transient, never persisted).",
+            "type": "integer"
           },
           "tgId": {
             "description": "Telegram user ID for notifications",
@@ -2689,6 +2726,12 @@
           "snellUserkey": {
             "type": "string"
           },
+          "speedLimitDown": {
+            "type": "integer"
+          },
+          "speedLimitUp": {
+            "type": "integer"
+          },
           "subId": {
             "type": "string"
           },
@@ -2753,6 +2796,8 @@
           "security",
           "shadowTlsPassword",
           "snellUserkey",
+          "speedLimitDown",
+          "speedLimitUp",
           "subId",
           "tgId",
           "totalGB",
@@ -6188,6 +6233,10 @@
             "nullable": true,
             "type": "boolean"
           },
+          "endTime": {
+            "example": "02:00",
+            "type": "string"
+          },
           "from": {
             "example": "2026-10-01T00:00:00Z",
             "format": "date-time",
@@ -6215,6 +6264,11 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "startTime": {
+            "description": "StartTime / EndTime are the §9 daily Tehran window (\"HH:MM\"),\nboth empty = no window. Extension over the upstream payload;\nsee the package comment.",
+            "example": "22:00",
+            "type": "string"
           },
           "text": {
             "additionalProperties": {
@@ -6674,19 +6728,48 @@
       "User": {
         "description": "User represents a user account in the PW-Panel panel.",
         "properties": {
+          "createdBy": {
+            "type": "integer"
+          },
+          "enable": {
+            "type": "boolean"
+          },
           "id": {
             "type": "integer"
           },
+          "isReseller": {
+            "type": "boolean"
+          },
+          "isSuperAdmin": {
+            "type": "boolean"
+          },
+          "nickname": {
+            "description": "§7a multi-user foundation (additive; see permission.go / reseller.go).\nNickname is a human label only. IsSuperAdmin: exactly one seeded (the\nfirst user); only the super admin manages admins. Permissions is the\nstored mask, replaced by the assigned profile's mask when ProfileId is\nset and resolved (ResolvedProfile). IsReseller is a ROLE, not a bit:\nits mask is derived (see Can). Enable=false refuses login.",
+            "type": "string"
+          },
           "password": {
             "type": "string"
+          },
+          "profileId": {
+            "type": "integer"
+          },
+          "twoFactorEnable": {
+            "type": "boolean"
           },
           "username": {
             "type": "string"
           }
         },
         "required": [
+          "createdBy",
+          "enable",
           "id",
+          "isReseller",
+          "isSuperAdmin",
+          "nickname",
           "password",
+          "profileId",
+          "twoFactorEnable",
           "username"
         ],
         "type": "object"
@@ -6835,6 +6918,10 @@
     {
       "name": "Resellers",
       "description": "§7a reseller wallets: byte allowance ledger, caps, silos, recharge, history and the reseller own-wallet surface (/me)."
+    },
+    {
+      "name": "Sponsors (management)",
+      "description": "§9 sponsor management. MASTER PANEL ONLY (PWPANEL_SPONSOR_MASTER=1): on a distributed panel every route here answers 404 with the bilingual not-master message, even for the super admin — the gate runs before the super-admin check in the service. Display (GET /sponsors) is never gated."
     },
     {
       "name": "WebSocket",
@@ -7003,7 +7090,7 @@
         "tags": [
           "Authentication"
         ],
-        "summary": "Public. Active paid sponsor placements read from the project sponsors.json (cached for 1h); entries outside their from/until window are dropped. Logos are proxied by the panel at /sponsors/logo/{name}. Used by the login page and panel sponsor slots.",
+        "summary": "Public. Active sponsor placements (§9): on the master panel, the local sponsors table filtered by campaign dates and the daily Tehran window; on distributed panels, the cached master feed. Logo values are absolute URLs proxied through the serving panel at /sponsors/logo/{name}. Used by the login page and panel sponsor slots, and as the feed distributed panels fetch.",
         "operationId": "get_sponsors",
         "responses": {
           "200": {
@@ -7031,6 +7118,7 @@
                     "sponsors": [
                       {
                         "enable": true,
+                        "endTime": "02:00",
                         "from": "2026-10-01T00:00:00Z",
                         "id": "acme-2026-10",
                         "link": "https://acme.example/?utm_source=pw-panel",
@@ -7039,6 +7127,7 @@
                         "slots": [
                           ""
                         ],
+                        "startTime": "22:00",
                         "text": {},
                         "title": {},
                         "until": "2026-11-01T00:00:00Z"
@@ -17446,9 +17535,12 @@
                     "enabled": true,
                     "expiresAt": 0,
                     "id": 2,
+                    "lastUsedAt": 0,
                     "name": "central-panel-a",
+                    "prefix": "",
                     "scope": "admin",
-                    "token": "new-token-string"
+                    "token": "new-token-string",
+                    "userId": 0
                   }
                 }
               }
@@ -20612,6 +20704,208 @@
         ],
         "summary": "Own transaction history (reseller session only)",
         "operationId": "get_panel_api_resellers_me_history",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/sponsors/list": {
+      "get": {
+        "tags": [
+          "Sponsors (management)"
+        ],
+        "summary": "List all sponsors with visibleNow computed per row (master + super admin)",
+        "operationId": "get_panel_api_sponsors_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/sponsors/add": {
+      "post": {
+        "tags": [
+          "Sponsors (management)"
+        ],
+        "summary": "Create a sponsor (window is both-or-neither HH:MM, Tehran)",
+        "operationId": "post_panel_api_sponsors_add",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/sponsors/update/{id}": {
+      "post": {
+        "tags": [
+          "Sponsors (management)"
+        ],
+        "summary": "Update a sponsor (full row)",
+        "operationId": "post_panel_api_sponsors_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/sponsors/del/{id}": {
+      "post": {
+        "tags": [
+          "Sponsors (management)"
+        ],
+        "summary": "Delete a sponsor and its now-unused logo file",
+        "operationId": "post_panel_api_sponsors_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/sponsors/reorder": {
+      "post": {
+        "tags": [
+          "Sponsors (management)"
+        ],
+        "summary": "Persist a new strip order (ids in order)",
+        "operationId": "post_panel_api_sponsors_reorder",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/sponsors/logo": {
+      "post": {
+        "tags": [
+          "Sponsors (management)"
+        ],
+        "summary": "Upload a logo file (multipart field file; content-sniffed png/jpg/webp/svg, 256 KB cap); returns the logo value to store",
+        "operationId": "post_panel_api_sponsors_logo",
         "responses": {
           "200": {
             "description": "Successful response",

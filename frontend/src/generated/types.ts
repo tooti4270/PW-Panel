@@ -458,9 +458,12 @@ export interface ApiToken {
   enabled: boolean;
   expiresAt: number;
   id: number;
+  lastUsedAt: number;
   name: string;
+  prefix: string;
   scope: string;
   token: string;
+  userId: number;
 }
 
 export interface ApiTokenView {
@@ -468,9 +471,12 @@ export interface ApiTokenView {
   enabled: boolean;
   expiresAt: number;
   id: number;
+  lastUsedAt?: number;
   name: string;
+  prefix?: string;
   scope: string;
   token?: string;
+  userId?: number;
 }
 
 export interface AttachCandidate {
@@ -557,7 +563,10 @@ export interface Client {
   security: string;
   shadowTlsPassword?: string;
   snellUserkey?: string;
+  speedLimitDown?: number;
+  speedLimitUp?: number;
   subId: string;
+  templateId?: number;
   tgId: number;
   totalGB: number;
   trafficReset?: string;
@@ -632,6 +641,8 @@ export interface ClientRecord {
   security: string;
   shadowTlsPassword: string;
   snellUserkey: string;
+  speedLimitDown: number;
+  speedLimitUp: number;
   subId: string;
   tgId: number;
   totalGB: number;
@@ -1383,12 +1394,14 @@ export interface Setting {
 
 export interface Sponsor {
   enable?: boolean | null;
+  endTime?: string;
   from?: string | null;
   id: string;
   link: string;
   logo?: string;
   name: string;
   slots: string[];
+  startTime?: string;
   text: Record<string, string>;
   title: Record<string, string>;
   until: string;
@@ -1493,8 +1506,15 @@ export interface TuicServerSettings {
 }
 
 export interface User {
+  createdBy: number;
+  enable: boolean;
   id: number;
+  isReseller: boolean;
+  isSuperAdmin: boolean;
+  nickname: string;
   password: string;
+  profileId: number;
+  twoFactorEnable: boolean;
   username: string;
 }
 
