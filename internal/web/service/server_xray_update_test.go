@@ -130,6 +130,11 @@ func startFakeCore(t *testing.T) *xray.Process {
 	return p
 }
 
+// TestUpdateXray exercises the ungated internal updater
+// (updateXrayUngated). The public ServerService.UpdateXray is gated
+// off in PW-Panel (§4: dashboard core switching would silently break
+// the sidecar/patched feature set) — the gate itself is covered by
+// TestUpdateXrayGated in components_test.go.
 func TestUpdateXray(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake cores are shell scripts")
@@ -202,7 +207,7 @@ func TestUpdateXray(t *testing.T) {
 			}
 			xrayReleaseServer(t, "v"+next, asset)
 
-			err := (&ServerService{}).UpdateXray("v" + next)
+			err := (&ServerService{}).updateXrayUngated("v" + next)
 			if tc.wantErr == "" && err != nil {
 				t.Fatalf("UpdateXray: %v", err)
 			}

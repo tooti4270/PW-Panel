@@ -1320,6 +1320,14 @@ func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, boo
 	// Normalize streamSettings based on protocol
 	s.normalizeStreamSettings(inbound)
 	if !s.FromNodeSync {
+		// §4 sidecar gate: shadowtls/snell/gecko/QUIC/HTTP-transport
+		// shapes and the mieru/trusttunnel protocols require their
+		// on-demand component on this server (bilingual error).
+		if err := validateSidecarInbound(inbound); err != nil {
+			return inbound, false, err
+		}
+	}
+	if !s.FromNodeSync {
 		if err := validateInboundTLSCertificates(inbound.StreamSettings); err != nil {
 			return inbound, false, err
 		}
@@ -2072,6 +2080,13 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 	// Restore the stored NodeID before any host-scoped check so a node inbound
 	// stays scoped to its own node (the payload's nodeId is unreliable, often absent).
 	inbound.NodeID = oldInbound.NodeID
+	if !s.FromNodeSync {
+		// §4 sidecar gate (see AddInbound), evaluated with the restored
+		// NodeID so node-assigned rows are not gated as local ones.
+		if err := validateSidecarInbound(inbound); err != nil {
+			return inbound, false, err
+		}
+	}
 	if err := s.validateNodeTrafficReset(inbound, oldInbound); err != nil {
 		return inbound, false, err
 	}

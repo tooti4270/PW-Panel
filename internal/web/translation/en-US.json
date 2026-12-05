@@ -2173,7 +2173,26 @@
       "wechatReportTime": "Report schedule",
       "wechatReportTimeDesc": "Use a cron expression or a preset such as @daily.",
       "wechatEvents": "Event alerts",
-      "wechatEventsDesc": "Choose which panel events send WeChat notifications and set the alert thresholds."
+      "wechatEventsDesc": "Choose which panel events send WeChat notifications and set the alert thresholds.",
+      "coreSettings": {
+        "menu": "Core Settings",
+        "components": "Components",
+        "core": "Xray core",
+        "install": "Install",
+        "remove": "Remove",
+        "installed": "installed",
+        "notInstalled": "not installed",
+        "dependentInbounds": "dependent inbound(s) — removal is blocked",
+        "removeConfirm": "Remove this component?",
+        "switchConfirm": "Switch the local Xray core? Xray restarts on the selected core; nodes are not affected.",
+        "activeCore": "Active core choice",
+        "running": "running",
+        "masquePaused": "MASQUE inbounds are paused on the legacy core (it has no MASQUE transport). They resume automatically on the current core.",
+        "useCurrent": "Use current core",
+        "useLegacy": "Use legacy core",
+        "legacyNeedsComponent": "Install the xray-legacy component above to enable the legacy core.",
+        "about": "Optional components are installed on demand. Inbounds that need a missing component are refused with an explanation until it is installed here. Dashboard Xray version updates are disabled: this panel ships two pinned cores, and a stock core would break the sidecar inbounds."
+      }
     },
     "xray": {
       "save": "Save",

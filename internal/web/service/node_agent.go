@@ -736,6 +736,10 @@ func (s *NodeService) SyncAgentNode(ctx context.Context, node *model.Node) ([]st
 			_ = s.ClearNodeDirty(node.Id, node.ConfigDirtyAt)
 		}
 	}
+
+	// §4: the sing-box engines + auxlimits documents ride the same
+	// drift-heal tick (full-state, hash-idempotent on the agent).
+	s.pushNodeSidecarEngines(ctx, node)
 	return online, nil
 }
 

@@ -28,6 +28,7 @@ type ServerController struct {
 	BaseController
 
 	serverService      service.ServerService
+	componentService   service.ComponentService
 	settingService     service.SettingService
 	panelService       panel.PanelService
 	xrayMetricsService service.XrayMetricsService
@@ -66,6 +67,9 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 	g.GET("/getNewmlkem768", a.getNewmlkem768)
 	g.GET("/getNewVlessEnc", a.getNewVlessEnc)
 	g.GET("/clientIps", a.getClientIps)
+	g.GET("/components", a.getComponents)
+	g.GET("/components/runState", a.getComponentRunState)
+	g.GET("/coreStatus", a.getCoreStatus)
 	g.GET("/fail2banStatus", a.getFail2banStatus)
 	g.GET("/networkInterfaces", a.getNetworkInterfaces)
 
@@ -86,6 +90,46 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 	g.POST("/scanRealityTarget", a.scanRealityTarget)
 	g.POST("/scanRealityTargets", a.scanRealityTargets)
 	g.POST("/clientIps", a.setClientIps)
+	g.POST("/components/install/:name", a.installComponent)
+	g.POST("/components/remove/:name", a.removeComponent)
+	g.POST("/switchCore/:version", a.switchCore)
+}
+
+// --- §4 Core Settings: on-demand components + the two-core switch ---
+
+func (a *ServerController) getComponents(c *gin.Context) {
+	jsonObj(c, a.componentService.ComponentsCatalog(), nil)
+}
+
+func (a *ServerController) getComponentRunState(c *gin.Context) {
+	jsonObj(c, a.componentService.ComponentRunState(), nil)
+}
+
+func (a *ServerController) installComponent(c *gin.Context) {
+	started, err := a.componentService.StartComponentInstall(c.Param("name"))
+	if err != nil {
+		jsonMsg(c, "install component", err)
+		return
+	}
+	jsonObj(c, map[string]any{"started": started}, nil)
+}
+
+func (a *ServerController) removeComponent(c *gin.Context) {
+	started, err := a.componentService.StartComponentRemove(c.Param("name"))
+	if err != nil {
+		jsonMsg(c, "remove component", err)
+		return
+	}
+	jsonObj(c, map[string]any{"started": started}, nil)
+}
+
+func (a *ServerController) getCoreStatus(c *gin.Context) {
+	jsonObj(c, a.componentService.CoreStatus(), nil)
+}
+
+func (a *ServerController) switchCore(c *gin.Context) {
+	err := a.componentService.SwitchCore(c.Param("version"))
+	jsonMsg(c, "switch core", err)
 }
 
 // startTask registers the @2s ticker that refreshes server status, samples

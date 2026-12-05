@@ -54,6 +54,10 @@ const (
 )
 
 var defaultValueMap = map[string]string{
+	// §4 Core Settings: the recorded on-demand component set (see
+	// components.go). "" = never recorded (seeded from disk at startup);
+	// "none" = recorded empty.
+	"installedComponents":     "",
 	"networkTrafficMode":      "legacy",
 	"networkTrafficInterface": "",
 	"xrayTemplateConfig":      xrayTemplateConfig,

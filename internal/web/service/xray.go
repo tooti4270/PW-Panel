@@ -219,6 +219,22 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 		if inbound.Protocol == model.MTProto || inbound.Protocol == model.AmneziaWG || inbound.Protocol == model.TUIC {
 			continue
 		}
+		// §4: sidecar-shaped inbounds (shadowtls/snell, gecko Hy2,
+		// vless/vmess/trojan on quic/http) are served by the sing-box
+		// sidecar, never the core — the core rejects those transports
+		// and protocols outright and would refuse the whole config.
+		if IsSidecarInbound(inbound) {
+			continue
+		}
+		// §4 corecap: on the legacy core (26.4.17) MASQUE does not
+		// exist and one masque inbound refuses the whole config, so
+		// masque inbounds are capability-paused in the local render
+		// while the legacy core is active. The rows stay in the DB and
+		// resume on the current core.
+		if inbound.Protocol == model.MASQUE && !LocalMasqueSupported() {
+			logger.Warningf("Inbound %q: MASQUE is paused on the legacy core %s (capability gate); the inbound resumes on the current core", inbound.Tag, LocalCoreChoice())
+			continue
+		}
 		// Inbounds whose protocol this panel version does not know (e.g. rows
 		// migrated from a fork build that served extra protocols through
 		// sidecars/daemons) must not reach the core: Xray rejects the whole

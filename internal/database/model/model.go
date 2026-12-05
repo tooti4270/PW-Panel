@@ -39,6 +39,15 @@ const (
 	AmneziaWG   Protocol = "amneziawg"
 	TUIC        Protocol = "tuic"
 	MASQUE      Protocol = "masque"
+	// §4 sidecar/daemon protocols: no Xray runtime path. ShadowTLS and
+	// Snell are served by the sing-box sidecar component; Mieru and
+	// TrustTunnel by their per-inbound daemons (§5). Rows with these
+	// protocols migrated from the fork stay inert until the matching
+	// on-demand component is installed (Core Settings).
+	ShadowTLS   Protocol = "shadowtls"
+	Snell       Protocol = "snell"
+	Mieru       Protocol = "mieru"
+	TrustTunnel Protocol = "trusttunnel"
 )
 
 // User represents a user account in the PW-Panel panel.
@@ -73,7 +82,7 @@ type Inbound struct {
 	// Xray configuration fields
 	Listen            string   `json:"listen" form:"listen"`
 	Port              int      `json:"port" form:"port" validate:"gte=0,lte=65535" example:"443"`
-	Protocol          Protocol `json:"protocol" form:"protocol" validate:"required,oneof=vmess vless trojan shadowsocks wireguard hysteria http mixed tunnel tun mtproto amneziawg tuic masque" example:"vless"`
+	Protocol          Protocol `json:"protocol" form:"protocol" validate:"required,oneof=vmess vless trojan shadowsocks wireguard hysteria http mixed tunnel tun mtproto amneziawg tuic masque shadowtls snell mieru trusttunnel" example:"vless"`
 	Settings          string   `json:"settings" form:"settings"`
 	StreamSettings    string   `json:"streamSettings" form:"streamSettings"`
 	Tag               string   `json:"tag" form:"tag" gorm:"unique" example:"in-443-tcp"`
@@ -1075,7 +1084,14 @@ type Client struct {
 	ForwardedPorts      *string          `json:"forwardedPorts,omitempty"` // AmneziaWG port-forwarding spec, e.g. "80,443,8000-8100"; "" withdraws the forwards, omit to keep them
 	Secret              string           `json:"secret,omitempty" example:"ee1234567890abcdef1234567890abcd7777772e636c6f7564666c6172652e636f6d"`
 	AdTag               string           `json:"adTag,omitempty" example:"0123456789abcdef0123456789abcdef"`
-	Email               string           `json:"email"`                            // Client email identifier
+	// §4 sidecar credentials: the per-user ShadowTLS password and the
+	// Snell userkey. They ride the standard client identity (the fork's
+	// model carried the same two fields); the sing-box renderer reads
+	// them, and a client missing the one its inbound needs is skipped
+	// by the render (it cannot authenticate).
+	ShadowTlsPassword string `json:"shadowTlsPassword,omitempty"`
+	SnellUserkey      string `json:"snellUserkey,omitempty"`
+	Email             string `json:"email"` // Client email identifier
 	LimitIP             int              `json:"limitIp"`                          // IP limit for this client
 	TotalGB             int64            `json:"totalGB" form:"totalGB"`           // Total traffic limit in GB
 	ExpiryTime          int64            `json:"expiryTime" form:"expiryTime"`     // Expiration timestamp
@@ -1119,6 +1135,9 @@ type ClientRecord struct {
 	ForwardedPorts    string            `json:"forwardedPorts" gorm:"column:wg_forwarded_ports"`
 	Secret            string            `json:"secret" gorm:"column:secret"`
 	AdTag             string            `json:"adTag" gorm:"column:ad_tag;default:''"`
+	// §4 sidecar credentials (see Client.ShadowTlsPassword).
+	ShadowTlsPassword string `json:"shadowTlsPassword" gorm:"column:shadow_tls_password;default:''"`
+	SnellUserkey      string `json:"snellUserkey" gorm:"column:snell_userkey;default:''"`
 	LimitIP           int               `json:"limitIp" gorm:"column:limit_ip"`
 	LimitHwid         int               `json:"limitHwid" gorm:"column:limit_hwid;default:0"`
 	TotalGB           int64             `json:"totalGB" gorm:"column:total_gb"`
@@ -1458,8 +1477,10 @@ func (c *Client) ToRecord() *ClientRecord {
 		PreSharedKey:     c.PreSharedKey,
 		KeepAlive:        keepAliveValue(c.KeepAlive),
 		ForwardedPorts:   c.ForwardedPortsSpec(),
-		Secret:           c.Secret,
-		AdTag:            c.AdTag,
+		Secret:            c.Secret,
+		AdTag:             c.AdTag,
+		ShadowTlsPassword: c.ShadowTlsPassword,
+		SnellUserkey:      c.SnellUserkey,
 	}
 	if c.Reverse != nil {
 		if b, err := json.Marshal(c.Reverse); err == nil {
@@ -1520,8 +1541,10 @@ func (r *ClientRecord) ToClient() *Client {
 		PreSharedKey:     r.PreSharedKey,
 		KeepAlive:        keepAlivePtr(r.KeepAlive),
 		ForwardedPorts:   nonEmptyForwardedPorts(r.ForwardedPorts),
-		Secret:           r.Secret,
-		AdTag:            r.AdTag,
+		Secret:            r.Secret,
+		AdTag:             r.AdTag,
+		ShadowTlsPassword: r.ShadowTlsPassword,
+		SnellUserkey:      r.SnellUserkey,
 	}
 	if r.Reverse != "" {
 		var rev ClientReverse

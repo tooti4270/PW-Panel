@@ -124,6 +124,12 @@ func runWebServer() {
 		log.Printf("No panel user existed, so one was generated. Username: %s  Password: %s  (shown once; change it in Panel Settings)", username, password)
 	}
 
+	// §4 Core Settings: seed the on-demand component state from disk
+	// (first run after the port) and honour the recorded core choice
+	// before Xray first starts.
+	service.EnsureComponentState()
+	service.ApplyRecordedCoreChoice()
+
 	server := web.NewServer(sub.NewLinkProvider())
 	global.SetWebServer(server)
 	err = server.Start()

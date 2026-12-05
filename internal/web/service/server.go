@@ -36,6 +36,7 @@ import (
 	"github.com/tooti4270/pw-panel/v3/internal/amneziawg"
 	"github.com/tooti4270/pw-panel/v3/internal/amneziawgkern"
 	"github.com/tooti4270/pw-panel/v3/internal/amneziawgnet"
+	"github.com/tooti4270/pw-panel/v3/internal/componentsbundle"
 	"github.com/tooti4270/pw-panel/v3/internal/config"
 	"github.com/tooti4270/pw-panel/v3/internal/database"
 	"github.com/tooti4270/pw-panel/v3/internal/database/model"
@@ -1187,7 +1188,20 @@ func parseXrayDigestSHA256(dgst []byte) (string, error) {
 	return "", fmt.Errorf("xray checksum: no SHA2-256 entry in digest")
 }
 
+// UpdateXray is GATED in PW-Panel (§4): the dashboard's arbitrary
+// upstream version switcher is disabled by design. This panel ships
+// exactly two cores — the current core (26.11.9) and the xray-legacy
+// component (26.4.17) — and a stock upstream swap would silently break
+// the sidecar/patched feature set (the sing-box lane's inbounds, the
+// MASQUE capability rules, the core-choice record). Core choice lives
+// in Core Settings (ComponentService.SwitchCore); the panel self-update
+// is a different path and keeps working.
 func (s *ServerService) UpdateXray(version string) error {
+	return fmt.Errorf("xray core updates from the dashboard are disabled in PW-Panel: this panel ships two pinned cores (current %s, legacy %s via the xray-legacy component) and a stock upstream core would silently break the sing-box sidecar inbounds — switch cores from Core Settings instead | به‌روزرسانی هسته از داشبورد در PW-Panel غیرفعال است: این پنل دو هسته ثابت دارد و هسته خام آپ‌استریم اینباندهای سایدکار را بی‌صدا می‌شکند — از بخش Core Settings هسته را عوض کنید",
+		componentsbundle.NewCoreVersion, componentsbundle.LegacyCoreVersion)
+}
+
+func (s *ServerService) updateXrayUngated(version string) error {
 	versions, err := s.GetXrayVersions()
 	if err != nil {
 		return err

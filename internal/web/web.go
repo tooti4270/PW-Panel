@@ -350,6 +350,12 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 	_, _ = s.cron.AddJob(cadenceMtproto, mtJob)
 	go mtJob.Run()
 
+	// Reconcile the sing-box sidecar (§4 Core Settings lane) and fold
+	// its per-user traffic; a no-op while the component is absent.
+	sbJob := job.NewSingboxJob()
+	_, _ = s.cron.AddJob(cadenceMtproto, sbJob)
+	go sbJob.Run()
+
 	// Reconcile embedded AmneziaWG interfaces; traffic rides Xray's own stats
 	awgJob := job.NewAmneziaWGJob()
 	_, _ = s.cron.AddJob(cadenceAmneziaWG, awgJob)
@@ -818,6 +824,7 @@ func (s *Server) stop(stopXray bool, stopTgBot bool) error {
 			err2 = err
 		}
 		mtproto.GetManager().StopAll()
+		service.StopSingboxSidecar()
 		amneziawgnet.GetManager().StopAll()
 		job.NewAmneziaWGJob().FlushKernelTraffic()
 		amneziawgkern.GetManager().StopAll()
