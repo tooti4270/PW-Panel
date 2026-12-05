@@ -134,7 +134,8 @@
     "themeUltraDark": "تیره فوق‌العاده",
     "themeSystem": "سیستم",
     "admins": "مدیرها",
-    "resellers": "نماینده‌ها"
+    "resellers": "نماینده‌ها",
+    "inboundGroups": "گروه‌های اینباند"
   },
   "pages": {
     "login": {
@@ -2823,6 +2824,38 @@
       "clients": "مشتری‌ها",
       "lowBalance": "موجودی کم",
       "unlimited": "نامحدود"
+    },
+    "inboundGroups": {
+      "title": "گروه‌های اینباند",
+      "add": "افزودن گروه",
+      "edit": "ویرایش",
+      "delete": "حذف",
+      "saved": "ذخیره شد",
+      "confirmDelete": "این گروه حذف شود؟ مشتری‌هایش به کار ادامه می‌دهند؛ فقط حسابداری استخر پاک می‌شود.",
+      "name": "نام",
+      "note": "یادداشت",
+      "volumeCap": "سقف حجم (گیگابایت، ۰ = نامحدود)",
+      "maxClients": "حداکثر مشتری (۰ = نامحدود)",
+      "frozen": "فریز شده",
+      "active": "فعال",
+      "poolClients": "مشتری‌های استخر",
+      "poolUsage": "مصرف استخر",
+      "inbounds": "اینباندها",
+      "assign": "واگذاری",
+      "unassign": "لغو واگذاری",
+      "freeze": "فریز",
+      "unfreeze": "رفع فریز",
+      "transfer": "انتقال",
+      "alias": "نام نمایشی",
+      "inbound": "اینباند",
+      "assignees": "واگذارشده‌ها",
+      "userId": "شناسه کاربر",
+      "fromUserId": "از کاربر",
+      "toUserId": "به کاربر",
+      "pickerTitle": "اینباندهای گروه شما (فقط نام نمایشی)",
+      "group": "گروه",
+      "actions": "عملیات",
+      "done": "انجام شد"
     }
   },
   "tgbot": {

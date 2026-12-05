@@ -28,6 +28,7 @@ const ApiDocsPage = lazy(() => import('@/pages/api-docs/ApiDocsPage'));
 const SponsorsPage = lazy(() => import('@/pages/sponsors/SponsorsPage'));
 const AdminsPage = lazy(() => import('@/pages/admins/AdminsPage'));
 const ResellersPage = lazy(() => import('@/pages/resellers/ResellersPage'));
+const InboundGroupsPage = lazy(() => import('@/pages/inbound-groups/InboundGroupsPage'));
 
 export interface PanelRoute {
   path: string;
@@ -53,6 +54,7 @@ export const PANEL_ROUTES: PanelRoute[] = [
   { path: '/sponsors', titleKey: 'menu.sponsors', icon: CrownOutlined, component: SponsorsPage },
   { path: '/admins', titleKey: 'menu.admins', icon: TeamOutlined, component: AdminsPage },
   { path: '/resellers', titleKey: 'menu.resellers', icon: WalletOutlined, component: ResellersPage },
+  { path: '/inbound-groups', titleKey: 'menu.inboundGroups', icon: TagsOutlined, component: InboundGroupsPage },
 ];
 
 export const PANEL_ROUTE_PATHS = PANEL_ROUTES.map((route) => route.path);

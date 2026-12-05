@@ -77,6 +77,12 @@ func migrationModels() []any {
 		&model.ResellerSilo{},
 		&model.AccountTemplate{},
 		&model.ResellerTemplate{},
+		// §8 black-box groups.
+		&model.Group{},
+		&model.GroupInbound{},
+		&model.GroupAssignment{},
+		&model.GroupClient{},
+		&model.GroupFreezeState{},
 	}
 }
 

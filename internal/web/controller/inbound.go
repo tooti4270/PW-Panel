@@ -160,6 +160,25 @@ func (a *InboundController) getInboundOptions(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.obtain"), err)
 		return
 	}
+	// §8: a group assignee's create flow offers the picker entries BY
+	// ALIAS — the option carries the alias as its label and NOTHING else
+	// about the inbound (no protocol, port, tag or node: the black box
+	// applies to this route too).
+	if user != nil && !user.IsSuperAdmin {
+		if picker, perr := groupSvc.PickerFor(user); perr == nil {
+			seen := make(map[int]bool, len(options))
+			for _, o := range options {
+				seen[o.Id] = true
+			}
+			for _, p := range picker {
+				if !seen[p.InboundId] {
+					options = append(options, service.InboundOption{
+						Id: p.InboundId, Remark: p.Alias, Enable: true,
+					})
+				}
+			}
+		}
+	}
 	jsonObj(c, options, nil)
 }
 
@@ -178,7 +197,13 @@ func (a *InboundController) getInbound(c *gin.Context) {
 	}
 	// §7a: non-super callers may only open an inbound they are granted;
 	// anything else answers like a nonexistent inbound.
+	// §8: a GROUP-ONLY inbound answers the same way here — the detail
+	// route is a direct-grant surface; group access lives in the list
+	// (sanitised) and the picker (aliases only).
 	if user := session.GetLoginUser(c); user != nil && !user.IsSuperAdmin {
+		if !guardNotGroupOnly(c, user, id) {
+			return
+		}
 		grants, gerr := resellerSvc.EffectiveInboundIds(user)
 		if gerr != nil || grants == nil || !grants[id] {
 			jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.obtain"), service.ErrInboundNotGranted)
@@ -241,6 +266,9 @@ func (a *InboundController) delInbound(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.inboundDeleteSuccess"), err)
 		return
 	}
+	if !guardNotGroupOnly(c, session.GetLoginUser(c), id) {
+		return
+	}
 	needRestart, err := a.inboundService.DelInbound(id)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
@@ -288,6 +316,9 @@ func (a *InboundController) updateInbound(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.inboundUpdateSuccess"), err)
 		return
 	}
+	if !guardNotGroupOnly(c, session.GetLoginUser(c), id) {
+		return
+	}
 	inbound := &model.Inbound{
 		Id: id,
 	}
@@ -323,6 +354,9 @@ func (a *InboundController) setInboundSubSortIndex(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.inboundUpdateSuccess"), err)
 		return
 	}
+	if !guardNotGroupOnly(c, session.GetLoginUser(c), id) {
+		return
+	}
 	type form struct {
 		SubSortIndex int `json:"subSortIndex" form:"subSortIndex" binding:"required"`
 	}
@@ -343,6 +377,9 @@ func (a *InboundController) setInboundEnable(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.inboundUpdateSuccess"), err)
+		return
+	}
+	if !guardNotGroupOnly(c, session.GetLoginUser(c), id) {
 		return
 	}
 	type form struct {
@@ -376,6 +413,9 @@ func (a *InboundController) resetInboundTraffic(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.inboundUpdateSuccess"), err)
 		return
 	}
+	if !guardNotGroupOnly(c, session.GetLoginUser(c), id) {
+		return
+	}
 
 	needRestart, err := a.inboundService.ResetInboundTraffic(id)
 	if err != nil {
@@ -397,6 +437,9 @@ func (a *InboundController) delAllInboundClients(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	if !guardNotGroupOnly(c, session.GetLoginUser(c), id) {
 		return
 	}
 	emails, err := a.inboundService.EmailsByInbound(id)
@@ -529,6 +572,9 @@ func (a *InboundController) getFallbacks(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "get"), err)
 		return
 	}
+	if !guardNotGroupOnly(c, session.GetLoginUser(c), id) {
+		return
+	}
 	rows, err := a.fallbackService.GetByMaster(id)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "get"), err)
@@ -543,6 +589,9 @@ func (a *InboundController) setFallbacks(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	if !guardNotGroupOnly(c, session.GetLoginUser(c), id) {
 		return
 	}
 	type body struct {

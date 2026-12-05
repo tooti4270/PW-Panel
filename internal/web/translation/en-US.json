@@ -134,7 +134,8 @@
     "themeUltraDark": "Ultra Dark",
     "themeSystem": "System",
     "admins": "Admins",
-    "resellers": "Resellers"
+    "resellers": "Resellers",
+    "inboundGroups": "Inbound Groups"
   },
   "pages": {
     "login": {
@@ -2855,6 +2856,38 @@
       "clients": "Clients",
       "lowBalance": "Low balance",
       "unlimited": "Unlimited"
+    },
+    "inboundGroups": {
+      "title": "Inbound Groups",
+      "add": "Add group",
+      "edit": "Edit",
+      "delete": "Delete",
+      "saved": "Saved",
+      "confirmDelete": "Delete this group? Its clients keep working; only the pool bookkeeping is removed.",
+      "name": "Name",
+      "note": "Note",
+      "volumeCap": "Volume cap (GB, 0 = unlimited)",
+      "maxClients": "Max clients (0 = unlimited)",
+      "frozen": "Frozen",
+      "active": "Active",
+      "poolClients": "Pool clients",
+      "poolUsage": "Pool usage",
+      "inbounds": "Inbounds",
+      "assign": "Assign",
+      "unassign": "Unassign",
+      "freeze": "Freeze",
+      "unfreeze": "Unfreeze",
+      "transfer": "Transfer",
+      "alias": "Alias",
+      "inbound": "Inbound",
+      "assignees": "Assignees",
+      "userId": "User ID",
+      "fromUserId": "From user ID",
+      "toUserId": "To user ID",
+      "pickerTitle": "Your group inbounds (aliases only)",
+      "group": "Group",
+      "actions": "Actions",
+      "done": "Done"
     }
   },
   "tgbot": {

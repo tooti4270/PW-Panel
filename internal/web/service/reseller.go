@@ -393,7 +393,12 @@ func (s *ResellerService) GrantedInboundIds(userId int) (map[int]bool, error) {
 	return out, nil
 }
 
-// EffectiveInboundIds is THE seam §8 extends: direct grants ∪ (group grants).
+// EffectiveInboundIds is THE seam §8 extends: direct grants ∪ group grants.
+// Group grants come from GroupService (the user's group assignments × group
+// inbound membership). DIRECT WINS is not decided here — this set is the
+// union used for access checks; GroupOnlyInboundIds reports which of these
+// inbounds are reachable ONLY through a group (the black-box set), and
+// GroupService.groupForCreate applies the direct-wins rule at creation.
 func (s *ResellerService) EffectiveInboundIds(user *model.User) (map[int]bool, error) {
 	if user == nil {
 		return map[int]bool{}, nil
@@ -401,7 +406,29 @@ func (s *ResellerService) EffectiveInboundIds(user *model.User) (map[int]bool, e
 	if user.IsSuperAdmin {
 		return nil, nil // nil = unrestricted
 	}
-	return s.GrantedInboundIds(user.Id)
+	out, err := s.GrantedInboundIds(user.Id)
+	if err != nil {
+		return nil, err
+	}
+	gs := &GroupService{}
+	viaGroup, err := gs.GroupInboundIdsForUser(user.Id)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range viaGroup {
+		out[id] = true
+	}
+	return out, nil
+}
+
+// GroupOnlyInboundIds is the §8 companion to EffectiveInboundIds: the
+// inbounds in the effective set that are reachable ONLY through a group
+// (no direct grant). Every read path must treat these as a black box for
+// this caller (see GroupService.SanitizeInboundForGroupOnly and the
+// inbound detail route's not-found rule).
+func (s *ResellerService) GroupOnlyInboundIds(user *model.User) (map[int]bool, error) {
+	gs := &GroupService{}
+	return gs.GroupOnlyInboundIds(user)
 }
 
 func (s *ResellerService) SetGrants(userId int, inboundIds []int) error {
@@ -507,6 +534,9 @@ type ChargeTicket struct {
 	Quote       ChargeQuote
 	PrevCharged int64
 	SaleTxId    int
+	// §8: the group this creation drew on (0 = not a group creation). The
+	// pool row is recorded with the reservation and removed by Rollback.
+	GroupId int
 }
 
 func addBucketSpent(tx *gorm.DB, userId, siloId int, delta int64) error {
@@ -615,6 +645,13 @@ func (s *ResellerService) reserve(t *ChargeTicket, profile *model.ResellerProfil
 
 // Rollback undoes a reservation whose client write failed.
 func (s *ResellerService) Rollback(t ChargeTicket) error {
+	// §8: the pool row recorded with the reservation goes first — it must
+	// be removed even for an INACTIVE ticket (an admin assignee's group
+	// creation carries a pool row but no wallet reservation).
+	if t.GroupId > 0 && t.Email != "" {
+		gs := &GroupService{}
+		_ = gs.RollbackGroupClient(t.GroupId, t.Email)
+	}
 	if !t.Active {
 		return nil
 	}
@@ -711,7 +748,39 @@ func (s *ResellerService) PrepareClientCreateForT(user *model.User, email string
 			}
 		}
 	}
-	return s.PrepareClientCreate(user, email, inboundIds[0], c)
+	// §8 pool gate: AFTER template forcing (c.TotalGB is now the total the
+	// account will actually hold) and BEFORE any charge — a refusal leaves
+	// no charge and no pool row. Runs for every non-super caller (reseller
+	// or admin assignee); groupForCreate resolves nil when the home inbound
+	// is not a group creation for this caller (direct wins included).
+	var group *model.Group
+	if user != nil && !user.IsSuperAdmin {
+		gs := &GroupService{}
+		g, gerr := gs.CheckGroupCreate(user, inboundIds[0], c.TotalGB)
+		if gerr != nil {
+			return ChargeTicket{}, gerr
+		}
+		group = g
+	}
+	ticket, err := s.PrepareClientCreate(user, email, inboundIds[0], c)
+	if err != nil {
+		return ChargeTicket{}, err
+	}
+	if group != nil {
+		gs := &GroupService{}
+		if rerr := gs.RecordGroupClient(group.Id, user.Id, email); rerr != nil {
+			_ = s.Rollback(ticket)
+			return ChargeTicket{}, rerr
+		}
+		ticket.GroupId = group.Id
+		if ticket.Email == "" {
+			ticket.Email = email
+		}
+		if ticket.UserId == 0 {
+			ticket.UserId = user.Id
+		}
+	}
+	return ticket, nil
 }
 
 // PrepareClientUpdate prices an edit of a reseller-owned client. A reseller
@@ -759,7 +828,11 @@ func (s *ResellerService) PrepareClientReset(user *model.User, email string, cle
 func (s *ResellerService) RefundDeleted(userId int, email string, usageAllTime int64) error {
 	row, err := s.LedgerRow(email)
 	if err != nil {
-		return nil // house client: nothing to settle
+		// House client: nothing to settle — but a group pool row (an admin
+		// assignee's group creation has no wallet ledger row) still frees.
+		gs := &GroupService{}
+		_ = gs.ForgetGroupClient(email)
+		return nil
 	}
 	if row.UserId != userId && userId != 0 {
 		return ErrClientNotOwned
@@ -794,6 +867,11 @@ func (s *ResellerService) RefundDeleted(userId int, email string, usageAllTime i
 			return err
 		}
 		if err := tx.Where("email = ?", email).Delete(&model.ResellerClient{}).Error; err != nil {
+			return err
+		}
+		// §8 delete settlement: the account is gone, so its pool row goes
+		// too — deleting frees both group caps (count and derived usage).
+		if err := tx.Where("email = ?", email).Delete(&model.GroupClient{}).Error; err != nil {
 			return err
 		}
 		s.recordTx(tx, row.UserId, userId, "delete", 0, 0, map[string]any{"email": email, "refundBytes": refund})

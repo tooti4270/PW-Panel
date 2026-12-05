@@ -73,6 +73,11 @@ func (a *HostController) byInbound(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "get"), err)
 		return
 	}
+	// §8 audit: hosts of a group-only inbound are part of the black box
+	// (they carry the inbound's real addresses) — same not-found answer.
+	if !guardNotGroupOnly(c, actorOf(c), inboundId) {
+		return
+	}
 	hosts, err := a.hostService.GetHostsByInbound(inboundId)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "pages.hosts.toasts.list"), err)

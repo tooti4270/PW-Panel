@@ -271,6 +271,10 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	resellers := api.Group("/resellers")
 	NewResellerController(resellers)
 
+	// §8 black-box inbound groups (distinct from /clients/groups, the
+	// client-label feature registered above).
+	NewInboundGroupController(api.Group("/groups"))
+
 	// Server API
 	server := api.Group("/server")
 	a.serverController = NewServerController(server)

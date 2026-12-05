@@ -108,6 +108,12 @@ func allModels() []any {
 		&model.ResellerSilo{},
 		&model.AccountTemplate{},
 		&model.ResellerTemplate{},
+		// §8 black-box groups (distinct from ClientGroup above).
+		&model.Group{},
+		&model.GroupInbound{},
+		&model.GroupAssignment{},
+		&model.GroupClient{},
+		&model.GroupFreezeState{},
 	}
 }
 

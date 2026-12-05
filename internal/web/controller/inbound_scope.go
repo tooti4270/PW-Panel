@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/tooti4270/pw-panel/v3/internal/database/model"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 	"github.com/tooti4270/pw-panel/v3/internal/xray"
 )
 
@@ -52,17 +53,29 @@ func sanitiseInboundForReseller(user *model.User, ib *model.Inbound) *model.Inbo
 	return &cp
 }
 
+var groupSvc = service.GroupService{}
+
 func scopeInboundsFor(c *gin.Context, user *model.User, all []*model.Inbound, showReseller bool) []*model.Inbound {
 	grants, err := resellerSvc.EffectiveInboundIds(user)
 	if err != nil {
 		return []*model.Inbound{}
 	}
+	// §8: group-only inbounds (reachable through a group, not directly)
+	// are a black box — sanitised in place for ANY non-super caller,
+	// reseller or admin. Directly granted inbounds keep the §7a scoped
+	// view (direct wins).
+	groupOnly, _ := groupSvc.GroupOnlyInboundIds(user)
 	out := make([]*model.Inbound, 0, len(all))
 	for _, ib := range all {
 		if grants != nil && !grants[ib.Id] {
 			continue
 		}
-		if user.IsReseller {
+		if groupOnly[ib.Id] {
+			cp := *ib
+			cp.ClientStats = append([]xray.ClientTraffic(nil), ib.ClientStats...)
+			groupSvc.SanitizeInboundForGroupOnly(&cp, user)
+			out = append(out, &cp)
+		} else if user.IsReseller {
 			out = append(out, sanitiseInboundForReseller(user, ib))
 		} else {
 			out = append(out, ib)
@@ -72,4 +85,19 @@ func scopeInboundsFor(c *gin.Context, user *model.User, all []*model.Inbound, sh
 		hideResellerStats(out)
 	}
 	return out
+}
+
+// guardNotGroupOnly answers a group-only inbound's :id management/detail
+// route exactly like an ungranted (nonexistent) one: the same error the
+// detail route returns for an inbound the caller may not see at all.
+func guardNotGroupOnly(c *gin.Context, user *model.User, id int) bool {
+	if user == nil || user.IsSuperAdmin {
+		return true
+	}
+	groupOnly, err := groupSvc.GroupOnlyInboundIds(user)
+	if err == nil && groupOnly[id] {
+		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.obtain"), service.ErrInboundNotGranted)
+		return false
+	}
+	return true
 }

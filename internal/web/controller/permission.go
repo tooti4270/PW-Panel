@@ -35,6 +35,7 @@ func (a *APIController) enforceRBAC(c *gin.Context) {
 	if actor.IsReseller {
 		switch {
 		case strings.HasPrefix(path, "/clients"),
+			path == "/groups/picker",
 			strings.HasPrefix(path, "/bot"),
 			strings.HasPrefix(path, "/apikeys"),
 			strings.HasPrefix(path, "/resellers/me"),
