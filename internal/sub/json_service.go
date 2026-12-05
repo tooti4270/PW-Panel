@@ -747,7 +747,7 @@ func (s *SubJsonService) getConfig(subReq *SubService, inbound *model.Inbound, c
 	// families) must not produce a config holding only the default
 	// outbounds — they are delivered by the formats that can express them.
 	switch inbound.Protocol {
-	case "vmess", "vless", "trojan", "shadowsocks", "hysteria", "masque", "wireguard", "amneziawg", "tuic":
+	case model.VMESS, model.VLESS, model.Trojan, model.Shadowsocks, model.Hysteria, model.MASQUE, model.WireGuard, model.AmneziaWG, model.TUIC:
 	default:
 		return nil
 	}
@@ -989,7 +989,17 @@ func (s *SubJsonService) tlsData(tData map[string]any) map[string]any {
 	// the case that needs both: without them its JSON entry exists but
 	// no client can complete the TLS handshake through it.
 	if selfSigned, name := tlsSelfSigned(tData); selfSigned {
-		tlsData["allowInsecure"] = true
+		// Xray ≥26 removed allowInsecure outright (a config carrying it
+		// fails to load): pin the stored certificate's SHA-256 instead —
+		// the stronger mechanism and the only one current cores accept.
+		// allowInsecure remains only as a fallback if the cert cannot
+		// be pinned for some reason.
+		if pin := certPinSHA256(inboundCertPEM(tData)); pin != "" {
+			// xray's field is a single (comma-separated) string, not an array.
+			tlsData["pinnedPeerCertSha256"] = pin
+		} else {
+			tlsData["allowInsecure"] = true
+		}
 		if sn, _ := tlsData["serverName"].(string); sn == "" && name != "" {
 			tlsData["serverName"] = name
 		}

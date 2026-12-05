@@ -205,3 +205,32 @@ func TestSingboxTemplateWrapAndFallback(t *testing.T) {
 		t.Fatalf("broken template must fall back, got %s", broken)
 	}
 }
+
+// §6: raw share links for the sidecar families (fork parity).
+func TestSidecarRawLinks(t *testing.T) {
+	mk := func(id int, proto model.Protocol, settings, stream string, client model.Client) (*SubService, *model.Inbound) {
+		s := s6Service(t)
+		ib := &model.Inbound{Id: id, Listen: "203.0.113.9", Port: 8443, Protocol: proto, Remark: "r", Settings: settings, StreamSettings: stream}
+		s.primeLinkClients(id, []model.Client{client}, true)
+		return s, ib
+	}
+	s, ib := mk(901, model.MASQUE, `{"clients":[]}`, `{"network":"masque","security":"tls","masqueSettings":{"path":"/.well-known/masque/ip/*/*/"}`, model.Client{Email: "u@example.com", Password: "mpass"})
+	// fix the stream json (balanced braces)
+	ib.StreamSettings = `{"network":"masque","security":"tls","masqueSettings":{"path":"/.well-known/masque/ip/*/*/"},"tlsSettings":{"alpn":["h3"]}}`
+	link := s.genMasqueLink(ib, "u@example.com")
+	if !strings.HasPrefix(link, "masque://u%40example.com:mpass@") || !strings.Contains(link, "path=") {
+		t.Fatalf("masque link wrong: %s", link)
+	}
+	s2, ib2 := mk(902, model.AnyTLS, `{"clients":[]}`, `{"network":"tcp","security":"tls","tlsSettings":{"serverName":"example.com"}}`, model.Client{Email: "u@example.com", Password: "apass"})
+	if l := s2.genAnytlsLink(ib2, "u@example.com"); !strings.HasPrefix(l, "anytls://apass@") {
+		t.Fatalf("anytls link wrong: %s", l)
+	}
+	s3, ib3 := mk(903, model.Naive, `{"network":"tcp","clients":[]}`, `{"network":"tcp","security":"tls","tlsSettings":{"serverName":"example.com"}}`, model.Client{Email: "u@example.com", Password: "npass"})
+	if l := s3.genNaiveLink(ib3, "u@example.com"); !strings.HasPrefix(l, "naive+https://u%40example.com:npass@") {
+		t.Fatalf("naive link wrong: %s", l)
+	}
+	s4, ib4 := mk(904, model.Mieru, `{"transport":"tcp","clients":[]}`, `{}`, model.Client{Email: "u@example.com", Password: "ppass"})
+	if l := s4.genMieruLink(ib4, "u@example.com"); !strings.HasPrefix(l, "mierus://u%40example.com:ppass@") || !strings.Contains(l, "protocol=TCP") {
+		t.Fatalf("mieru link wrong: %s", l)
+	}
+}

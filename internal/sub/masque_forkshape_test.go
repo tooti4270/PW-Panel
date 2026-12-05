@@ -47,7 +47,8 @@ func selfSignedCertLines(t *testing.T) []string {
 // (settings clients + address pools; stream tlsSettings carrying ONLY
 // alpn and a self-signed certificate — no serverName, no masqueSettings
 // serverName) must produce a JSON entry a real client can use: the
-// self-signed verdict supplies allowInsecure and the certificate's own
+// self-signed verdict supplies the cert pin (Xray ≥26 dropped
+// allowInsecure) and the certificate's own
 // name as the SNI. Before the fix the entry carried neither (and a null
 // serverName), so the delivered artefact could not connect.
 func TestMasqueForkShapeJsonEntryIsUsable(t *testing.T) {
@@ -89,8 +90,12 @@ func TestMasqueForkShapeJsonEntryIsUsable(t *testing.T) {
 		}
 		found = true
 		tls, _ := o.StreamSettings["tlsSettings"].(map[string]any)
-		if tls["allowInsecure"] != true {
-			t.Fatalf("masque tlsSettings = %v, want allowInsecure from the self-signed verdict", tls)
+		pinStr, _ := tls["pinnedPeerCertSha256"].(string)
+		if len(pinStr) != 64 {
+			t.Fatalf("masque tlsSettings = %v, want a pinnedPeerCertSha256 from the self-signed verdict", tls)
+		}
+		if _, hasAI := tls["allowInsecure"]; hasAI {
+			t.Fatalf("masque tlsSettings must not carry allowInsecure (Xray ≥26 rejects it): %v", tls)
 		}
 		if tls["serverName"] != "localhost" {
 			t.Fatalf("masque tlsSettings serverName = %v, want the certificate's name (localhost)", tls["serverName"])

@@ -2,7 +2,9 @@ package sub
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/pem"
 	"os"
 	"strings"
@@ -168,6 +170,22 @@ func tlsSelfSigned(tlsSettings map[string]any) (bool, string) {
 }
 
 // streamSelfSigned is tlsSelfSigned for a whole stream-settings map.
+// certPinSHA256 returns the hex SHA-256 of the certificate's DER bytes —
+// the value Xray ≥26 wants in pinnedPeerCertSha256 (allowInsecure was
+// removed there). "" when the PEM does not parse.
+func certPinSHA256(pemText string) string {
+	block, _ := pem.Decode([]byte(pemText))
+	if block == nil {
+		return ""
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(cert.Raw)
+	return hex.EncodeToString(sum[:])
+}
+
 func streamSelfSigned(stream map[string]any) (bool, string) {
 	if stream == nil {
 		return false, ""

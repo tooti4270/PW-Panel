@@ -450,6 +450,9 @@ func (s *SubService) matchingClients(inbound *model.Inbound, subId string) []mod
 		}
 		out = overlaid
 	}
+	if len(out) > 0 && (inbound.Protocol == model.ShadowTLS || inbound.Protocol == model.Snell) {
+		s.overlaySidecarCredentials(inbound, out)
+	}
 	s.primeLinkClients(inbound.Id, out, false)
 	return out
 }
@@ -906,6 +909,8 @@ func (s *SubService) loadInboundsBySubId(subId string) ([]*model.Inbound, error)
 }
 
 // WireGuard/AmneziaWG need their peers, and TUIC link generation reads embedded clients.
+// ShadowTLS/Snell (§6) read their per-client sidecar credentials from the
+// embedded clients too, so they also bypass the clients-stripped cache.
 // Other protocols can share cached settings without the clients array.
 func (s *SubService) subscriptionSettings(inbound *model.Inbound) (string, error) {
 	load := func() (string, error) {
@@ -913,7 +918,8 @@ func (s *SubService) subscriptionSettings(inbound *model.Inbound) (string, error
 		err := database.GetDB().Model(&model.Inbound{}).Select("settings").Where("id = ?", inbound.Id).Row().Scan(&settings)
 		return settings, err
 	}
-	if inbound.Protocol == model.WireGuard || inbound.Protocol == model.AmneziaWG || inbound.Protocol == model.TUIC {
+	if inbound.Protocol == model.WireGuard || inbound.Protocol == model.AmneziaWG || inbound.Protocol == model.TUIC ||
+		inbound.Protocol == model.ShadowTLS || inbound.Protocol == model.Snell {
 		return load()
 	}
 	return s.settingsCache.settingsFor(inbound.Id, load)
@@ -1061,6 +1067,23 @@ func (s *SubService) GetLink(inbound *model.Inbound, email string) string {
 		return s.genAmneziaWGLink(inbound, email)
 	case "tuic":
 		return s.genTuicLink(inbound, email)
+	case "anytls":
+		return s.genAnytlsLink(inbound, email)
+	case "shadowtls":
+		return s.genShadowTlsLink(inbound, email)
+	case "masque":
+		return s.genMasqueLink(inbound, email)
+	case "mieru":
+		return s.genMieruLink(inbound, email)
+	case "trusttunnel":
+		return s.genTrustTunnelLink(inbound, email)
+	case "naive":
+		return s.genNaiveLink(inbound, email)
+	case "snell":
+		// No snell share link exists in any client ecosystem (fork
+		// verdict): snell travels in configs — the sing-box document
+		// carries the outbound — never as a URI.
+		return ""
 	}
 	return ""
 }
@@ -1290,6 +1313,35 @@ func amneziaWGConfigText(server *amneziawg.ServerSettings, client *model.Client,
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// overlaySidecarCredentials fills the sidecar credentials the normalized
+// client records may not carry (shadowtls password, snell userkey) from the
+// inbound's embedded settings clients, matched by email (§6: fork-shaped
+// stores keep these only in the settings JSON).
+func (s *SubService) overlaySidecarCredentials(inbound *model.Inbound, clients []model.Client) {
+	embedded, err := s.inboundService.GetClients(inbound)
+	if err != nil {
+		return
+	}
+	byEmail := make(map[string]model.Client, len(embedded))
+	for i := range embedded {
+		if embedded[i].Email != "" {
+			byEmail[embedded[i].Email] = embedded[i]
+		}
+	}
+	for i := range clients {
+		src, ok := byEmail[clients[i].Email]
+		if !ok {
+			continue
+		}
+		if clients[i].ShadowTlsPassword == "" {
+			clients[i].ShadowTlsPassword = src.ShadowTlsPassword
+		}
+		if clients[i].SnellUserkey == "" {
+			clients[i].SnellUserkey = src.SnellUserkey
+		}
+	}
 }
 
 // genAmneziaWGLink builds a per-client vpn://<base64url .conf text> share

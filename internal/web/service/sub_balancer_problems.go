@@ -38,9 +38,18 @@ type SubBalancerProblem struct {
 // jsonIncapableProtocols mirrors the Protocol switch in internal/sub/json_service.go;
 // sub_balancer_problems_parity_test.go fails when the two drift.
 var jsonIncapableProtocols = map[string]struct{}{
-	"amneziawg": {},
-	"tuic":      {},
-	"mtproto":   {},
+	"amneziawg":   {},
+	"tuic":        {},
+	"mtproto":     {},
+	// §6: the §4/§5 sidecar families joined the subscription allowlist
+	// but have no Xray-JSON outbound; they are delivered by the raw,
+	// Clash and sing-box formats instead.
+	"anytls":      {},
+	"mieru":       {},
+	"naive":       {},
+	"shadowtls":   {},
+	"snell":       {},
+	"trusttunnel": {},
 }
 
 // SubBalancerWithProblems embeds the row by value so it marshals flat; Problems is
