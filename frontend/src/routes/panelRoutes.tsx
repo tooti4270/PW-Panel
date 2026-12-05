@@ -13,6 +13,7 @@ import {
   TagsOutlined,
   TeamOutlined,
   ToolOutlined,
+  WalletOutlined,
 } from '@ant-design/icons';
 
 const IndexPage = lazy(() => import('@/pages/index/IndexPage'));
@@ -25,6 +26,8 @@ const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage'));
 const XrayPage = lazy(() => import('@/pages/xray/XrayPage'));
 const ApiDocsPage = lazy(() => import('@/pages/api-docs/ApiDocsPage'));
 const SponsorsPage = lazy(() => import('@/pages/sponsors/SponsorsPage'));
+const AdminsPage = lazy(() => import('@/pages/admins/AdminsPage'));
+const ResellersPage = lazy(() => import('@/pages/resellers/ResellersPage'));
 
 export interface PanelRoute {
   path: string;
@@ -48,6 +51,8 @@ export const PANEL_ROUTES: PanelRoute[] = [
   { path: '/xray', titleKey: 'menu.xray', icon: ToolOutlined, component: XrayPage },
   { path: '/api-docs', titleKey: 'menu.apiDocs', icon: ApiOutlined, component: ApiDocsPage },
   { path: '/sponsors', titleKey: 'menu.sponsors', icon: CrownOutlined, component: SponsorsPage },
+  { path: '/admins', titleKey: 'menu.admins', icon: TeamOutlined, component: AdminsPage },
+  { path: '/resellers', titleKey: 'menu.resellers', icon: WalletOutlined, component: ResellersPage },
 ];
 
 export const PANEL_ROUTE_PATHS = PANEL_ROUTES.map((route) => route.path);

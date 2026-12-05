@@ -29,6 +29,7 @@ import VitalTile from './VitalTile';
 import ThroughputCard from './ThroughputCard';
 import ConnectionsCard from './ConnectionsCard';
 import SystemStrip from './SystemStrip';
+import ResellerWalletCard from '@/components/reseller/ResellerWalletCard';
 import { mean, peak, useOverviewHistory } from './useOverviewHistory';
 import type { OverviewRange } from './OverviewRangeSelect';
 import type { PanelUpdateInfo } from './PanelUpdateModal';
@@ -184,6 +185,7 @@ export default function IndexPage() {
 
         <Layout className="content-shell">
           <Layout.Content className="content-area">
+            <ResellerWalletCard />
             <Spin
               aria-live="off"
               spinning={loading || !fetched}

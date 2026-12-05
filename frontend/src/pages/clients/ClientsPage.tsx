@@ -395,6 +395,7 @@ export default function ClientsPage() {
   const hostsError = hosts.length > 0 ? '' : hostsFetchError;
 
   const [togglingEmail, setTogglingEmail] = useState<string | null>(null);
+  const [showResellerClients, setShowResellerClients] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
   const [editingClient, setEditingClient] = useState<ClientRecord | null>(null);
@@ -536,11 +537,13 @@ export default function ClientsPage() {
       hasTgId: filters.hasTgId || undefined,
       hasComment: filters.hasComment || undefined,
       group: filters.groups.join(',') || undefined,
+      showResellerClients,
       sort: sortColumn || undefined,
       order: sortOrder || undefined,
     });
   }, [
     setQuery,
+    showResellerClients,
     resolvedPageSize,
     currentPage,
     tablePageSize,
@@ -1426,6 +1429,16 @@ export default function ClientsPage() {
                       hoverable
                       title={
                         <div className="card-toolbar">
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <Switch
+                              size="small"
+                              checked={showResellerClients}
+                              onChange={(v) => {
+                                setShowResellerClients(v);
+                              }}
+                            />
+                            {t('pages.clients.showResellerClients')}
+                          </span>
                           {selectedRowKeys.length === 0 ? (
                             <Button
                               type="primary"
