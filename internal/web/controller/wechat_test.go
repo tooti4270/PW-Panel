@@ -16,7 +16,7 @@ import (
 )
 
 func TestWechatTestEndpointRefusesDisabledSavedConfiguration(t *testing.T) {
-	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 	previous := wechatService
 	t.Cleanup(func() { wechatService = previous })
 	SetWechatService(wechat.NewService(service.SettingService{}))

@@ -9,7 +9,7 @@ import (
 )
 
 func TestExternalTrafficInformIntervalSurvivesLegacySave(t *testing.T) {
-	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 	service := new(SettingService)
 	all, err := service.GetAllSetting()
 	if err != nil {

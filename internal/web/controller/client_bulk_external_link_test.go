@@ -16,7 +16,7 @@ import (
 )
 
 func TestBulkAdjustAppendsExternalLinksHTTP(t *testing.T) {
-	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 	clients := []model.ClientRecord{{Email: "alice"}, {Email: "bob"}, {Email: "unselected"}}
 	if err := database.GetDB().Create(&clients).Error; err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestBulkAdjustAppendsExternalLinksHTTP(t *testing.T) {
 }
 
 func TestBulkAdjustRejectsMixedAppendBeforeAnyChanges(t *testing.T) {
-	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 	client := model.ClientRecord{Email: "alice", LimitHwid: 2}
 	if err := database.GetDB().Create(&client).Error; err != nil {
 		t.Fatal(err)

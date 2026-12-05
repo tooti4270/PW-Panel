@@ -12,7 +12,7 @@ import (
 // Nothing archives or cleans up when a client is deleted, so without this run the history
 // of every deleted client stays in the database for good.
 func TestReapSyncOrphansJobDropsTheHistoryOfDeletedClients(t *testing.T) {
-	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 	db := database.GetDB()
 	const gone, kept = "gone@example.test", "kept@example.test"
 	if err := db.Create(&model.ClientRecord{Email: kept, SubID: kept, Enable: true}).Error; err != nil {

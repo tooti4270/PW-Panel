@@ -245,7 +245,7 @@ func TestSUBControllerRateLimitCoversAllRoutes(t *testing.T) {
 		t.Fatalf("write subpage: %v", err)
 	}
 	t.Setenv("XUI_DB_FOLDER", tmp)
-	dbtest.InitDB(t, filepath.Join(tmp, "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(tmp, "pw-panel.db"))
 
 	limited := func(withLimit bool) *gin.Engine {
 		router := gin.New()

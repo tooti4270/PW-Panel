@@ -10,6 +10,16 @@ import (
 	"strings"
 )
 
+// envCompat reads the canonical PWPANEL_* spelling first and falls back
+// to the legacy XUI_* spelling. Duplicated from internal/config on
+// purpose: this is a leaf package and must not import config.
+func envCompat(name string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return os.Getenv("XUI_" + strings.TrimPrefix(name, "PWPANEL_"))
+}
+
 const (
 	memLimitHeadroomPercent = 90
 	defaultGCPercent        = 75
@@ -39,7 +49,7 @@ func applyGCPercent() string {
 	}
 
 	pct := defaultGCPercent
-	if v := strings.TrimSpace(os.Getenv("XUI_GOGC")); v != "" {
+	if v := strings.TrimSpace(envCompat("PWPANEL_GOGC")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			pct = n
 		}
@@ -53,18 +63,18 @@ func applyGCPercent() string {
 }
 
 // applyMemoryLimit sets the soft limit only from an explicit budget: GOMEMLIMIT
-// env (left to the runtime), XUI_MEMORY_LIMIT in MiB, or a real cgroup limit at
+// env (left to the runtime), PWPANEL_MEMORY_LIMIT in MiB, or a real cgroup limit at
 // 90% to leave headroom for non-heap and the xray child. No budget -> Go default.
 func applyMemoryLimit() (int64, string) {
 	if strings.TrimSpace(os.Getenv("GOMEMLIMIT")) != "" {
 		return 0, "GOMEMLIMIT env (handled by the Go runtime)"
 	}
 
-	if v := strings.TrimSpace(os.Getenv("XUI_MEMORY_LIMIT")); v != "" {
+	if v := strings.TrimSpace(envCompat("PWPANEL_MEMORY_LIMIT")); v != "" {
 		if mb, err := strconv.ParseInt(v, 10, 64); err == nil && mb > 0 {
 			limit := mb << 20
 			debug.SetMemoryLimit(limit)
-			return limit, "XUI_MEMORY_LIMIT=" + v + "MiB"
+			return limit, "PWPANEL_MEMORY_LIMIT=" + v + "MiB"
 		}
 	}
 
@@ -78,10 +88,10 @@ func applyMemoryLimit() (int64, string) {
 }
 
 // MemoryReleaseIntervalMinutes reports how often freed heap memory is returned to
-// the OS via debug.FreeOSMemory. XUI_MEMORY_RELEASE_INTERVAL overrides the
+// the OS via debug.FreeOSMemory. PWPANEL_MEMORY_RELEASE_INTERVAL overrides the
 // default; an explicit 0 disables the periodic release.
 func MemoryReleaseIntervalMinutes() int {
-	v := strings.TrimSpace(os.Getenv("XUI_MEMORY_RELEASE_INTERVAL"))
+	v := strings.TrimSpace(envCompat("PWPANEL_MEMORY_RELEASE_INTERVAL"))
 	if v == "" {
 		return defaultReleaseMinutes
 	}

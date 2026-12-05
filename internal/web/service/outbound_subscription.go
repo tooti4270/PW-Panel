@@ -69,7 +69,7 @@ func filterOutboundsRejectedByCore(label string, outbounds []any) ([]any, []stri
 // subscription may aggregate many upstream outbounds into one document.
 const maxOutboundSubscriptionBytes int64 = 8 << 20
 
-const defaultOutboundSubscriptionUserAgent = "3x-ui-outbound-sub/1.0"
+const defaultOutboundSubscriptionUserAgent = "pw-panel-outbound-sub/1.0"
 
 var errOutboundSubscriptionBodyTooLarge = errors.New("outbound subscription response body exceeds size limit")
 
@@ -527,7 +527,7 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 		userAgent = defaultOutboundSubscriptionUserAgent
 	}
 	req.Header.Set("User-Agent", userAgent)
-	// A 3x-ui donor with an HWID limit answers 404 when the header is empty (#6574).
+	// A PW-Panel donor with an HWID limit answers 404 when the header is empty (#6574).
 	if hwid := ExternalSubscriptionHwid(); hwid != "" {
 		req.Header.Set("X-HWID", hwid)
 	}

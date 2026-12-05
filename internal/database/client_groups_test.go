@@ -52,7 +52,7 @@ func TestEnsureClientGroupRows_CreatesMissingAndCanonicalizes(t *testing.T) {
 }
 
 func TestEnsureClientGroupRows_UpgradeExistingDB(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "x-ui.db")
+	dbPath := filepath.Join(t.TempDir(), "pw-panel.db")
 	if err := InitDB(dbPath); err != nil {
 		t.Fatalf("InitDB: %v", err)
 	}

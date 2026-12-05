@@ -130,7 +130,7 @@ func splitLines(s string) []string {
 //   - ss:// (modern and legacy)
 //   - hysteria2:// (also hy2://)
 //   - wireguard:// (also wg://)
-//   - vpn:// (AmneziaWG: 3x-ui plain .conf or AmneziaVPN app key)
+//   - vpn:// (AmneziaWG: PW-Panel plain .conf or AmneziaVPN app key)
 func ParseLink(link string) (*ParseResult, error) {
 	return parseLink(link, nil)
 }
@@ -741,7 +741,7 @@ const maxAmneziaVPNPayload = 1 << 20
 // 2000 links at the per-key cap would expand an 8 MiB body to 2 GB.
 const maxSubscriptionInflatedBytes = 8 << 20
 
-// parseAmneziaVPN reads a vpn:// link: 3x-ui writes base64url(.conf text), the AmneziaVPN
+// parseAmneziaVPN reads a vpn:// link: PW-Panel writes base64url(.conf text), the AmneziaVPN
 // app base64url(qCompress(JSON)) with the .conf in containers[].awg.last_config.
 func parseAmneziaVPN(link string, inflateBudget *int) (*ParseResult, error) {
 	payload, err := base64DecodeFlexible(strings.TrimPrefix(link, "vpn://"))
@@ -1329,7 +1329,7 @@ func firstParam(p url.Values, keys ...string) string {
 	return ""
 }
 
-// realityPerRequestParams are picked per request by subscription servers (3x-ui randomizes
+// realityPerRequestParams are picked per request by subscription servers (PW-Panel randomizes
 // sid/sni, older releases spx too), so they must not split one server into new identities.
 var realityPerRequestParams = map[string]bool{"sid": true, "sni": true, "spx": true}
 

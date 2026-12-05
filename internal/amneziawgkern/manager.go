@@ -291,7 +291,7 @@ func (m *Manager) removeForwardRules(name string) {
 	}
 }
 
-func forwardComment(name string) string { return "3x-ui:" + name }
+func forwardComment(name string) string { return "PW-Panel:" + name }
 
 func hasCommentTag(fields []string, tag string) bool {
 	for i := 0; i+1 < len(fields); i++ {

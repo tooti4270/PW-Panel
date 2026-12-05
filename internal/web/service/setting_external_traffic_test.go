@@ -8,7 +8,7 @@ import (
 )
 
 func TestSaveExternalTrafficInformRequiresURIWhenEnabled(t *testing.T) {
-	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 	s := new(SettingService)
 	const endpoint = "https://example.test/traffic"
 	for _, tc := range []struct {

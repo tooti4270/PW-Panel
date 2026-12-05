@@ -21,7 +21,7 @@ import (
 	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 )
 
-// Sponsor is one paid placement published in the repo's sponsors.json.
+// Sponsor is one paid placement published in the sponsors feed.
 type Sponsor struct {
 	ID     string            `json:"id" example:"acme-2026-10"`
 	Name   string            `json:"name" example:"Acme VPS"`
@@ -32,7 +32,7 @@ type Sponsor struct {
 	Logo   string            `json:"logo,omitempty" example:"/sponsors/logo/acme.png"`
 	Title  map[string]string `json:"title"`
 	Text   map[string]string `json:"text"`
-	Link   string            `json:"link" example:"https://acme.example/?utm_source=3x-ui"`
+	Link   string            `json:"link" example:"https://acme.example/?utm_source=pw-panel"`
 }
 
 // SponsorList is the active sponsor set plus the contact link for new sponsors.
@@ -47,7 +47,7 @@ const (
 	maxSponsorsBytes = 256 << 10
 	maxLogoBytes     = 256 << 10
 	maxSponsorLogos  = 32
-	localSponsorsDir = "../sponsors/3X"
+	localSponsorsDir = "../sponsors/pw"
 	sponsorLogoPath  = "/sponsors/logo/"
 )
 
@@ -62,8 +62,12 @@ type sponsorLogo struct {
 }
 
 var (
-	sponsorsURL     = "https://raw.githubusercontent.com/MHSanaei/sponsors/refs/heads/main/3X/sponsors.json"
-	sponsorLogoBase = "https://raw.githubusercontent.com/MHSanaei/sponsors/refs/heads/main/3X/logos/"
+	// sponsorsURL and sponsorLogoBase stay empty in PW-Panel: the upstream
+	// feed is removed. Section 9 wires PWPANEL_SPONSOR_FEED_URL to the
+	// PW-Panel master feed; until then GetSponsors returns an empty list
+	// and the /sponsors endpoint + slots contract stay intact but inert.
+	sponsorsURL     = ""
+	sponsorLogoBase = ""
 	sponsorNow      = time.Now
 
 	// The panel proxies logos from sponsorLogoBase: CSP stays 'self' and no third party sees admin IPs.
@@ -151,6 +155,9 @@ func (list *SponsorList) hasLogo(name string) bool {
 }
 
 func fetchSponsorLogo(name string) ([]byte, string, error) {
+	if sponsorLogoBase == "" {
+		return nil, "", ErrSponsorLogoUnknown
+	}
 	data, err := readSponsorSource(sponsorLogoBase+name, filepath.Join(localSponsorsDir, "logos", name), maxLogoBytes)
 	if err != nil {
 		return nil, "", err
@@ -164,7 +171,7 @@ func fetchSponsorLogo(name string) ([]byte, string, error) {
 	}
 }
 
-// readSponsorSource reads a sibling checkout of MHSanaei/sponsors under XUI_DEBUG so
+// readSponsorSource reads a sibling sponsors checkout under PWPANEL_DEBUG so
 // sponsor edits can be previewed locally before they are pushed.
 func readSponsorSource(url, localPath string, limit int) ([]byte, error) {
 	if !config.IsDebug() {
@@ -205,6 +212,9 @@ func fetchLimited(url string, limit int) ([]byte, error) {
 }
 
 func fetchSponsors() (*SponsorList, error) {
+	if sponsorsURL == "" {
+		return &SponsorList{Sponsors: []Sponsor{}}, nil
+	}
 	body, err := readSponsorSource(sponsorsURL, filepath.Join(localSponsorsDir, "sponsors.json"), maxSponsorsBytes)
 	if err != nil {
 		return nil, err

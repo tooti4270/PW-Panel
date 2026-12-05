@@ -14,7 +14,7 @@ import (
 )
 
 func TestWechatSettingsReloadSchedulesReportsAndMetricsWithoutTelegram(t *testing.T) {
-	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 	save := func(key, value string) {
 		t.Helper()
 		row := model.Setting{Key: key, Value: value}

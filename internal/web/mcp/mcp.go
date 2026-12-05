@@ -49,7 +49,7 @@ func NewHandler(router http.Handler) http.Handler {
 		if err != nil {
 			return nil
 		}
-		s := sdk.NewServer(&sdk.Implementation{Name: "3x-ui", Version: config.GetPanelVersion()},
+		s := sdk.NewServer(&sdk.Implementation{Name: "PW-Panel", Version: config.GetPanelVersion()},
 			&sdk.ServerOptions{SchemaCache: schemaCache})
 		registerTools(s, newDispatcher(router, r), names)
 		return s

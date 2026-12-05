@@ -115,9 +115,9 @@ func (s *Service) send(ctx context.Context, kind, event, text string, occurredAt
 	}
 	hostname, _ := os.Hostname()
 	if hostname == "" {
-		hostname = "3x-ui"
+		hostname = "PW-Panel"
 	}
-	text = "3x-ui · " + plain(hostname) + "\n" + text
+	text = "PW-Panel · " + plain(hostname) + "\n" + text
 	if !utf8.ValidString(text) || len(text) > 20480 {
 		return ErrTooLong
 	}
@@ -205,7 +205,7 @@ func (s *Service) post(ctx context.Context, endpoint, token string, body []byte)
 		return 0, nil, ErrDelivery
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "3x-ui-WeChat/1")
+	req.Header.Set("User-Agent", "pw-panel-WeChat/1")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

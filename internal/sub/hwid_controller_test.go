@@ -144,7 +144,7 @@ func initHwidSubRouter(t *testing.T, limit int, options ...SUBControllerOption) 
 	}
 
 	t.Setenv("XUI_DB_FOLDER", tmp)
-	dbtest.InitDB(t, filepath.Join(tmp, "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(tmp, "pw-panel.db"))
 
 	const subID = "sub-hwid-route"
 	const email = "route@example.com"

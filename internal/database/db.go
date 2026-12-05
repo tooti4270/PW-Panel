@@ -65,7 +65,7 @@ func Dialect() string {
 	return db.Name()
 }
 
-const sqliteBackupDirPrefix = ".x-ui-backup-"
+const sqliteBackupDirPrefix = ".pw-panel-backup-"
 
 func allModels() []any {
 	return []any{
@@ -1872,7 +1872,7 @@ func resetIpLimitsWithoutFail2ban() error {
 	}
 
 	// An explicit enforcement choice can change independently of client limits.
-	if _, configured := os.LookupEnv("XUI_ENABLE_FAIL2BAN"); configured {
+	if _, configured := config.LookupEnvCompat("PWPANEL_ENABLE_FAIL2BAN"); configured {
 		return db.Create(&model.HistoryOfSeeders{SeederName: "ResetIpLimitNoFail2ban"}).Error
 	}
 
@@ -1954,7 +1954,7 @@ const (
 // fail2banEnforcementState separates "fail2ban is not installed" from "the probe
 // itself failed", so a transient failure never drives an irreversible cleanup.
 func fail2banEnforcementState() (fail2banState, error) {
-	if v, ok := os.LookupEnv("XUI_ENABLE_FAIL2BAN"); ok && v != "true" {
+	if v, ok := config.LookupEnvCompat("PWPANEL_ENABLE_FAIL2BAN"); ok && v != "true" {
 		return fail2banAbsent, nil
 	}
 	if runtime.GOOS == "windows" {
@@ -3481,6 +3481,37 @@ func isTableEmpty(tableName string) (bool, error) {
 	return count == 0, err
 }
 
+// adoptLegacySQLiteDB renames a legacy database file (see
+// config.LegacyDBPaths) to dbPath when dbPath does not exist yet, so a
+// panel renamed from x-ui keeps its data on first start. The -wal/-shm
+// sidecars travel with it.
+func adoptLegacySQLiteDB(dbPath string) {
+	if _, err := os.Stat(dbPath); err == nil {
+		return
+	}
+	for _, legacy := range config.LegacyDBPaths() {
+		if legacy == dbPath {
+			continue
+		}
+		if _, err := os.Stat(legacy); err != nil {
+			continue
+		}
+		if err := os.MkdirAll(path.Dir(dbPath), 0o700); err != nil {
+			log.Printf("adopt legacy database %s: %v", legacy, err)
+			return
+		}
+		if err := os.Rename(legacy, dbPath); err != nil {
+			log.Printf("adopt legacy database %s: %v", legacy, err)
+			return
+		}
+		for _, suffix := range []string{"-wal", "-shm"} {
+			_ = os.Rename(legacy+suffix, dbPath+suffix)
+		}
+		log.Printf("adopted legacy database %s as %s", legacy, dbPath)
+		return
+	}
+}
+
 func InitDB(dbPath string) error {
 	var gormLogger logger.Interface
 	if config.IsDebug() {
@@ -3508,13 +3539,14 @@ func InitDB(dbPath string) error {
 	case "postgres":
 		dsn := config.GetDBDSN()
 		if dsn == "" {
-			return errors.New("XUI_DB_TYPE=postgres but XUI_DB_DSN is empty")
+			return errors.New("PWPANEL_DB_TYPE=postgres but PWPANEL_DB_DSN is empty")
 		}
 		db, err = openPostgresWithRetry(dsn, c)
 		if err != nil {
 			return err
 		}
 	default:
+		adoptLegacySQLiteDB(dbPath)
 		dir := path.Dir(dbPath)
 		if err = os.MkdirAll(dir, 0o700); err != nil {
 			return err
@@ -3542,8 +3574,8 @@ func InitDB(dbPath string) error {
 			"PRAGMA journal_mode=" + journal,
 			"PRAGMA busy_timeout=10000",
 			"PRAGMA synchronous=" + sync,
-			fmt.Sprintf("PRAGMA cache_size=-%d", envInt("XUI_DB_CACHE_MB", 32)*1024),
-			fmt.Sprintf("PRAGMA mmap_size=%d", int64(envInt("XUI_DB_MMAP_MB", 256))*1024*1024),
+			fmt.Sprintf("PRAGMA cache_size=-%d", envInt("PWPANEL_DB_CACHE_MB", 32)*1024),
+			fmt.Sprintf("PRAGMA mmap_size=%d", int64(envInt("PWPANEL_DB_MMAP_MB", 256))*1024*1024),
 			"PRAGMA temp_store=MEMORY",
 		}
 		for _, p := range pragmas {
@@ -3560,11 +3592,11 @@ func InitDB(dbPath string) error {
 	var maxOpen, maxIdle int
 	switch config.GetDBKind() {
 	case "postgres":
-		maxOpen = envInt("XUI_DB_MAX_OPEN_CONNS", 25)
-		maxIdle = envInt("XUI_DB_MAX_IDLE_CONNS", 25)
+		maxOpen = envInt("PWPANEL_DB_MAX_OPEN_CONNS", 25)
+		maxIdle = envInt("PWPANEL_DB_MAX_IDLE_CONNS", 25)
 	default:
-		maxOpen = envInt("XUI_DB_MAX_OPEN_CONNS", 8)
-		maxIdle = envInt("XUI_DB_MAX_IDLE_CONNS", 4)
+		maxOpen = envInt("PWPANEL_DB_MAX_OPEN_CONNS", 8)
+		maxIdle = envInt("PWPANEL_DB_MAX_IDLE_CONNS", 4)
 	}
 	sqlDB.SetMaxOpenConns(maxOpen)
 	sqlDB.SetMaxIdleConns(maxIdle)
@@ -3650,7 +3682,7 @@ func restrictSQLiteFilePerms(dbPath string) error {
 }
 
 func sqliteJournalMode() string {
-	switch strings.ToUpper(strings.TrimSpace(os.Getenv("XUI_DB_JOURNAL_MODE"))) {
+	switch strings.ToUpper(strings.TrimSpace(config.EnvCompat("PWPANEL_DB_JOURNAL_MODE"))) {
 	case "DELETE":
 		return "DELETE"
 	default:
@@ -3684,7 +3716,7 @@ func cleanupSQLiteBackupDirs(dir string) error {
 }
 
 func sqliteSynchronous() string {
-	switch strings.ToUpper(strings.TrimSpace(os.Getenv("XUI_DB_SYNCHRONOUS"))) {
+	switch strings.ToUpper(strings.TrimSpace(config.EnvCompat("PWPANEL_DB_SYNCHRONOUS"))) {
 	case "OFF":
 		return "OFF"
 	case "NORMAL":
@@ -3697,7 +3729,7 @@ func sqliteSynchronous() string {
 }
 
 func envInt(key string, def int) int {
-	v := strings.TrimSpace(os.Getenv(key))
+	v := strings.TrimSpace(config.EnvCompat(key))
 	if v == "" {
 		return def
 	}

@@ -46,7 +46,7 @@ func inContractScope(method, path string) bool {
 // newTestEngine builds the real panel router on a throwaway database.
 func newTestEngine(t *testing.T) *gin.Engine {
 	t.Helper()
-	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 
 	previous := global.GetWebServer()
 	s := NewServer(nil)

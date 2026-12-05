@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/tooti4270/pw-panel/v3/internal/config"
 	"github.com/tooti4270/pw-panel/v3/internal/logger"
 	"github.com/tooti4270/pw-panel/v3/internal/util/netproxy"
 )
@@ -62,26 +62,26 @@ func DefaultConfig() Config {
 	}
 }
 
-// ConfigFromEnv builds Config from XUI_TUNNEL_HEALTH_* environment variables.
+// ConfigFromEnv builds Config from PWPANEL_TUNNEL_HEALTH_* environment variables.
 //
 // Supported variables:
-//   - XUI_TUNNEL_HEALTH_MONITOR=true
-//   - XUI_TUNNEL_HEALTH_URL=https://www.cloudflare.com/cdn-cgi/trace
-//   - XUI_TUNNEL_HEALTH_PROXY=socks5://127.0.0.1:1080
-//   - XUI_TUNNEL_HEALTH_INTERVAL=30s
-//   - XUI_TUNNEL_HEALTH_TIMEOUT=10s
-//   - XUI_TUNNEL_HEALTH_FAILURES=3
-//   - XUI_TUNNEL_HEALTH_COOLDOWN=5m
+//   - PWPANEL_TUNNEL_HEALTH_MONITOR=true
+//   - PWPANEL_TUNNEL_HEALTH_URL=https://www.cloudflare.com/cdn-cgi/trace
+//   - PWPANEL_TUNNEL_HEALTH_PROXY=socks5://127.0.0.1:1080
+//   - PWPANEL_TUNNEL_HEALTH_INTERVAL=30s
+//   - PWPANEL_TUNNEL_HEALTH_TIMEOUT=10s
+//   - PWPANEL_TUNNEL_HEALTH_FAILURES=3
+//   - PWPANEL_TUNNEL_HEALTH_COOLDOWN=5m
 func ConfigFromEnv() Config {
 	cfg := DefaultConfig()
 
-	cfg.Enabled = parseBool(os.Getenv("XUI_TUNNEL_HEALTH_MONITOR"))
-	cfg.URL = firstNonEmpty(os.Getenv("XUI_TUNNEL_HEALTH_URL"), cfg.URL)
-	cfg.ProxyURL = strings.TrimSpace(os.Getenv("XUI_TUNNEL_HEALTH_PROXY"))
-	cfg.Interval = parseDurationEnv("XUI_TUNNEL_HEALTH_INTERVAL", cfg.Interval)
-	cfg.Timeout = parseDurationEnv("XUI_TUNNEL_HEALTH_TIMEOUT", cfg.Timeout)
-	cfg.Cooldown = parseDurationEnv("XUI_TUNNEL_HEALTH_COOLDOWN", cfg.Cooldown)
-	cfg.FailureThreshold = parseIntEnv("XUI_TUNNEL_HEALTH_FAILURES", cfg.FailureThreshold)
+	cfg.Enabled = parseBool(config.EnvCompat("PWPANEL_TUNNEL_HEALTH_MONITOR"))
+	cfg.URL = firstNonEmpty(config.EnvCompat("PWPANEL_TUNNEL_HEALTH_URL"), cfg.URL)
+	cfg.ProxyURL = strings.TrimSpace(config.EnvCompat("PWPANEL_TUNNEL_HEALTH_PROXY"))
+	cfg.Interval = parseDurationEnv("PWPANEL_TUNNEL_HEALTH_INTERVAL", cfg.Interval)
+	cfg.Timeout = parseDurationEnv("PWPANEL_TUNNEL_HEALTH_TIMEOUT", cfg.Timeout)
+	cfg.Cooldown = parseDurationEnv("PWPANEL_TUNNEL_HEALTH_COOLDOWN", cfg.Cooldown)
+	cfg.FailureThreshold = parseIntEnv("PWPANEL_TUNNEL_HEALTH_FAILURES", cfg.FailureThreshold)
 
 	return cfg.Normalize()
 }
@@ -235,7 +235,7 @@ func parseBool(value string) bool {
 }
 
 func parseDurationEnv(name string, fallback time.Duration) time.Duration {
-	value := strings.TrimSpace(os.Getenv(name))
+	value := strings.TrimSpace(config.EnvCompat(name))
 	if value == "" {
 		return fallback
 	}
@@ -249,7 +249,7 @@ func parseDurationEnv(name string, fallback time.Duration) time.Duration {
 }
 
 func parseIntEnv(name string, fallback int) int {
-	value := strings.TrimSpace(os.Getenv(name))
+	value := strings.TrimSpace(config.EnvCompat(name))
 	if value == "" {
 		return fallback
 	}

@@ -23,7 +23,7 @@ func TestDesiredOutboundInstancesForSubscribedAmneziaWG(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+			dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 			priv, pub, err := wgutil.GenerateWireguardKeypair()
 			if err != nil {
 				t.Fatal(err)

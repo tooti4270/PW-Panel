@@ -68,7 +68,7 @@ type trafficRetryWebServer struct {
 func (s trafficRetryWebServer) GetWSHub() any { return s.hub }
 
 func TestXrayTrafficRunFinishesCommittedSampleWhileStopped(t *testing.T) {
-	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 	db := database.GetDB()
 	client := xray.ClientTraffic{Email: "offline@example.test", Enable: true, Total: 10}
 	if err := db.Create(&client).Error; err != nil {
@@ -185,7 +185,7 @@ func testXrayTrafficPollRetriesRolledBackSample(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("XUI_DB_FOLDER", dir)
-	dbtest.InitDB(t, filepath.Join(dir, "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(dir, "pw-panel.db"))
 	db := database.GetDB()
 	ib := model.Inbound{Tag: "retry-in", Protocol: model.VLESS, Enable: true, Settings: "{}"}
 	if err := db.Create(&ib).Error; err != nil {

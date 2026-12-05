@@ -21,7 +21,7 @@ import (
 )
 
 func TestDepletionSettingsAreIndependentAndSurviveLegacySaves(t *testing.T) {
-	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 	setRestartOnClientDisable(t, false)
 	settings := new(SettingService)
 	all, err := settings.GetAllSetting()

@@ -37,7 +37,7 @@ func setMCPEnabled(t *testing.T, enabled bool) {
 
 func newMCPTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 	setMCPEnabled(t, true)
 	previous := global.GetWebServer()
 	s := NewServer(nil)

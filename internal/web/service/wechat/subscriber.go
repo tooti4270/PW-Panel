@@ -167,5 +167,5 @@ func (s *Subscriber) format(event eventbus.Event) (string, bool) {
 	default:
 		return "", false
 	}
-	return strings.Join(append([]string{"3x-ui · " + title}, fields...), "\n"), true
+	return strings.Join(append([]string{"PW-Panel · " + title}, fields...), "\n"), true
 }

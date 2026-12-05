@@ -1,4 +1,4 @@
-// Package config provides configuration management utilities for the 3x-ui panel,
+// Package config provides configuration management utilities for the PW-Panel panel,
 // including version information, logging levels, database paths, and environment variable handling.
 package config
 
@@ -41,7 +41,7 @@ const (
 	Error   LogLevel = "error"
 )
 
-// GetBaseVersion returns the raw embedded release version of the 3x-ui panel
+// GetBaseVersion returns the raw embedded release version of the PW-Panel panel
 // (e.g. "3.4.0"). This is the panel's own version, not the Xray version. For the
 // version a panel advertises/displays (which adds a "dev+<sha>" label on dev
 // builds), use GetPanelVersion.
@@ -49,9 +49,45 @@ func GetBaseVersion() string {
 	return strings.TrimSpace(version)
 }
 
-// GetName returns the name of the 3x-ui application.
+// GetName returns the name of the PW-Panel application.
 func GetName() string {
 	return strings.TrimSpace(name)
+}
+
+// envCompat reads the canonical PWPANEL_* spelling of an environment
+// variable first and falls back to the legacy XUI_* spelling, so existing
+// operator environments keep working after the rename. name is the
+// canonical (PWPANEL_*) name.
+func envCompat(name string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return os.Getenv("XUI_" + strings.TrimPrefix(name, "PWPANEL_"))
+}
+
+// lookupEnvCompat is envCompat with presence reporting: the canonical
+// spelling wins when both are set.
+func lookupEnvCompat(name string) (string, bool) {
+	if v, ok := os.LookupEnv(name); ok {
+		return v, true
+	}
+	return os.LookupEnv("XUI_" + strings.TrimPrefix(name, "PWPANEL_"))
+}
+
+// EnvCompat is the exported form of envCompat for other packages.
+func EnvCompat(name string) string { return envCompat(name) }
+
+// LookupEnvCompat is the exported form of lookupEnvCompat for other packages.
+func LookupEnvCompat(name string) (string, bool) { return lookupEnvCompat(name) }
+
+// LegacyDBPaths lists previous database file names in the DB folder that
+// are adopted (renamed to the current name) on first init when the current
+// database does not exist yet:
+//   - <dbfolder>/x-ui.db — the name before the PW-Panel rename
+//
+// The current GetDBPath is never included.
+func LegacyDBPaths() []string {
+	return []string{filepath.Join(GetDBFolderPath(), "x-ui.db")}
 }
 
 // GetBuildCommit returns the short git commit this binary was built from, or an
@@ -92,43 +128,43 @@ func GetLogLevel() LogLevel {
 	if IsDebug() {
 		return Debug
 	}
-	logLevel := os.Getenv("XUI_LOG_LEVEL")
+	logLevel := envCompat("PWPANEL_LOG_LEVEL")
 	if logLevel == "" {
 		return Info
 	}
 	return LogLevel(logLevel)
 }
 
-// IsDebug returns true if debug mode is enabled via the XUI_DEBUG environment variable.
+// IsDebug returns true if debug mode is enabled via the PWPANEL_DEBUG environment variable.
 func IsDebug() bool {
-	return os.Getenv("XUI_DEBUG") == "true"
+	return envCompat("PWPANEL_DEBUG") == "true"
 }
 
-// IsSkipHSTS returns true if skipping HSTS mode is enabled via the XUI_SKIP_HSTS environment variable.
+// IsSkipHSTS returns true if skipping HSTS mode is enabled via the PWPANEL_SKIP_HSTS environment variable.
 func IsSkipHSTS() bool {
-	return os.Getenv("XUI_SKIP_HSTS") == "true"
+	return envCompat("PWPANEL_SKIP_HSTS") == "true"
 }
 
 func GetPortOverride() (port int, configured bool, err error) {
-	value, ok := os.LookupEnv("XUI_PORT")
+	value, ok := lookupEnvCompat("PWPANEL_PORT")
 	if !ok || strings.TrimSpace(value) == "" {
 		return 0, false, nil
 	}
 
 	port, err = strconv.Atoi(strings.TrimSpace(value))
 	if err != nil {
-		return 0, true, fmt.Errorf("parse XUI_PORT: %w", err)
+		return 0, true, fmt.Errorf("parse PWPANEL_PORT: %w", err)
 	}
 	if port < 1 || port > 65535 {
-		return 0, true, fmt.Errorf("XUI_PORT must be between 1 and 65535")
+		return 0, true, fmt.Errorf("PWPANEL_PORT must be between 1 and 65535")
 	}
 
 	return port, true, nil
 }
 
-// GetBinFolderPath returns the path to the binary folder, defaulting to "bin" if not set via XUI_BIN_FOLDER.
+// GetBinFolderPath returns the path to the binary folder, defaulting to "bin" if not set via PWPANEL_BIN_FOLDER.
 func GetBinFolderPath() string {
-	binFolderPath := os.Getenv("XUI_BIN_FOLDER")
+	binFolderPath := envCompat("PWPANEL_BIN_FOLDER")
 	if binFolderPath == "" {
 		binFolderPath = "bin"
 	}
@@ -154,14 +190,14 @@ func getBaseDir() string {
 
 // GetDBFolderPath returns the path to the database folder based on environment variables or platform defaults.
 func GetDBFolderPath() string {
-	dbFolderPath := os.Getenv("XUI_DB_FOLDER")
+	dbFolderPath := envCompat("PWPANEL_DB_FOLDER")
 	if dbFolderPath != "" {
 		return dbFolderPath
 	}
 	if runtime.GOOS == "windows" {
 		return getBaseDir()
 	}
-	return "/etc/x-ui"
+	return "/etc/pw-panel"
 }
 
 // GetDBPath returns the full path to the database file.
@@ -171,7 +207,7 @@ func GetDBPath() string {
 
 // GetUpdateStatusFilePath returns the path to the panel self-update status
 // file update.sh writes on completion. It lives beside the database, outside
-// XUI_MAIN_FOLDER, so it survives an update regardless of what happens to
+// PWPANEL_MAIN_FOLDER, so it survives an update regardless of what happens to
 // that folder.
 func GetUpdateStatusFilePath() string {
 	return filepath.Join(GetDBFolderPath(), "update-status.json")
@@ -179,7 +215,7 @@ func GetUpdateStatusFilePath() string {
 
 // GetDBKind returns the configured database backend: "sqlite" (default) or "postgres".
 func GetDBKind() string {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv("XUI_DB_TYPE")))
+	v := strings.ToLower(strings.TrimSpace(envCompat("PWPANEL_DB_TYPE")))
 	switch v {
 	case "postgres", "postgresql", "pg":
 		return "postgres"
@@ -188,9 +224,9 @@ func GetDBKind() string {
 	}
 }
 
-// GetDBDSN returns the PostgreSQL DSN from XUI_DB_DSN. Empty for sqlite.
+// GetDBDSN returns the PostgreSQL DSN from PWPANEL_DB_DSN. Empty for sqlite.
 func GetDBDSN() string {
-	return strings.TrimSpace(os.Getenv("XUI_DB_DSN"))
+	return strings.TrimSpace(envCompat("PWPANEL_DB_DSN"))
 }
 
 // GetNodeTokenEncryptionMode returns off, migration, or required. Explicit
@@ -200,17 +236,20 @@ func GetNodeTokenEncryptionMode() string {
 }
 
 // GetNodeTokenKeyFile returns the mode-0600 keyring path, configurable through
-// XUI_NODE_TOKEN_KEY_FILE.
+// PWPANEL_NODE_TOKEN_KEY_FILE.
 func GetNodeTokenKeyFile() string {
-	if p := strings.TrimSpace(os.Getenv("XUI_NODE_TOKEN_KEY_FILE")); p != "" {
+	if p := strings.TrimSpace(envCompat("PWPANEL_NODE_TOKEN_KEY_FILE")); p != "" {
 		return p
 	}
-	return "/etc/x-ui/node_token_key.json"
+	return "/etc/pw-panel/node_token_key.json"
 }
 
 // GetNodeTokenKeyEnv returns the name of the env var holding a single base64
 // 32-byte node-token key (secondary to the key file). Empty value => unused.
 func GetNodeTokenKeyEnv() string {
+	if _, ok := os.LookupEnv("PWPANEL_NODE_TOKEN_KEY"); ok {
+		return "PWPANEL_NODE_TOKEN_KEY"
+	}
 	return "XUI_NODE_TOKEN_KEY"
 }
 
@@ -221,15 +260,15 @@ func GetEnvFilePaths() []string {
 		return nil
 	}
 	return []string{
-		"/etc/default/x-ui",
-		"/etc/conf.d/x-ui",
-		"/etc/sysconfig/x-ui",
+		"/etc/default/pw-panel",
+		"/etc/conf.d/pw-panel",
+		"/etc/sysconfig/pw-panel",
 	}
 }
 
 // GetLogFolder returns the path to the log folder based on environment variables or platform defaults.
 func GetLogFolder() string {
-	logFolderPath := os.Getenv("XUI_LOG_FOLDER")
+	logFolderPath := envCompat("PWPANEL_LOG_FOLDER")
 	if logFolderPath != "" {
 		return logFolderPath
 	}
@@ -237,12 +276,12 @@ func GetLogFolder() string {
 	// scatters a log/ directory through the source tree (one per tested package).
 	// Redirect test runs to a shared temp folder so the source tree stays clean.
 	if testing.Testing() {
-		return filepath.Join(os.TempDir(), "3x-ui-test-log")
+		return filepath.Join(os.TempDir(), "pw-panel-test-log")
 	}
 	if runtime.GOOS == "windows" {
 		return filepath.Join(".", "log")
 	}
-	return "/var/log/x-ui"
+	return "/var/log/pw-panel"
 }
 
 func copyFile(src, dst string) error {
@@ -270,10 +309,10 @@ func init() {
 	if runtime.GOOS != "windows" {
 		return
 	}
-	if os.Getenv("XUI_DB_FOLDER") != "" {
+	if envCompat("PWPANEL_DB_FOLDER") != "" {
 		return
 	}
-	oldDBFolder := "/etc/x-ui"
+	oldDBFolder := "/etc/pw-panel"
 	oldDBPath := fmt.Sprintf("%s/%s.db", oldDBFolder, GetName())
 	newDBFolder := GetDBFolderPath()
 	newDBPath := fmt.Sprintf("%s/%s.db", newDBFolder, GetName())

@@ -127,7 +127,7 @@ func (s *PanelService) RestartPanel(delay time.Duration) error {
 	return nil
 }
 
-// GetUpdateInfo checks GitHub for the latest 3x-ui release. When the dev channel
+// GetUpdateInfo checks GitHub for the latest PW-Panel release. When the dev channel
 // is enabled on a dev build it compares commits against the rolling dev release;
 // otherwise it compares versions against the latest stable tag.
 func (s *PanelService) GetUpdateInfo() (*PanelUpdateInfo, error) {
@@ -248,19 +248,22 @@ func (s *PanelService) startUpdate(useDev bool) (int64, error) {
 		updateTag = devReleaseTag
 	}
 	updateScript := fmt.Sprintf("set -e; trap 'rm -f %s' EXIT; %s %s", shellQuote(scriptPath), shellQuote(bash), shellQuote(scriptPath))
-	runIDEnv := "XUI_UPDATE_RUN_ID=" + strconv.FormatInt(runID, 10)
-	statusFileEnv := "XUI_UPDATE_STATUS_FILE=" + statusFile
+	runIDEnv := "PWPANEL_UPDATE_RUN_ID=" + strconv.FormatInt(runID, 10)
+	statusFileEnv := "PWPANEL_UPDATE_STATUS_FILE=" + statusFile
 	// update.sh sends its curl downloads through the panel egress bridge. With socks5h the
 	// proxy resolves GitHub's hostnames, since this server's own DNS may be filtered.
-	egressEnv := "XUI_UPDATE_PROXY=" + strings.Replace((&service.SettingService{}).PanelEgressProxyURL(), "socks5://", "socks5h://", 1)
+	egressEnv := "PWPANEL_UPDATE_PROXY=" + strings.Replace((&service.SettingService{}).PanelEgressProxyURL(), "socks5://", "socks5h://", 1)
 	proxyEnv := updateProxyEnvVars()
 
 	if systemdRun, err := exec.LookPath("systemd-run"); err == nil {
-		unitName := fmt.Sprintf("x-ui-web-update-%d", time.Now().Unix())
+		unitName := fmt.Sprintf("pw-panel-web-update-%d", time.Now().Unix())
 		args := []string{
 			"--unit", unitName,
+			"--setenv", "PWPANEL_MAIN_FOLDER=" + mainFolder,
 			"--setenv", "XUI_MAIN_FOLDER=" + mainFolder,
+			"--setenv", "PWPANEL_SERVICE=" + serviceFolder,
 			"--setenv", "XUI_SERVICE=" + serviceFolder,
+			"--setenv", "PWPANEL_UPDATE_TAG=" + updateTag,
 			"--setenv", "XUI_UPDATE_TAG=" + updateTag,
 			"--setenv", runIDEnv,
 			"--setenv", statusFileEnv,
@@ -289,8 +292,11 @@ func (s *PanelService) startUpdate(useDev bool) (int64, error) {
 
 	cmd := exec.CommandContext(context.Background(), bash, "-lc", updateScript)
 	cmd.Env = append(os.Environ(),
+		"PWPANEL_MAIN_FOLDER="+mainFolder,
 		"XUI_MAIN_FOLDER="+mainFolder,
+		"PWPANEL_SERVICE="+serviceFolder,
 		"XUI_SERVICE="+serviceFolder,
+		"PWPANEL_UPDATE_TAG="+updateTag,
 		"XUI_UPDATE_TAG="+updateTag,
 		runIDEnv,
 		statusFileEnv,
@@ -393,7 +399,7 @@ func downloadPanelUpdater() (string, error) {
 		return "", fmt.Errorf("download panel updater: unexpected HTTP %d", resp.StatusCode)
 	}
 
-	file, err := os.CreateTemp("", "3x-ui-update-*.sh")
+	file, err := os.CreateTemp("", "pw-panel-update-*.sh")
 	if err != nil {
 		return "", err
 	}
@@ -511,17 +517,17 @@ func commitsEqual(a, b string) bool {
 }
 
 func resolveUpdateFolders() (string, string) {
-	mainFolder := os.Getenv("XUI_MAIN_FOLDER")
+	mainFolder := config.EnvCompat("PWPANEL_MAIN_FOLDER")
 	if mainFolder == "" {
 		if exePath, err := os.Executable(); err == nil {
 			mainFolder = filepath.Dir(exePath)
 		}
 	}
 	if mainFolder == "" {
-		mainFolder = "/usr/local/x-ui"
+		mainFolder = "/opt/pw-panel"
 	}
 
-	serviceFolder := os.Getenv("XUI_SERVICE")
+	serviceFolder := config.EnvCompat("PWPANEL_SERVICE")
 	if serviceFolder == "" {
 		serviceFolder = "/etc/systemd/system"
 	}

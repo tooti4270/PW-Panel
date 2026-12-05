@@ -15,7 +15,7 @@ import (
 func installCommand() string {
 	exe, err := os.Executable()
 	if err != nil || exe == "" {
-		return "sudo /usr/local/x-ui/x-ui install-awg-kernel"
+		return "sudo /opt/pw-panel/pw-panel install-awg-kernel"
 	}
 	return "sudo " + exe + " install-awg-kernel"
 }
@@ -44,7 +44,7 @@ type Blocker struct {
 type Readiness struct {
 	Ready          bool      `json:"ready" example:"false"`
 	Blockers       []Blocker `json:"blockers" example:"[{\"code\":\"tools\",\"detail\":\"awg\"}]"`
-	InstallCommand string    `json:"installCommand" example:"sudo /usr/local/x-ui/x-ui install-awg-kernel"`
+	InstallCommand string    `json:"installCommand" example:"sudo /opt/pw-panel/pw-panel install-awg-kernel"`
 }
 
 // readinessTTL keeps the form's polling from re-running modprobe on every

@@ -314,14 +314,14 @@ func TestGetSponsorsDebugReadsLocalCheckout(t *testing.T) {
 	hits := setupSponsorServer(t, `{"sponsors":[]}`)
 	t.Setenv("XUI_DEBUG", "true")
 	root := t.TempDir()
-	local := filepath.Join(root, "sponsors", "3X")
+	local := filepath.Join(root, "sponsors", "pw")
 	if err := os.MkdirAll(local, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(filepath.Join(root, "3x-ui"), 0o700); err != nil {
+	if err := os.Mkdir(filepath.Join(root, "pw-panel"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Chdir(filepath.Join(root, "3x-ui"))
+	t.Chdir(filepath.Join(root, "pw-panel"))
 	write := func(id string) {
 		t.Helper()
 		body := `{"sponsors":[{"id":"` + id + `","slots":["page"],"until":"2099-01-01T00:00:00Z","link":"https://a.example/"}]}`
