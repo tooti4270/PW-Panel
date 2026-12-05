@@ -28,7 +28,7 @@ PW-Panel is an open-source web control panel for managing Xray-core servers.
   drives an amneziawg-go device over a gVisor userspace netstack and relays into a
   loopback SOCKS5 Xray inbound. `internal/amneziawg/` derives the instance and peers
   from an inbound and generates + validates the 3.1 obfuscation parameters.
-- Storage: SQLite by default (`/etc/x-ui/x-ui.db` on Linux, the executable
+- Storage: SQLite by default (`/etc/pw-panel/pw-panel.db` on Linux, the executable
   directory on Windows) or PostgreSQL (`XUI_DB_TYPE` / `XUI_DB_DSN`). The SQLite
   driver is CGo, so `CGO_ENABLED=0` builds fail.
 - Frontend: React 19 + Ant Design 6 + Vite 8 + TypeScript in `frontend/`, built
@@ -38,7 +38,7 @@ PW-Panel is an open-source web control panel for managing Xray-core servers.
 
 | area | path |
 | --- | --- |
-| entry point + `x-ui` CLI | `main.go` |
+| entry point + `pw-panel` CLI | `main.go` |
 | env parsing | `internal/config/` |
 | schema, migrations | `internal/database/`, `internal/database/model/` |
 | Xray child process + config | `internal/xray/` |
@@ -52,7 +52,7 @@ PW-Panel is an open-source web control panel for managing Xray-core servers.
 | master/sub-node over mTLS | `internal/web/runtime/` |
 | i18n | `internal/web/locale/`, `internal/web/translation/` |
 | UI source | `frontend/src/` |
-| install / upgrade | `install.sh`, `x-ui.sh`, `DockerInit.sh` |
+| install / upgrade | `install.sh`, `pw-panel.sh`, `DockerInit.sh` |
 
 ## Hard rules a change must respect
 
@@ -93,7 +93,7 @@ PW-Panel is an open-source web control panel for managing Xray-core servers.
   subtests and `t.Helper()` on helpers. An assertion must pin the exact value,
   typed error or emitted string — `err != nil` and `len(x) > 0` are findings,
   not nits. Prefer real dependencies: a throwaway DB via
-  `dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))`
+  `dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))`
   (`internal/database/dbtest`), and `httptest` for HTTP. `internal/sub`'s `initSubDB(t)` is the template.
   A test must FAIL without its fix; one that passes either way certifies
   nothing and then gets cited as proof the fix works.
@@ -165,16 +165,16 @@ test that cannot fail is invisible to CI. `make verify` is the local gate.
 
 - Linux install: `bash <(curl -Ls https://raw.githubusercontent.com/tooti4270/pw-panel/master/install.sh)`
 - Install generates a RANDOM username, password and web base path — never
-  admin/admin. The `x-ui` menu on the server shows or resets them.
+  admin/admin. The `pw-panel` menu on the server shows or resets them.
 - The installer service environment file is DISTRO-DEPENDENT:
-  `/etc/default/x-ui` (Debian/Ubuntu), `/etc/conf.d/x-ui` (Arch),
-  `/etc/sysconfig/x-ui` (RHEL/Fedora). Naming the wrong one means the reporter's
+  `/etc/default/pw-panel` (Debian/Ubuntu), `/etc/conf.d/pw-panel` (Arch),
+  `/etc/sysconfig/pw-panel` (RHEL/Fedora). Naming the wrong one means the reporter's
   edit is silently never read by systemd — a common cause of "I set the variable
   and nothing happened".
 - Windows is supported. There the database sits next to the executable, not in
   `/etc` — never quote the Linux path to a Windows user.
-- SQLite to PostgreSQL: `x-ui migrate-db --dsn "postgres://..."`, then set
-  `XUI_DB_TYPE`/`XUI_DB_DSN` in that file and `systemctl restart x-ui`. The
+- SQLite to PostgreSQL: `pw-panel migrate-db --dsn "postgres://..."`, then set
+  `XUI_DB_TYPE`/`XUI_DB_DSN` in that file and `systemctl restart pw-panel`. The
   source SQLite file is left in place.
 - Docker image `ghcr.io/tooti4270/pw-panel`; PostgreSQL profile
   `docker compose --profile postgres up -d`. Fail2ban IP-limit enforcement needs
