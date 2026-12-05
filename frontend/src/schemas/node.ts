@@ -50,6 +50,29 @@ export const NodeRecordSchema = z
     guid: z.string().optional(),
     parentGuid: z.string().optional(),
     transitive: z.boolean().optional(),
+    // Agent flavour (§3): kind is "panel" for a full remote panel or
+    // "agent" for a pw-panel-node agent; the rest are agent-only fields.
+    kind: z.string().optional(),
+    host: z.string().optional(),
+    agentPort: z.number().optional(),
+    hasAgentToken: z.boolean().optional(),
+    certFingerprint: z.string().optional(),
+    multiplier: z.number().optional(),
+    dataLimit: z.number().optional(),
+    usedTraffic: z.number().optional(),
+    note: z.string().optional(),
+    tags: z.string().optional(),
+    proxyEnabled: z.boolean().optional(),
+    proxyType: z.string().optional(),
+    proxyHost: z.string().optional(),
+    proxyPort: z.number().optional(),
+    proxyUser: z.string().optional(),
+    hasProxyPass: z.boolean().optional(),
+    agentVersion: z.string().optional(),
+    coreUp: z.boolean().optional(),
+    agentEngines: z.string().optional(),
+    agentConfigHash: z.string().optional(),
+    agentLastSeen: z.number().optional(),
   })
   .loose();
 
@@ -93,8 +116,33 @@ export const NodeFormSchema = z
       .nullish()
       .transform((tags) => tags ?? []),
     outboundTag: z.string().optional(),
+    // Agent flavour (§3) form fields; only sent when kind is "agent".
+    kind: z.enum(['panel', 'agent']).optional().default('panel'),
+    agentPort: z.number().int().min(1).max(65535).optional().default(23889),
+    certFingerprint: z.string().optional().default(''),
+    multiplier: z.number().int().min(1).max(100).optional().default(1),
+    dataLimit: z.number().int().min(0).optional().default(0),
+    note: z.string().optional().default(''),
+    tags: z.string().optional().default(''),
+    proxyEnabled: z.boolean().optional().default(false),
+    proxyType: z.enum(['socks', 'http']).optional().default('socks'),
+    proxyHost: z.string().optional().default(''),
+    proxyPort: z.number().int().min(0).max(65535).optional().default(0),
+    proxyUser: z.string().optional().default(''),
+    proxyPass: z.string().optional().default(''),
+    hasStoredProxyPass: z.boolean().optional().default(false),
   })
   .superRefine((val, ctx) => {
+    if (val.kind === 'agent') {
+      if (!/^([0-9a-fA-F]{2}:?){32}$/.test((val.certFingerprint ?? '').replace(/\s/g, ''))) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['certFingerprint'],
+          message: 'pages.nodes.toasts.fillRequired',
+        });
+      }
+      return;
+    }
     if (val.tlsVerifyMode !== 'mtls' && val.apiToken.length === 0 && !val.hasStoredToken) {
       ctx.addIssue({
         code: 'custom',

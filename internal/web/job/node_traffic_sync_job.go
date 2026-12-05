@@ -144,7 +144,18 @@ func (j *NodeTrafficSyncJob) Run() {
 		common.GoRecover("node-traffic-sync:"+n.Name, func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			if emails := j.syncOne(mgr, n, doIpSync, fetchTimeout); len(emails) > 0 {
+			var emails []string
+			if n.IsAgent() {
+				// Agent nodes (§3) sync through the /node/v1/* driver:
+				// status + fetch-then-reset traffic + online + drift
+				// heal, all in the service-layer agent sync. The
+				// snapshot machinery below speaks the panel API, which
+				// an agent does not have.
+				emails = j.syncAgentOne(n, fetchTimeout)
+			} else if got := j.syncOne(mgr, n, doIpSync, fetchTimeout); len(got) > 0 {
+				emails = got
+			}
+			if len(emails) > 0 {
 				activeMu.Lock()
 				activeEmails = append(activeEmails, emails...)
 				activeMu.Unlock()
@@ -446,6 +457,19 @@ func (j *NodeTrafficSyncJob) maybePushGlobals(mgr *runtime.Manager, nodes []*mod
 		})
 	}
 	wg.Wait()
+}
+
+// syncAgentOne runs one agent-flavour node's sync tick and returns its
+// online client emails, mirroring syncOne's contract.
+func (j *NodeTrafficSyncJob) syncAgentOne(n *model.Node, fetchTimeout time.Duration) []string {
+	ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+	defer cancel()
+	emails, err := j.nodeService.SyncAgentNode(ctx, n)
+	if err != nil {
+		logger.Warningf("node traffic sync: agent sync for %s failed: %v", n.Name, err)
+		return nil
+	}
+	return emails
 }
 
 // syncOne pulls one node's traffic snapshot and merges it. It returns the

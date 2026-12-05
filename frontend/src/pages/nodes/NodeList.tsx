@@ -715,6 +715,13 @@ export default function NodeList({
                       />
                       <StatusDot status={record.status} xrayState={record.xrayState} />
                       <span className="node-name">{record.name}</span>
+                      {record.kind === 'agent' && (
+                        <Tag color={record.coreUp ? 'green' : 'default'} style={{ margin: 0 }}>
+                          {t('pages.nodes.kindAgent')}
+                          {record.agentVersion ? ` ${record.agentVersion}` : ''}
+                          {record.agentEngines ? ` · ${record.agentEngines}` : ''}
+                        </Tag>
+                      )}
                       <div className="card-actions">
                         <Tooltip title={t('info')}>
                           <InfoCircleOutlined

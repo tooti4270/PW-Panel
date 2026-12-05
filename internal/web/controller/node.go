@@ -278,6 +278,18 @@ func (a *NodeController) test(c *gin.Context) {
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 6*time.Second)
 	defer cancel()
+	if runtimeNode.IsAgent() {
+		// Agent enrolment test (§3): the pinned /node/v1/status
+		// handshake — fingerprint verification included — and the
+		// agent's version/core/engines are the report.
+		status, aerr := a.nodeService.TestAgentConnection(ctx, runtimeNode)
+		if aerr != nil {
+			jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.test"), aerr)
+			return
+		}
+		jsonObj(c, status, nil)
+		return
+	}
 	var patch service.HeartbeatPatch
 	if runtimeNode.OutboundTag != "" {
 		patch, err = a.nodeService.ProbeWithOutbound(ctx, runtimeNode, runtimeNode.OutboundTag)

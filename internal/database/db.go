@@ -91,6 +91,7 @@ func allModels() []any {
 		&model.NodeClientIp{},
 		&model.ClientGlobalTraffic{},
 		&model.NodePendingReset{},
+		&model.NodeDaemonBaseline{},
 		&model.OutboundSubscription{},
 		&model.SubBalancer{},
 		&model.TuicTrafficReceipt{},
@@ -183,6 +184,9 @@ func initModels() error {
 			log.Printf("Error auto migrating model: %v", err)
 			return err
 		}
+	}
+	if err := backfillAgentNodeKind(db); err != nil {
+		return err
 	}
 	if err := dropLegacyInboundPortUnique(); err != nil {
 		return err
@@ -3892,6 +3896,47 @@ func ValidateSQLiteDB(dbPath string) error {
 	}
 	if res != "ok" {
 		return errors.New("sqlite integrity check failed: " + res)
+	}
+	return nil
+}
+
+// backfillAgentNodeKind recognises agent-flavour node rows that arrived
+// from a fork-panel database (PW-Panel §3): the fork's nodes table carried
+// the agent identity in host/agent_port/token/cert_fp columns, which the
+// v3 model now maps onto the same columns. A row that has a pinned agent
+// certificate fingerprint and a non-zero agent port IS an agent node —
+// flip its Kind, and mirror host/agent_port into address/port where the
+// v3 columns are still empty so generic node code sees a usable address.
+// Idempotent: rows already marked "agent" are untouched, and on a fresh
+// v3 database (no fork columns yet — AutoMigrate just created them empty)
+// the UPDATEs match nothing.
+func backfillAgentNodeKind(db *gorm.DB) error {
+	migrator := db.Migrator()
+	if !migrator.HasTable(&model.Node{}) || !migrator.HasColumn(&model.Node{}, "cert_fp") {
+		return nil
+	}
+	if err := db.Exec(`UPDATE nodes SET kind = 'agent'
+		WHERE (kind IS NULL OR kind = '' OR kind = 'panel')
+		AND cert_fp IS NOT NULL AND cert_fp != ''
+		AND agent_port IS NOT NULL AND agent_port > 0`).Error; err != nil {
+		return err
+	}
+	if err := db.Exec(`UPDATE nodes SET address = host
+		WHERE kind = 'agent' AND (address IS NULL OR address = '')
+		AND host IS NOT NULL AND host != ''`).Error; err != nil {
+		return err
+	}
+	if err := db.Exec(`UPDATE nodes SET port = agent_port
+		WHERE kind = 'agent' AND (port IS NULL OR port = 0)
+		AND agent_port IS NOT NULL AND agent_port > 0`).Error; err != nil {
+		return err
+	}
+	// Agents have no panel GUID; give them the same stable synthetic
+	// GUID enrolment assigns, so online/IP attribution keyed by GUID
+	// works for migrated rows too.
+	if err := db.Exec(`UPDATE nodes SET guid = 'agent-' || id
+		WHERE kind = 'agent' AND (guid IS NULL OR guid = '')`).Error; err != nil {
+		return err
 	}
 	return nil
 }

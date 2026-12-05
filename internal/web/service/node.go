@@ -412,6 +412,33 @@ func normalizeBasePath(p string) string {
 }
 
 func (s *NodeService) normalize(n *model.Node) error {
+	if n.IsAgent() {
+		// Agent flavour (§3): host/port identity is the agent endpoint,
+		// TLS is always the mandatory fingerprint pin, and the panel
+		// columns mirror it. The generic checks below then run on the
+		// mirrored values.
+		if strings.TrimSpace(n.Host) == "" {
+			n.Host = n.Address
+		}
+		n.Address = strings.TrimSpace(n.Host)
+		if n.AgentPort <= 0 {
+			n.AgentPort = n.Port
+		}
+		n.Port = n.AgentPort
+		n.Scheme = "https"
+		n.CertFP = runtime.NormalizeCertFP(n.CertFP)
+		n.TlsVerifyMode = "pin"
+		n.PinnedCertSha256 = n.CertFP
+		if n.Multiplier < 1 {
+			n.Multiplier = 1
+		}
+		if n.Multiplier > 100 {
+			n.Multiplier = 100
+		}
+		if n.ProxyType != "http" {
+			n.ProxyType = "socks"
+		}
+	}
 	n.Name = strings.TrimSpace(n.Name)
 	n.ApiToken = strings.TrimSpace(n.ApiToken)
 	if n.Name == "" {
@@ -468,28 +495,66 @@ func (s *NodeService) Create(n *model.Node) error {
 		return err
 	}
 	db := database.GetDB()
-	if !nodetoken.Enabled() {
+	if !nodetoken.Enabled() && !n.IsAgent() {
 		return db.Create(n).Error
 	}
 	plaintext := n.ApiToken
+	agentPlain := n.AgentToken
+	if n.IsAgent() {
+		// The request carries the agent token in ApiToken; it belongs in
+		// the agent token column, not the panel api_token column.
+		agentPlain = plaintext
+	}
 	return db.Transaction(func(tx *gorm.DB) error {
 		// The id-bound ciphertext can only be produced after insertion. Never put
 		// plaintext in the initial tuple: PostgreSQL WAL would retain it.
 		n.ApiToken = ""
-		defer func() { n.ApiToken = plaintext }()
+		n.AgentToken = ""
+		defer func() { n.ApiToken = plaintext; n.AgentToken = agentPlain }()
 		if err := tx.Create(n).Error; err != nil {
 			return err
 		}
-		enc, err := nodetoken.Encrypt(n.Id, plaintext)
-		if err != nil {
-			return err
+		if plaintext != "" && !n.IsAgent() {
+			enc, err := nodetoken.Encrypt(n.Id, plaintext)
+			if err != nil {
+				return err
+			}
+			if enc != plaintext {
+				// DB column gets ciphertext; the in-memory struct keeps plaintext so the
+				// create response echoes the same usable value GetById would return.
+				if err := tx.Model(model.Node{}).Where("id = ?", n.Id).Update("api_token", enc).Error; err != nil {
+					return err
+				}
+			}
 		}
-		if enc == plaintext {
-			return nil // off-mode / empty token: nothing to rewrite
+		if n.IsAgent() {
+			// A stable synthetic GUID keys this node's online/IP
+			// attribution in the merged node trees (agents have no
+			// panel GUID of their own).
+			n.Guid = fmt.Sprintf("agent-%d", n.Id)
+			if err := tx.Model(model.Node{}).Where("id = ?", n.Id).Update("guid", n.Guid).Error; err != nil {
+				return err
+			}
+			if agentPlain != "" {
+				enc, err := encryptAgentSecret(n.Id, agentPlain)
+				if err != nil {
+					return err
+				}
+				if err := tx.Model(model.Node{}).Where("id = ?", n.Id).Update("token", enc).Error; err != nil {
+					return err
+				}
+			}
+			if n.ProxyPass != "" {
+				enc, err := encryptAgentSecret(n.Id, n.ProxyPass)
+				if err != nil {
+					return err
+				}
+				if err := tx.Model(model.Node{}).Where("id = ?", n.Id).Update("proxy_pass", enc).Error; err != nil {
+					return err
+				}
+			}
 		}
-		// DB column gets ciphertext; the in-memory struct keeps plaintext so the
-		// create response echoes the same usable value GetById would return.
-		return tx.Model(model.Node{}).Where("id = ?", n.Id).Update("api_token", enc).Error
+		return nil
 	})
 }
 
@@ -604,7 +669,7 @@ func (s *NodeService) UpdateFromRequest(id int, req *NodeMutationRequest) error 
 			return err
 		}
 	}
-	if apiToken == "" && in.Enable && in.TlsVerifyMode != "mtls" {
+	if apiToken == "" && in.Enable && in.TlsVerifyMode != "mtls" && !in.IsAgent() {
 		return common.NewError("apiToken is required unless mtls is enabled")
 	}
 	updates := map[string]any{
@@ -625,6 +690,39 @@ func (s *NodeService) UpdateFromRequest(id int, req *NodeMutationRequest) error 
 	}
 	if nodeSelectionGrew(existing, in) {
 		updates["inbounds_adopted_at"] = 0
+	}
+	if in.IsAgent() {
+		// Agent flavour (§3): persist the agent columns too. The agent
+		// token lives in the token column (encrypted); a nil ApiToken
+		// keeps the stored one, and the panel api_token stays empty.
+		updates["kind"] = "agent"
+		updates["host"] = in.Host
+		updates["agent_port"] = in.AgentPort
+		updates["cert_fp"] = in.CertFP
+		updates["multiplier"] = in.Multiplier
+		updates["data_limit"] = in.DataLimit
+		updates["note"] = in.Note
+		updates["tags"] = in.Tags
+		updates["proxy_enabled"] = in.ProxyEnabled
+		updates["proxy_type"] = in.ProxyType
+		updates["proxy_host"] = in.ProxyHost
+		updates["proxy_port"] = in.ProxyPort
+		updates["proxy_user"] = in.ProxyUser
+		updates["api_token"] = ""
+		if req.ApiToken != nil {
+			enc, eerr := encryptAgentSecret(id, *req.ApiToken)
+			if eerr != nil {
+				return eerr
+			}
+			updates["token"] = enc
+		}
+		if req.ProxyPass != nil {
+			enc, eerr := encryptAgentSecret(id, *req.ProxyPass)
+			if eerr != nil {
+				return eerr
+			}
+			updates["proxy_pass"] = enc
+		}
 	}
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(model.Node{}).Where("id = ?", id).Updates(updates).Error; err != nil {
@@ -662,11 +760,22 @@ func (s *NodeService) RuntimeNodeFromRequest(id int, req *NodeMutationRequest) (
 	if req.ClearApiToken {
 		overlay.ApiToken = ""
 	}
+	storedAgentToken := n.AgentToken
 	*n = *overlay
+	if n.IsAgent() {
+		// The agent token does not ride the ApiToken overlay: a fresh
+		// value from the form is plaintext, an absent one keeps the
+		// stored (encrypted) token from the existing row.
+		if req.ApiToken != nil {
+			n.AgentToken = *req.ApiToken
+		} else {
+			n.AgentToken = storedAgentToken
+		}
+	}
 	if err := s.normalize(n); err != nil {
 		return nil, err
 	}
-	if n.ApiToken == "" && n.Enable && n.TlsVerifyMode != "mtls" {
+	if n.ApiToken == "" && n.Enable && n.TlsVerifyMode != "mtls" && !n.IsAgent() {
 		return nil, common.NewError("apiToken is required unless mtls is enabled")
 	}
 	return n, nil
@@ -1147,6 +1256,9 @@ func (s *NodeService) AggregateNodeMetric(id int, metric string, bucketSeconds i
 }
 
 func (s *NodeService) Probe(ctx context.Context, n *model.Node) (HeartbeatPatch, error) {
+	if n.IsAgent() {
+		return s.probeAgent(ctx, n)
+	}
 	proxyURL := ""
 	if n.OutboundTag != "" {
 		if mgr := runtime.GetManager(); mgr != nil {

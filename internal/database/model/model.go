@@ -903,6 +903,64 @@ type Node struct {
 	InboundTags         []string `json:"inboundTags" form:"inboundTags" gorm:"serializer:json;column:inbound_tags"`
 	OutboundTag         string   `json:"outboundTag" form:"outboundTag" gorm:"column:outbound_tag"`
 
+	// --- Agent flavour (PW-Panel §3) -------------------------------------
+	// Kind discriminates the node flavour: "panel" (default) is a full
+	// remote PW-Panel driven over its own panel API (the Remote runtime);
+	// "agent" is a lightweight pw-panel-node agent driven over /node/v1/*
+	// by the Agent runtime. The agent fields below keep the fork's column
+	// names (host, agent_port, token, cert_fp, ...) so rows migrated from
+	// the fork panel keep their agent identity without a data rewrite;
+	// the backfill in the database package flips Kind to "agent" for rows
+	// that carry agent fields. Panel-flavour rows leave them zero.
+	Kind string `json:"kind" form:"kind" gorm:"column:kind;default:panel" validate:"omitempty,oneof=panel agent" example:"panel"`
+	// Host is the agent node's public host/IP: where the panel reaches
+	// the agent API. Address mirrors it for agent nodes.
+	Host string `json:"host" form:"host" gorm:"column:host"`
+	// AgentPort is the port the agent's HTTPS API listens on (default 23889).
+	AgentPort int `json:"agentPort" form:"agentPort" gorm:"column:agent_port"`
+	// AgentToken is the per-node bearer token presented to the agent,
+	// stored encrypted at rest with the same nodetoken codec as ApiToken
+	// (fork-migrated rows keep the fork's panel-secret ciphertext, which
+	// the agent token resolver also understands). Never serialized.
+	AgentToken string `json:"-" form:"-" gorm:"column:token"`
+	// CertFP is the SHA-256 fingerprint of the agent's self-signed
+	// certificate, pinned at enrolment; the agent client skips CA
+	// verification and checks this fingerprint instead. Mandatory for
+	// agent nodes.
+	CertFP string `json:"certFingerprint" form:"certFingerprint" gorm:"column:cert_fp"`
+	// Multiplier is the agent node's traffic coefficient, 1–100: every
+	// byte the agent reports is counted Multiplier times when the sync
+	// folds it. 1 counts raw. The node DataLimit quota is charged with
+	// RAW bytes, never multiplied.
+	Multiplier int `json:"multiplier" form:"multiplier" gorm:"column:multiplier;default:1"`
+	// DataLimit is the node's own traffic quota in raw bytes (0 =
+	// unlimited); UsedTraffic is the running raw total the sync charges.
+	DataLimit   int64  `json:"dataLimit" form:"dataLimit" gorm:"column:data_limit;default:0"`
+	UsedTraffic int64  `json:"usedTraffic" gorm:"column:used_traffic;default:0"`
+	Note        string `json:"note" form:"note" gorm:"column:note"`
+	// Tags is the operator's comma-separated bookkeeping string (the
+	// fork's shape — one text column, no label subsystem).
+	Tags string `json:"tags" form:"tags" gorm:"column:tags"`
+	// Egress proxy block: when ProxyEnabled, the node's rendered config
+	// routes all of the node's inbound traffic through this upstream
+	// proxy (see NodeService.applyNodeProxy). ProxyPass is stored
+	// encrypted like the agent token and never serialized.
+	ProxyEnabled bool   `json:"proxyEnabled" form:"proxyEnabled" gorm:"column:proxy_enabled;default:false"`
+	ProxyType    string `json:"proxyType" form:"proxyType" gorm:"column:proxy_type" validate:"omitempty,oneof=socks http"`
+	ProxyHost    string `json:"proxyHost" form:"proxyHost" gorm:"column:proxy_host"`
+	ProxyPort    int    `json:"proxyPort" form:"proxyPort" gorm:"column:proxy_port;default:0"`
+	ProxyUser    string `json:"proxyUser" form:"proxyUser" gorm:"column:proxy_user"`
+	ProxyPass    string `json:"-" form:"-" gorm:"column:proxy_pass"`
+	// Agent observed state, written only by the agent sync/probe:
+	// the agent's own version string, whether its core is up, the
+	// comma-joined engine set it reports, the hash of the config it
+	// currently runs, and when it was last seen.
+	AgentVersion    string `json:"agentVersion" gorm:"column:version"`
+	CoreUp          bool   `json:"coreUp" gorm:"column:core_up;default:false"`
+	AgentEngines    string `json:"agentEngines" gorm:"column:engines"`
+	AgentConfigHash string `json:"agentConfigHash" gorm:"column:agent_config_hash"`
+	AgentLastSeen   int64  `json:"agentLastSeen" gorm:"column:last_seen"`
+
 	// Guid is the remote panel's stable self-identifier (its panelGuid),
 	// learned from each heartbeat. It is the globally stable node identity used
 	// to attribute online clients/inbounds to the physical node across a chain
@@ -1819,4 +1877,25 @@ func MergeClientRecord(existing *ClientRecord, incoming *ClientRecord) []ClientM
 		existing.UpdatedAt = incoming.UpdatedAt
 	}
 	return conflicts
+}
+
+// IsAgent reports whether this node row is the lightweight-agent flavour
+// (PW-Panel §3). Panel-flavour rows — including every pre-§3 row, whose
+// Kind is empty until the backfill runs — return false.
+func (n *Node) IsAgent() bool { return n != nil && n.Kind == "agent" }
+
+// NodeDaemonBaseline is one persisted cumulative-counter baseline for an
+// agent node's auxiliary daemon families (Mieru / TrustTunnel, §5): the
+// agent reports those counters cumulatively and never resets them, so
+// the panel folds each fetch against the last value it persisted here.
+// Rows appear only once an agent actually reports daemon counters —
+// the core client/inbound traffic path does not use this table.
+type NodeDaemonBaseline struct {
+	Id        int    `json:"id" gorm:"primaryKey;autoIncrement"`
+	NodeId    int    `json:"nodeId" gorm:"column:node_id;uniqueIndex:idx_node_daemon_baseline,priority:1"`
+	Engine    string `json:"engine" gorm:"column:engine;uniqueIndex:idx_node_daemon_baseline,priority:2"`
+	InboundId int    `json:"inboundId" gorm:"column:inbound_id;uniqueIndex:idx_node_daemon_baseline,priority:3"`
+	Email     string `json:"email" gorm:"column:email;uniqueIndex:idx_node_daemon_baseline,priority:4"`
+	Up        int64  `json:"up"`
+	Down      int64  `json:"down"`
 }

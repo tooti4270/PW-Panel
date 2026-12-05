@@ -568,6 +568,9 @@ func (s *Server) start(restartXray bool, startTgBot bool) (err error) {
 	mgr := runtime.NewManager(s.xrayService.LocalRuntimeDeps())
 	runtime.SetManager(mgr)
 	mgr.SetNodeEgressResolver(&s.settingService)
+	// Agent-flavour nodes (§3): XrayService renders their configs and
+	// the node service resolves their agent tokens.
+	mgr.SetAgentSupport(&s.xrayService, service.AgentTokenPlain)
 	// Supply the master client certificate for nodes in mtls mode. Issued lazily
 	// from the node CA on first use; runtime stays free of a service import.
 	runtime.SetMasterClientCertProvider(func() (tls.Certificate, error) {

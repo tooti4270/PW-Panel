@@ -54,6 +54,20 @@ function defaultValues(): NodeFormValues {
     inboundSyncMode: 'all',
     inboundTags: [],
     outboundTag: '',
+    kind: 'panel',
+    agentPort: 23889,
+    certFingerprint: '',
+    multiplier: 1,
+    dataLimit: 0,
+    note: '',
+    tags: '',
+    proxyEnabled: false,
+    proxyType: 'socks',
+    proxyHost: '',
+    proxyPort: 0,
+    proxyUser: '',
+    proxyPass: '',
+    hasStoredProxyPass: false,
   };
 }
 
@@ -80,6 +94,8 @@ export default function NodeFormModal({
   const scheme = useWatch({ control: methods.control, name: 'scheme' }) ?? 'https';
   const tlsVerifyMode = useWatch({ control: methods.control, name: 'tlsVerifyMode' }) ?? 'verify';
   const inboundSyncMode = useWatch({ control: methods.control, name: 'inboundSyncMode' }) ?? 'all';
+  const kind = useWatch({ control: methods.control, name: 'kind' }) ?? 'panel';
+  const proxyEnabled = useWatch({ control: methods.control, name: 'proxyEnabled' }) ?? false;
   const { data: outboundGroups } = useOutboundTagGroups({ excludeBlackhole: true });
 
   // Outbounds and balancers share one picker (like the panel-outbound selector);
@@ -121,7 +137,9 @@ export default function NodeFormModal({
             inboundSyncMode: (node.inboundSyncMode as 'all' | 'selected') || base.inboundSyncMode,
             inboundTags: node.inboundTags ?? [],
             apiToken: '',
-            hasStoredToken: node.hasApiToken ?? false,
+            hasStoredToken: (node.hasApiToken ?? false) || (node.hasAgentToken ?? false),
+            hasStoredProxyPass: node.hasProxyPass ?? false,
+            proxyPass: '',
           }
         : base;
     if (next.scheme === 'http') next.tlsVerifyMode = 'skip';
@@ -156,6 +174,29 @@ export default function NodeFormModal({
       outboundTag: values.outboundTag || '',
     };
     if (token) payload.apiToken = token;
+    if (values.kind === 'agent') {
+      // Agent flavour (§3): the address is the agent host, the port is
+      // the agent port, and the token above is the agent bearer token.
+      payload.kind = 'agent';
+      payload.port = values.agentPort;
+      payload.agentPort = values.agentPort;
+      payload.certFingerprint = (values.certFingerprint ?? '').trim();
+      payload.multiplier = values.multiplier ?? 1;
+      payload.dataLimit = values.dataLimit ?? 0;
+      payload.note = values.note?.trim() || '';
+      payload.tags = values.tags?.trim() || '';
+      payload.proxyEnabled = values.proxyEnabled ?? false;
+      payload.proxyType = values.proxyType ?? 'socks';
+      payload.proxyHost = values.proxyHost?.trim() || '';
+      payload.proxyPort = values.proxyPort ?? 0;
+      payload.proxyUser = values.proxyUser?.trim() || '';
+      const pass = (values.proxyPass ?? '').trim();
+      if (pass) payload.proxyPass = pass;
+      payload.scheme = 'https';
+      payload.tlsVerifyMode = 'pin';
+      payload.inboundSyncMode = 'all';
+      payload.inboundTags = [];
+    }
     return payload;
   }
 
@@ -167,7 +208,18 @@ export default function NodeFormModal({
       const payload = buildPayload(methods.getValues());
       const msg = await testConnection(payload);
       if (msg?.success && msg.obj) {
-        setTestResult(msg.obj);
+        if (methods.getValues().kind === 'agent') {
+          // The agent test returns the /node/v1/status document
+          // (version/coreUp/engines), not a probe result.
+          const st = msg.obj as unknown as { version?: string; coreUp?: boolean; engines?: string[] };
+          setTestResult({
+            status: 'online',
+            latencyMs: 0,
+            xrayVersion: st.coreUp ? `agent ${st.version ?? ''} · core up` : `agent ${st.version ?? ''} · core DOWN`,
+          });
+        } else {
+          setTestResult(msg.obj);
+        }
       } else {
         setTestResult({ status: 'offline', error: msg?.msg || 'unknown error' });
       }
@@ -219,7 +271,16 @@ export default function NodeFormModal({
     try {
       const payload = buildPayload(result.data);
       const test = await testConnection(payload);
-      const probe = test?.success ? test.obj : null;
+      // Agent nodes answer the test with their status document; a
+      // successful call is the online proof there.
+      const probe =
+        result.data.kind === 'agent'
+          ? test?.success
+            ? { status: 'online', latencyMs: 0 }
+            : null
+          : test?.success
+            ? test.obj
+            : null;
       if (!probe || probe.status !== 'online') {
         setTestResult(
           probe ?? { status: 'offline', error: test?.msg || t('pages.nodes.connectionFailed') },
@@ -273,6 +334,33 @@ export default function NodeFormModal({
               </Col>
             </Row>
 
+            <FormField label={t('pages.nodes.kind')} name="kind">
+              <Select
+                options={[
+                  { value: 'panel', label: t('pages.nodes.kindPanel') },
+                  { value: 'agent', label: t('pages.nodes.kindAgent') },
+                ]}
+              />
+            </FormField>
+
+            {kind === 'agent' ? (
+              <Row gutter={16}>
+                <Col xs={24} md={16}>
+                  <FormField
+                    label={t('pages.nodes.address')}
+                    name="address"
+                    rules={{ validate: rhfZodValidate(NodeFormSchema.shape.address) }}
+                  >
+                    <Input placeholder={t('pages.nodes.addressPlaceholder')} />
+                  </FormField>
+                </Col>
+                <Col xs={24} md={8}>
+                  <FormField label={t('pages.nodes.agentPort')} name="agentPort">
+                    <InputNumber min={1} max={65535} style={{ width: '100%' }} />
+                  </FormField>
+                </Col>
+              </Row>
+            ) : (
             <Row gutter={16}>
               <Col xs={24} md={6}>
                 <FormField
@@ -310,6 +398,7 @@ export default function NodeFormModal({
               </Col>
             </Row>
 
+            )}
             <Row gutter={16}>
               <Col xs={24} md={12}>
                 <FormField label={t('pages.nodes.basePath')} name="basePath">
@@ -332,6 +421,8 @@ export default function NodeFormModal({
               <Switch />
             </FormField>
 
+            {kind !== 'agent' && (
+              <>
             <FormField
               label={t('pages.nodes.tlsVerifyMode')}
               name="tlsVerifyMode"
@@ -381,8 +472,11 @@ export default function NodeFormModal({
               </FormField>
             )}
 
+              </>
+            )}
+
             <FormField
-              label={t('pages.nodes.apiToken')}
+              label={kind === 'agent' ? t('pages.nodes.agentToken') : t('pages.nodes.apiToken')}
               name="apiToken"
               rules={{ validate: rhfZodValidate(NodeFormSchema.shape.apiToken) }}
               tooltip={t('pages.nodes.apiTokenHint')}
@@ -397,6 +491,89 @@ export default function NodeFormModal({
               />
             </FormField>
 
+            {kind === 'agent' && (
+              <>
+                <FormField
+                  label={t('pages.nodes.certFingerprint')}
+                  name="certFingerprint"
+                  tooltip={t('pages.nodes.certFingerprintHint')}
+                >
+                  <Input placeholder="0123456789abcdef..." />
+                </FormField>
+                <Row gutter={16}>
+                  <Col xs={24} md={12}>
+                    <FormField label={t('pages.nodes.multiplier')} name="multiplier">
+                      <InputNumber min={1} max={100} style={{ width: '100%' }} />
+                    </FormField>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <FormField label={t('pages.nodes.dataLimit')} name="dataLimit">
+                      <InputNumber min={0} style={{ width: '100%' }} />
+                    </FormField>
+                  </Col>
+                </Row>
+                <Row gutter={16}>
+                  <Col xs={24} md={12}>
+                    <FormField label={t('pages.nodes.note')} name="note">
+                      <Input />
+                    </FormField>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <FormField label={t('pages.nodes.tags')} name="tags">
+                      <Input placeholder="eu, gaming" />
+                    </FormField>
+                  </Col>
+                </Row>
+                <FormField
+                  label={t('pages.nodes.proxyEnabled')}
+                  name="proxyEnabled"
+                  valueProp="checked"
+                >
+                  <Switch />
+                </FormField>
+                {proxyEnabled && (
+                  <>
+                    <Row gutter={16}>
+                      <Col xs={24} md={8}>
+                        <FormField label={t('pages.nodes.proxyType')} name="proxyType">
+                          <Select
+                            options={[
+                              { value: 'socks', label: 'SOCKS5' },
+                              { value: 'http', label: 'HTTP' },
+                            ]}
+                          />
+                        </FormField>
+                      </Col>
+                      <Col xs={24} md={10}>
+                        <FormField label={t('pages.nodes.proxyHost')} name="proxyHost">
+                          <Input />
+                        </FormField>
+                      </Col>
+                      <Col xs={24} md={6}>
+                        <FormField label={t('pages.nodes.proxyPort')} name="proxyPort">
+                          <InputNumber min={0} max={65535} style={{ width: '100%' }} />
+                        </FormField>
+                      </Col>
+                    </Row>
+                    <Row gutter={16}>
+                      <Col xs={24} md={12}>
+                        <FormField label={t('pages.nodes.proxyUser')} name="proxyUser">
+                          <Input />
+                        </FormField>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <FormField label={t('pages.nodes.proxyPass')} name="proxyPass">
+                          <Input.Password />
+                        </FormField>
+                      </Col>
+                    </Row>
+                  </>
+                )}
+              </>
+            )}
+
+            {kind !== 'agent' && (
+              <>
             <FormField
               label={t('pages.nodes.outboundTag')}
               name="outboundTag"
@@ -455,6 +632,9 @@ export default function NodeFormModal({
                   }))}
                 />
               </FormField>
+            )}
+
+              </>
             )}
 
             <div className="test-row">

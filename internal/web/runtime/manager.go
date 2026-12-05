@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 	"sync"
 
 	"github.com/tooti4270/pw-panel/v3/internal/database"
@@ -17,9 +18,15 @@ type Manager struct {
 
 	mu             sync.RWMutex
 	remotes        map[int]*Remote
+	agents         map[int]*AgentRuntime
 	overrides      map[int]Runtime // test-only: forces RuntimeFor to return a stub
 	localOverride  Runtime         // test-only: forces RuntimeFor(nil) to return a stub
 	egressResolver NodeEgressResolver
+	// Agent-flavour wiring (PW-Panel §3), injected by the web layer:
+	// the service package renders node configs and resolves agent
+	// tokens, the runtime package only drives the wire protocol.
+	agentRenderer NodeConfigRenderer
+	agentTokens   AgentTokenResolver
 }
 
 func NewManager(localDeps LocalDeps) *Manager {
@@ -52,6 +59,67 @@ func (m *Manager) SetLocalRuntimeOverride(rt Runtime) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.localOverride = rt
+}
+
+// SetAgentSupport injects the service-layer pieces the agent runtime
+// needs (node config renderer + agent token resolver). Called once at
+// server startup; without it, agent nodes fail their runtime lookup
+// with a clear error instead of silently falling back to the panel
+// remote driver, which an agent cannot answer.
+func (m *Manager) SetAgentSupport(renderer NodeConfigRenderer, tokens AgentTokenResolver) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.agentRenderer = renderer
+	m.agentTokens = tokens
+}
+
+// AgentFor returns the agent runtime for an agent-flavour node,
+// building (and caching) it on first use. It is the service sync's
+// entry point to the driver for status/traffic/online, which have no
+// Runtime-interface counterpart.
+func (m *Manager) AgentFor(node *model.Node) (*AgentRuntime, error) {
+	if node == nil || !node.IsAgent() {
+		return nil, errors.New("node is not an agent node")
+	}
+	m.mu.RLock()
+	if rt, ok := m.agents[node.Id]; ok && sameAgentIdentity(rt.node, node) {
+		m.mu.RUnlock()
+		return rt, nil
+	}
+	renderer, tokens := m.agentRenderer, m.agentTokens
+	m.mu.RUnlock()
+	if tokens == nil {
+		return nil, errors.New("agent support is not configured on this panel")
+	}
+	plain, err := tokens(node)
+	if err != nil {
+		return nil, err
+	}
+	driver, err := NewAgentDriver(node, plain)
+	if err != nil {
+		return nil, err
+	}
+	rt := NewAgentRuntime(cloneRemoteNode(node), driver, renderer)
+	m.mu.Lock()
+	if m.agents == nil {
+		m.agents = make(map[int]*AgentRuntime)
+	}
+	m.agents[node.Id] = rt
+	m.mu.Unlock()
+	return rt, nil
+}
+
+func sameAgentIdentity(a, b *model.Node) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Id == b.Id &&
+		a.Host == b.Host &&
+		a.Address == b.Address &&
+		a.AgentPort == b.AgentPort &&
+		a.Port == b.Port &&
+		a.CertFP == b.CertFP &&
+		a.AgentToken == b.AgentToken
 }
 
 func (m *Manager) SetNodeEgressResolver(r NodeEgressResolver) {
@@ -92,19 +160,27 @@ func (m *Manager) RuntimeFor(nodeID *int) (Runtime, error) {
 	m.mu.RUnlock()
 
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if rt, ok := m.remotes[*nodeID]; ok {
+		m.mu.Unlock()
 		return rt, nil
 	}
 	n, err := loadNode(*nodeID)
 	if err != nil {
+		m.mu.Unlock()
 		return nil, err
 	}
 	if !n.Enable {
+		m.mu.Unlock()
 		return nil, errors.New("node " + n.Name + " is disabled")
+	}
+	if n.IsAgent() {
+		// AgentFor takes the manager lock itself; release ours first.
+		m.mu.Unlock()
+		return m.AgentFor(n)
 	}
 	rt := NewRemote(n, m.egressResolver)
 	m.remotes[*nodeID] = rt
+	m.mu.Unlock()
 	return rt, nil
 }
 
@@ -113,6 +189,12 @@ func (m *Manager) Local() Runtime { return m.local }
 func (m *Manager) RemoteFor(node *model.Node) (*Remote, error) {
 	if node == nil {
 		return nil, errors.New("node is nil")
+	}
+	if node.IsAgent() {
+		// Agent nodes have no panel API: the snapshot/adoption machinery
+		// behind Remote cannot speak to them. Their sync runs through
+		// AgentFor + the service-layer agent sync instead.
+		return nil, fmt.Errorf("%w: node %q is an agent node", ErrAgentUnsupported, node.Name)
 	}
 	m.mu.RLock()
 	if rt, ok := m.remotes[node.Id]; ok {
@@ -173,6 +255,7 @@ func sameRemoteIdentity(a, b *model.Node) bool {
 func (m *Manager) InvalidateNode(nodeID int) {
 	m.mu.Lock()
 	delete(m.remotes, nodeID)
+	delete(m.agents, nodeID)
 	m.mu.Unlock()
 	nodeClientsMu.Lock()
 	dropNodeClients(nodeID, "")
