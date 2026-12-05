@@ -363,8 +363,8 @@ jobs:
           git fetch --no-tags --depth=1 origin "$baseline_ref"
           baseline_src=$(mktemp -d)
           git archive "$baseline_ref" Makefile go.mod go.sum main.go internal scripts/install-amneziawg-kernel.sh | tar -x -C "$baseline_src"
-          (cd "$baseline_src" && make dist-stub && go build -o "$RUNNER_TEMP/x-ui-node-baseline" .)
-          echo "XUI_NODE_E2E_OLD_BINARY=$RUNNER_TEMP/x-ui-node-baseline" >> "$GITHUB_ENV"
+          (cd "$baseline_src" && make dist-stub && go build -o "$RUNNER_TEMP/pw-panel-node-baseline" .)
+          echo "XUI_NODE_E2E_OLD_BINARY=$RUNNER_TEMP/pw-panel-node-baseline" >> "$GITHUB_ENV"
       - name: Master + node end to end
         run: |
           set -o pipefail
@@ -443,7 +443,7 @@ jobs:
       - name: shellcheck
         run: |
           shellcheck --severity=style DockerInit.sh DockerEntrypoint.sh deploy/test/smoke-noninteractive.sh deploy/test/installer-panel-port.sh
-          shellcheck --severity=error install.sh update.sh x-ui.sh
+          shellcheck --severity=error install.sh update.sh pw-panel.sh
       - name: Installer panel port regression tests
         run: bash deploy/test/installer-panel-port.sh
 

@@ -1,10 +1,10 @@
 #!/sbin/openrc-run
 
-command="/usr/local/x-ui/x-ui"
+command="/opt/pw-panel/pw-panel"
 command_background=true
-pidfile="/run/x-ui.pid"
-description="x-ui Service"
-procname="x-ui"
+pidfile="/run/pw-panel.pid"
+description="pw-panel Service"
+procname="pw-panel"
 depend() {
     need net
 }
@@ -12,7 +12,7 @@ start_pre(){
     if [ "${XUI_ENABLE_FAIL2BAN+x}" ]; then
         export XUI_ENABLE_FAIL2BAN
     fi
-    cd /usr/local/x-ui
+    cd /opt/pw-panel
 }
 reload() {
   ebegin "Reloading ${RC_SVCNAME}"
