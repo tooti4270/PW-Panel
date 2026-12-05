@@ -10,9 +10,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service/wechat"
+	"github.com/tooti4270/pw-panel/v3/internal/database/dbtest"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service/wechat"
 )
 
 func TestWechatTestEndpointRefusesDisabledSavedConfiguration(t *testing.T) {

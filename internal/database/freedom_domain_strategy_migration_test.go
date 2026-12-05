@@ -7,9 +7,9 @@ import (
 
 	corelog "github.com/xtls/xray-core/common/log"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/config"
-	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	"github.com/mhsanaei/3x-ui/v3/internal/xray"
+	"github.com/tooti4270/pw-panel/v3/internal/config"
+	"github.com/tooti4270/pw-panel/v3/internal/database/model"
+	"github.com/tooti4270/pw-panel/v3/internal/xray"
 )
 
 func TestRewriteFreedomDomainStrategy(t *testing.T) {

@@ -12,10 +12,10 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/database"
-	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
-	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	"github.com/mhsanaei/3x-ui/v3/internal/xray"
+	"github.com/tooti4270/pw-panel/v3/internal/database"
+	"github.com/tooti4270/pw-panel/v3/internal/database/dbtest"
+	"github.com/tooti4270/pw-panel/v3/internal/database/model"
+	"github.com/tooti4270/pw-panel/v3/internal/xray"
 )
 
 // Legacy JSON of either serialization style must remain discoverable after

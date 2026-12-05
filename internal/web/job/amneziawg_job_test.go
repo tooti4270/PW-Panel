@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/database"
-	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
-	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	wgutil "github.com/mhsanaei/3x-ui/v3/internal/util/wireguard"
+	"github.com/tooti4270/pw-panel/v3/internal/database"
+	"github.com/tooti4270/pw-panel/v3/internal/database/dbtest"
+	"github.com/tooti4270/pw-panel/v3/internal/database/model"
+	wgutil "github.com/tooti4270/pw-panel/v3/internal/util/wireguard"
 )
 
 // A subscribed amneziawg outbound is bridged to the egress listener by tag, so it needs its

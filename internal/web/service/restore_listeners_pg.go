@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
+	"github.com/tooti4270/pw-panel/v3/internal/database/model"
+	"github.com/tooti4270/pw-panel/v3/internal/util/common"
 )
 
 // pg_restore prints one such header per table, schema-qualified, then its rows.

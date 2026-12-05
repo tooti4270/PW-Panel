@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/config"
-	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+	"github.com/tooti4270/pw-panel/v3/internal/config"
+	"github.com/tooti4270/pw-panel/v3/internal/database/model"
+	"github.com/tooti4270/pw-panel/v3/internal/util/common"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 )
 
 var ErrReport = errors.New("wechat status report is unavailable")

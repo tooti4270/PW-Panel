@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/eventbus"
-	"github.com/mhsanaei/3x-ui/v3/internal/logger"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+	"github.com/tooti4270/pw-panel/v3/internal/eventbus"
+	"github.com/tooti4270/pw-panel/v3/internal/logger"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 )
 
 type Subscriber struct {

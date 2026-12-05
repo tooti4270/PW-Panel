@@ -7,9 +7,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/database"
-	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+	"github.com/tooti4270/pw-panel/v3/internal/database"
+	"github.com/tooti4270/pw-panel/v3/internal/database/model"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 )
 
 func TestRenderSubPlaceholders(t *testing.T) {

@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
-	"github.com/mhsanaei/3x-ui/v3/internal/util/cronspec"
+	"github.com/tooti4270/pw-panel/v3/internal/util/common"
+	"github.com/tooti4270/pw-panel/v3/internal/util/cronspec"
 )
 
 type Msg struct {

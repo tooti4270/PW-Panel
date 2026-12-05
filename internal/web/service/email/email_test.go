@@ -14,8 +14,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+	"github.com/tooti4270/pw-panel/v3/internal/database/dbtest"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 )
 
 func TestBuildMessageIsRFC5322(t *testing.T) {

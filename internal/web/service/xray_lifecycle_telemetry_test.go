@@ -17,8 +17,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/logger"
-	"github.com/mhsanaei/3x-ui/v3/internal/xray"
+	"github.com/tooti4270/pw-panel/v3/internal/logger"
+	"github.com/tooti4270/pw-panel/v3/internal/xray"
 )
 
 func TestXrayLifecycleReportsActualReplacement(t *testing.T) {

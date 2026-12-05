@@ -5,13 +5,13 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/logger"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/entity"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/middleware"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service/panel"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service/tgbot"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/session"
+	"github.com/tooti4270/pw-panel/v3/internal/logger"
+	"github.com/tooti4270/pw-panel/v3/internal/web/entity"
+	"github.com/tooti4270/pw-panel/v3/internal/web/middleware"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service/panel"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service/tgbot"
+	"github.com/tooti4270/pw-panel/v3/internal/web/session"
 
 	"github.com/gin-gonic/gin"
 )

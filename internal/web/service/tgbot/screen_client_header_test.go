@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/database"
+	"github.com/tooti4270/pw-panel/v3/internal/database"
 )
 
 // Every link page opens with what is left of the config: a dated expiry, the

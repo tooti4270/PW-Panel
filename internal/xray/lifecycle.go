@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/logger"
+	"github.com/tooti4270/pw-panel/v3/internal/logger"
 )
 
 // LifecycleEvent contains only operational metadata from a managed core.

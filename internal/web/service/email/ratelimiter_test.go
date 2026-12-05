@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/eventbus"
+	"github.com/tooti4270/pw-panel/v3/internal/eventbus"
 )
 
 func TestRateLimiterAllow(t *testing.T) {

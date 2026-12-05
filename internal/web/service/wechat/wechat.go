@@ -14,9 +14,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/util/netsafe"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/locale"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+	"github.com/tooti4270/pw-panel/v3/internal/util/netsafe"
+	"github.com/tooti4270/pw-panel/v3/internal/web/locale"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 )
 
 var (

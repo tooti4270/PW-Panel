@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	wgutil "github.com/mhsanaei/3x-ui/v3/internal/util/wireguard"
+	"github.com/tooti4270/pw-panel/v3/internal/database/model"
+	wgutil "github.com/tooti4270/pw-panel/v3/internal/util/wireguard"
 )
 
 func encodeWireguardDevices(devices []model.WireguardDevice) string {

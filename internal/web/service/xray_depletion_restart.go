@@ -3,8 +3,8 @@ package service
 import (
 	"sync/atomic"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	"github.com/mhsanaei/3x-ui/v3/internal/logger"
+	"github.com/tooti4270/pw-panel/v3/internal/database/model"
+	"github.com/tooti4270/pw-panel/v3/internal/logger"
 )
 
 // pendingXraySessionDrop asks the next tick to replace the core: the API removed a client's

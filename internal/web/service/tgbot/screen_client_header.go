@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/logger"
-	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
+	"github.com/tooti4270/pw-panel/v3/internal/logger"
+	"github.com/tooti4270/pw-panel/v3/internal/util/common"
 )
 
 // A config with no quota reports unlimited rather than zero left, which a

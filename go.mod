@@ -1,4 +1,4 @@
-module github.com/mhsanaei/3x-ui/v3
+module github.com/tooti4270/pw-panel/v3
 
 go 1.27.4
 

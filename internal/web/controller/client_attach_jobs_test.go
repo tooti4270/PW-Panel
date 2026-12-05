@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 )
 
 func TestAttachJobStorePublishesStatusAndPreventsOverlap(t *testing.T) {
