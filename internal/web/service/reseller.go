@@ -857,11 +857,11 @@ func (s *ResellerService) Recharge(actorId, userId int, addBytes int64) error {
 		s.recordTx(tx, userId, actorId, "recharge", addBytes, 0, nil)
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	_, _ = s.EvaluateCutoffFor(userId, nil)
-	return nil
+	// NB: Recharge deliberately does NOT evaluate the cutoff itself: the
+	// caller (controller / job) evaluates with a real InboundService so a
+	// restore re-enables clients through BulkSetEnable (the runtime funnel),
+	// not just the records. Service-level callers use EvaluateCutoffFor.
+	return err
 }
 
 // SnapshotDailyUsage writes today's cumulative snapshot for every reseller.

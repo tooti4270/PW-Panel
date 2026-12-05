@@ -3275,7 +3275,47 @@ export const sections: readonly Section[] = [
   },
 
   {
+    id: 'admins',
+    title: 'Admins',
+    description:
+      '§7a multi-user foundation. Super-admin only: operator accounts and permission profiles (bitmask + OWN/ALL client scope).',
+    endpoints: [
+      { method: 'GET', path: '/panel/api/admins/list', summary: 'List all operator accounts' },
+      { method: 'GET', path: '/panel/api/admins/permissions', summary: 'List permission slugs' },
+      { method: 'POST', path: '/panel/api/admins/add', summary: 'Create an operator account' },
+      { method: 'POST', path: '/panel/api/admins/update/:id', summary: 'Update an operator account' },
+      { method: 'POST', path: '/panel/api/admins/del/:id', summary: 'Delete an operator account' },
+      { method: 'GET', path: '/panel/api/admins/profiles/list', summary: 'List permission profiles' },
+      { method: 'POST', path: '/panel/api/admins/profiles/add', summary: 'Create a permission profile' },
+      { method: 'POST', path: '/panel/api/admins/profiles/update/:id', summary: 'Update a permission profile' },
+      { method: 'POST', path: '/panel/api/admins/profiles/del/:id', summary: 'Delete a permission profile' },
+    ],
+  },
+  {
+    id: 'resellers',
+    title: 'Resellers',
+    description:
+      '§7a reseller wallets: byte allowance ledger, caps, silos, recharge, history and the reseller own-wallet surface (/me).',
+    endpoints: [
+      { method: 'GET', path: '/panel/api/resellers/list', summary: 'List resellers with wallet state' },
+      { method: 'POST', path: '/panel/api/resellers/add', summary: 'Create a reseller (account + wallet profile)' },
+      { method: 'POST', path: '/panel/api/resellers/update/:id', summary: 'Update a reseller profile' },
+      { method: 'POST', path: '/panel/api/resellers/del/:id', summary: 'Delete a reseller (must own no clients)' },
+      { method: 'POST', path: '/panel/api/resellers/recharge/:id', summary: 'Recharge (or, with a negative amount, drain) a wallet; re-evaluates cutoff' },
+      { method: 'GET', path: '/panel/api/resellers/history/:id', summary: 'Reseller transaction history' },
+      { method: 'GET', path: '/panel/api/resellers/usage/:id', summary: 'Reseller daily usage snapshots' },
+      { method: 'GET', path: '/panel/api/resellers/silos/:id', summary: 'List a reseller per-inbound silos' },
+      { method: 'POST', path: '/panel/api/resellers/silos', summary: 'Create or update a silo' },
+      { method: 'POST', path: '/panel/api/resellers/silos/del/:id', summary: 'Delete a silo with no pinned accounts' },
+      { method: 'GET', path: '/panel/api/resellers/pricing', summary: 'Panel money-layer settings (price per GB, currency label)' },
+      { method: 'POST', path: '/panel/api/resellers/pricing', summary: 'Update money-layer settings (reporting only)' },
+      { method: 'GET', path: '/panel/api/resellers/me', summary: 'Own wallet (reseller session only)' },
+      { method: 'GET', path: '/panel/api/resellers/me/history', summary: 'Own transaction history (reseller session only)' },
+    ],
+  },
+  {
     id: 'websocket',
+
     title: 'WebSocket',
     description:
       'Real-time status updates via WebSocket. Connect once at <code>ws://<panel>/ws</code> to receive a stream of JSON messages without polling. Requires an authenticated session cookie (Bearer token auth is not supported). Each message has a <code>type</code> field that identifies the payload shape.',

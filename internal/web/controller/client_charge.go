@@ -41,7 +41,24 @@ import (
 
 var resellerSvc = service.ResellerService{}
 
-func actorOf(c *gin.Context) *model.User { return session.GetLoginUser(c) }
+// actorOf resolves the calling operator. It first honours the API-auth user
+// the auth middleware stashed on the context (which never touches the
+// session store), and guards the session lookup with a recover: bare gin
+// contexts in tests carry no session middleware, and sessions.Default
+// panics there instead of returning nil.
+func actorOf(c *gin.Context) (actor *model.User) {
+	if v, ok := c.Get("api_auth_user"); ok {
+		if u, ok2 := v.(*model.User); ok2 {
+			return u
+		}
+	}
+	defer func() {
+		if recover() != nil {
+			actor = nil
+		}
+	}()
+	return session.GetLoginUser(c)
+}
 
 // guardOwned enforces the IDOR rule for single-client routes: a reseller may
 // only touch clients in their own ledger; anyone else's client — and a house

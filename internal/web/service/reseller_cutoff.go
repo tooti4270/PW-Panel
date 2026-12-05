@@ -30,7 +30,10 @@ func (s *ResellerService) EvaluateCutoffFor(userId int, inboundSvc *InboundServi
 		return false, err
 	}
 	expired := IsExpired(*profile, time.Now())
-	exhausted := !profile.Unlimited && profile.AllowanceBytes > 0 && AvailableBytes(*profile) <= 0
+	// Exhausted: nothing left to sell and something actually sold. Keyed on
+	// SpentBytes, not the allowance: an admin who lowers the allowance below
+	// what is already spent (or drains it negative) must still cut.
+	exhausted := !profile.Unlimited && profile.SpentBytes > 0 && AvailableBytes(*profile) <= 0
 	shouldCut := expired || exhausted
 
 	if shouldCut && !profile.AutoDisabled {

@@ -66,6 +66,15 @@ func migrationModels() []any {
 		&model.XrayTrafficReceipt{},
 		&model.ClientTrafficWindow{},
 		&model.ClientChangeLog{},
+		// §7a: after User (profiles/grants reference it) and after
+		// ClientRecord (the ledger keys on its emails).
+		&model.PermissionProfile{},
+		&model.InboundAccess{},
+		&model.ResellerProfile{},
+		&model.ResellerClient{},
+		&model.ResellerTransaction{},
+		&model.ResellerDailyUsage{},
+		&model.ResellerSilo{},
 	}
 }
 
