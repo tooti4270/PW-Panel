@@ -1657,6 +1657,12 @@ func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, boo
 		needRestart = true
 	}
 
+	// §5: Hy2 server-side port hopping — a local hysteria save can
+	// change the managed nft REDIRECT set.
+	if inbound.Protocol == model.Hysteria && inbound.NodeID == nil {
+		SyncHyHopRules()
+	}
+
 	return inbound, needRestart, err
 }
 
@@ -1753,6 +1759,10 @@ func (s *InboundService) delInbound(id int) (bool, func(), error) {
 	// Drop the egress SOCKS bridge a routed mtproto inbound left in the config.
 	if mtprotoRoutesThroughXray(&ib) {
 		needRestart = true
+	}
+	// §5: a deleted local hysteria inbound may have owned hop rules.
+	if ib.Protocol == model.Hysteria && ib.NodeID == nil {
+		SyncHyHopRules()
 	}
 	return needRestart, nodePush, nil
 }
@@ -2411,6 +2421,11 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 		} else if routingChanged {
 			needRestart = true
 		}
+	}
+	// §5: Hy2 server-side port hopping — a local hysteria save can
+	// change the managed nft REDIRECT set.
+	if inbound.Protocol == model.Hysteria && inbound.NodeID == nil {
+		SyncHyHopRules()
 	}
 	return inbound, needRestart, nil
 }

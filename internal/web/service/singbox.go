@@ -140,7 +140,11 @@ func isGeckoHysteria(inbound *model.Inbound) bool {
 // all, and sing-box speaks both natively (snell only since sing-box
 // v1.14 — the reason for the 1.14.6 pin).
 func isNativeSidecarProtocol(p model.Protocol) bool {
-	return p == model.ShadowTLS || p == model.Snell
+	// §5: anytls and naive join shadowtls/snell on this lane — the
+	// fork served them from its patched Xray core; the v3 port drops
+	// the core patch set and sing-box speaks both natively (naive's
+	// cronet dependency ships inside the singbox component).
+	return p == model.ShadowTLS || p == model.Snell || p == model.AnyTLS || p == model.Naive
 }
 
 // SidecarNetwork reports whether a stream network names a sidecar transport.
@@ -566,6 +570,104 @@ func renderSnell(inbound *model.Inbound, clients []model.Client, enableByEmail m
 	return []any{ib}, emails, nil
 }
 
+// --- anytls / naive (§5, re-homed from the fork's patched core) ---------------
+
+type anytlsSettings struct {
+	PaddingScheme []string `json:"paddingScheme"`
+}
+
+// renderAnyTLS builds the sing-box anytls inbound: users carry each
+// client's password; the padding scheme rides the settings JSON of
+// migrated fork rows (the fork's Xray shape) verbatim.
+func renderAnyTLS(inbound *model.Inbound, clients []model.Client, enableByEmail map[string]bool, stream map[string]any, sink singboxCertSink) (entries []any, emails []string, err error) {
+	var st anytlsSettings
+	if strings.TrimSpace(inbound.Settings) != "" {
+		var raw map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(inbound.Settings), &raw); err != nil {
+			return nil, nil, fmt.Errorf("inbound %s: bad anytls settings: %w", inbound.Tag, err)
+		}
+		if b, ok := raw["paddingScheme"]; ok {
+			_ = json.Unmarshal(b, &st.PaddingScheme)
+		}
+	}
+	var users []any
+	for _, c := range clients {
+		if !singboxClientEnabled(c, enableByEmail) {
+			continue
+		}
+		if c.Password == "" {
+			continue
+		}
+		users = append(users, map[string]any{"name": c.Email, "password": c.Password})
+		emails = append(emails, c.Email)
+	}
+	if len(users) == 0 {
+		return nil, nil, nil
+	}
+	tls, err := singboxTLS(inbound, stream, "tcp", sink)
+	if err != nil {
+		return nil, nil, err
+	}
+	if tls == nil {
+		return nil, nil, fmt.Errorf("inbound %s: anytls requires TLS security", inbound.Tag)
+	}
+	listen := inbound.Listen
+	if listen == "" {
+		listen = "::"
+	}
+	ib := map[string]any{
+		"type": "anytls", "tag": inbound.Tag,
+		"listen": listen, "listen_port": inbound.Port,
+		"users": users, "tls": tls,
+	}
+	if len(st.PaddingScheme) > 0 {
+		scheme := make([]any, len(st.PaddingScheme))
+		for i, s := range st.PaddingScheme {
+			scheme[i] = s
+		}
+		ib["padding_scheme"] = scheme
+	}
+	return []any{ib}, emails, nil
+}
+
+// renderNaive builds the sing-box naive inbound. A naive account with
+// no username of its own authenticates with its EMAIL (the fork's
+// delivery rule), so the sing-box username is the client email and
+// the password the client password. TLS is mandatory for naive.
+func renderNaive(inbound *model.Inbound, clients []model.Client, enableByEmail map[string]bool, stream map[string]any, sink singboxCertSink) (entries []any, emails []string, err error) {
+	var users []any
+	for _, c := range clients {
+		if !singboxClientEnabled(c, enableByEmail) {
+			continue
+		}
+		if c.Password == "" {
+			continue
+		}
+		users = append(users, map[string]any{"name": c.Email, "username": c.Email, "password": c.Password})
+		emails = append(emails, c.Email)
+	}
+	if len(users) == 0 {
+		return nil, nil, nil
+	}
+	tls, err := singboxTLS(inbound, stream, "tcp", sink)
+	if err != nil {
+		return nil, nil, err
+	}
+	if tls == nil {
+		return nil, nil, fmt.Errorf("inbound %s: naive requires TLS security", inbound.Tag)
+	}
+	listen := inbound.Listen
+	if listen == "" {
+		listen = "::"
+	}
+	ib := map[string]any{
+		"type": "naive", "tag": inbound.Tag,
+		"listen": listen, "listen_port": inbound.Port,
+		"users": users, "tls": tls,
+	}
+	return []any{ib}, emails, nil
+}
+
 // renderHysteria2Gecko builds the sing-box hysteria2 inbound for a Hy2
 // inbound whose obfs is gecko (fork-proven shape).
 func renderHysteria2Gecko(inbound *model.Inbound, clients []model.Client, enableByEmail map[string]bool, stream map[string]any, sink singboxCertSink) (entries []any, emails []string, err error) {
@@ -668,6 +770,10 @@ func renderSingboxConfig(inbounds []*model.Inbound, clientsByInbound map[int][]m
 				entries, emails, err = renderShadowTLS(inbound, clientsByInbound[inbound.Id], enableByEmail)
 			case inbound.Protocol == model.Snell:
 				entries, emails, err = renderSnell(inbound, clientsByInbound[inbound.Id], enableByEmail)
+			case inbound.Protocol == model.AnyTLS:
+				entries, emails, err = renderAnyTLS(inbound, clientsByInbound[inbound.Id], enableByEmail, stream, sink)
+			case inbound.Protocol == model.Naive:
+				entries, emails, err = renderNaive(inbound, clientsByInbound[inbound.Id], enableByEmail, stream, sink)
 			default:
 				entries, emails, err = renderHysteria2Gecko(inbound, clientsByInbound[inbound.Id], enableByEmail, stream, sink)
 			}
@@ -797,7 +903,9 @@ func (s *SingboxService) IsSingboxRunning() bool {
 // in the settings JSON; the seeder's client records predate the §4
 // columns).
 func overlaySidecarCredentials(inbound *model.Inbound, clients []model.Client) []model.Client {
-	if inbound.Protocol != model.ShadowTLS && inbound.Protocol != model.Snell {
+	switch inbound.Protocol {
+	case model.ShadowTLS, model.Snell, model.AnyTLS, model.Naive, model.Mieru, model.TrustTunnel:
+	default:
 		return clients
 	}
 	legacy, err := ParseInboundSettingsClients(inbound.Settings)
@@ -929,6 +1037,12 @@ func (s *SingboxService) SyncSingbox() {
 
 func (s *SingboxService) startLocked(bin string) {
 	cmd := exec.Command(bin, "run", "-c", SingboxConfigPath())
+	// libcronet (the Naive engine's Cronet library) ships inside the
+	// singbox component next to the binary; sing-box dlopens it, so
+	// put the bin folder on the loader path (§5 naive wiring).
+	if abs, err := filepath.Abs(filepath.Dir(bin)); err == nil {
+		cmd.Env = append(os.Environ(), "LD_LIBRARY_PATH="+abs+string(os.PathListSeparator)+os.Getenv("LD_LIBRARY_PATH"))
+	}
 	cmd.Stdout = &singboxLogWriter{}
 	cmd.Stderr = &singboxLogWriter{}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

@@ -356,6 +356,12 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 	_, _ = s.cron.AddJob(cadenceMtproto, sbJob)
 	go sbJob.Run()
 
+	// Reconcile the §5 managed daemons (mieru + trusttunnel) and fold
+	// their per-user traffic; a no-op while the components are absent.
+	daemonJob := job.NewDaemonsJob()
+	_, _ = s.cron.AddJob(cadenceMtproto, daemonJob)
+	go daemonJob.Run()
+
 	// Reconcile embedded AmneziaWG interfaces; traffic rides Xray's own stats
 	awgJob := job.NewAmneziaWGJob()
 	_, _ = s.cron.AddJob(cadenceAmneziaWG, awgJob)

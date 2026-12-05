@@ -100,13 +100,49 @@ func (s *NodeService) nodeSidecarSet(node *model.Node) ([]*model.Inbound, map[in
 	return set, clientsBy, enableByEmail, nil
 }
 
+// nodeDaemonSet loads one agent node's mieru/trusttunnel inbounds
+// (rows whose NodeID is the node) with their clients — the daemon
+// halves of the engines document (§5).
+func (s *NodeService) nodeDaemonSet(node *model.Node, want model.Protocol) ([]*model.Inbound, map[int][]model.Client, map[string]bool, error) {
+	db := database.GetDB()
+	var inbounds []*model.Inbound
+	if err := db.Model(&model.Inbound{}).Where("node_id = ?", node.Id).Find(&inbounds).Error; err != nil {
+		return nil, nil, nil, err
+	}
+	var clientSvc ClientService
+	var set []*model.Inbound
+	clientsBy := map[int][]model.Client{}
+	enableByEmail := map[string]bool{}
+	for _, ib := range inbounds {
+		if !ib.Enable || ib.Protocol != want {
+			continue
+		}
+		clients, err := clientSvc.ListForInbound(nil, ib.Id)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		clients = overlaySidecarCredentials(ib, clients)
+		clientsBy[ib.Id] = clients
+		for _, c := range clients {
+			enableByEmail[sbAccountKey(c.Email)] = c.Enable
+		}
+		set = append(set, ib)
+	}
+	return set, clientsBy, enableByEmail, nil
+}
+
 // NodeEnginesDocument renders one agent node's engines document: the
 // sing-box half for the node's sidecar set (nil when the node has no
 // sidecar inbounds — the caller then pushes nothing, and the agent
 // keeps its last state only when a document was pushed before; an
 // explicit empty singbox document is rendered when the set is empty
 // but the node previously had one — tracked by the caller via
-// pushNodeSidecarEngines' always-push discipline below).
+// pushNodeSidecarEngines' always-push discipline below), plus the
+// mieru and trusttunnel daemon halves (§5): the same renderers the
+// local daemons run (RenderMieruConfig / renderTrustTunnelConfigs
+// against basenames), with the TrustTunnel cert pair the panel
+// persists — the node serves the very certificate the clients' links
+// pin.
 func (s *NodeService) NodeEnginesDocument(node *model.Node) (*agentEnginesDoc, []byte, error) {
 	set, clientsBy, enableByEmail, err := s.nodeSidecarSet(node)
 	if err != nil {
@@ -118,8 +154,47 @@ func (s *NodeService) NodeEnginesDocument(node *model.Node) (*agentEnginesDoc, [
 		return nil, nil, err
 	}
 	doc := &agentEnginesDoc{
-		Singbox: &agentSingboxDoc{Config: render.Config, Files: sink.Files},
-		// Mieru / TrustTunnel halves: §5.
+		Singbox:     &agentSingboxDoc{Config: render.Config, Files: sink.Files},
+		Mieru:       &agentDaemonDoc{Inbounds: []agentDaemonInbound{}},
+		TrustTunnel: &agentDaemonDoc{Inbounds: []agentDaemonInbound{}},
+	}
+	mieruSet, mClients, mEnable, err := s.nodeDaemonSet(node, model.Mieru)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, ib := range mieruSet {
+		data, _, rerr := RenderMieruConfig(ib, mClients[ib.Id], mEnable)
+		if rerr != nil {
+			return nil, nil, rerr
+		}
+		if len(data) == 0 {
+			continue // no servable users: the daemon has nobody to serve
+		}
+		doc.Mieru.Inbounds = append(doc.Mieru.Inbounds, agentDaemonInbound{Id: ib.Id, Config: data})
+	}
+	ttSet, tClients, tEnable, err := s.nodeDaemonSet(node, model.TrustTunnel)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, ib := range ttSet {
+		files, _, rerr := renderTrustTunnelConfigs(ib, tClients[ib.Id], tEnable, "")
+		if rerr != nil {
+			return nil, nil, rerr
+		}
+		if len(files) == 0 {
+			continue
+		}
+		certPEM, keyPEM, cerr := loadOrCreateTrustTunnelCert(trusttunnelWorkDir(ib.Id), trustTunnelHostname(ib))
+		if cerr != nil {
+			return nil, nil, cerr
+		}
+		entry := agentDaemonInbound{Id: ib.Id, Files: map[string]string{
+			"cert.pem": string(certPEM), "key.pem": string(keyPEM),
+		}}
+		for name, data := range files {
+			entry.Files[name] = string(data)
+		}
+		doc.TrustTunnel.Inbounds = append(doc.TrustTunnel.Inbounds, entry)
 	}
 	raw, err := json.Marshal(doc)
 	if err != nil {
@@ -168,9 +243,10 @@ func (s *NodeService) pushNodeSidecarEngines(ctx context.Context, node *model.No
 	if node == nil || !node.IsAgent() {
 		return
 	}
-	// Capability gate: only push engines to an agent that reports the
-	// singbox engine (status engines list, §3 probe → AgentEngines).
-	if !nodeHasEngine(node, engineSingbox) && !s.nodeHasSidecarRows(node) {
+	// Capability gate: only push engines to an agent that reports one
+	// of the engines (status engines list, §3 probe → AgentEngines).
+	if !nodeHasEngine(node, engineSingbox) && !nodeHasEngine(node, engineMieru) &&
+		!nodeHasEngine(node, engineTrustTunnel) && !s.nodeHasSidecarRows(node) && !s.nodeHasDaemonRows(node) {
 		return
 	}
 	driver, err := agentDriverFor(node)
@@ -200,6 +276,17 @@ func (s *NodeService) pushNodeSidecarEngines(ctx context.Context, node *model.No
 func (s *NodeService) nodeHasSidecarRows(node *model.Node) bool {
 	set, _, _, err := s.nodeSidecarSet(node)
 	return err == nil && len(set) > 0
+}
+
+// nodeHasDaemonRows reports whether the node carries any mieru or
+// trusttunnel inbound (§5 daemon halves of the engines document).
+func (s *NodeService) nodeHasDaemonRows(node *model.Node) bool {
+	for _, p := range []model.Protocol{model.Mieru, model.TrustTunnel} {
+		if set, _, _, err := s.nodeDaemonSet(node, p); err == nil && len(set) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // nodeHasEngine reports whether the node's last agent status listed
