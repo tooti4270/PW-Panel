@@ -19,8 +19,8 @@ import (
 
 func TestSendBanLogsFile(t *testing.T) {
 	const (
-		previous = "3xipl-banned.prev.log"
-		current  = "3xipl-banned.log"
+		previous = "pwipl-banned.prev.log"
+		current  = "pwipl-banned.log"
 	)
 	for _, tt := range []struct {
 		name        string

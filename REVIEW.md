@@ -53,8 +53,8 @@ the comment.
   links, subscription/Clash YAML, mtg-multi TOML, AmneziaWG obfuscation
   parameters — that a downstream client would reject or read differently, or
   that makes two independent implementations of the same output diverge: the
-  three link implementations (Go `internal/util/link/` + `internal/sub/`, TS
-  `frontend/src/lib/xray/`, TS `docs/lib/xray/`), and the AmneziaWG 3.1
+  two link implementations (Go `internal/util/link/` + `internal/sub/`, TS
+  `frontend/src/lib/xray/`), and the AmneziaWG 3.1
   generator in Go (`internal/amneziawg/params.go`) versus TS
   (`frontend/src/lib/xray/amneziawg-obfuscation.ts`).
 - Any edit to `.github/workflows/`: this repository runs workflows with
@@ -69,11 +69,8 @@ the comment.
 
 - A new `g.POST`/`g.GET` in `internal/web/controller/` needs the whole chain:
   an entry in `frontend/src/pages/api-docs/endpoints.ts`, regenerated
-  artefacts (`make gen`), any new API-boundary struct added to `StructAllow`
-  in `tools/openapigen/main.go`, and `frontend/public/openapi.json` copied to
-  `docs/public/openapi.json` with the docs MDX regenerated
-  (`cd docs && pnpm gen:api`). CI checks the first three; the docs copy is
-  checked by nothing — a missed copy is HIGH, not LOW.
+  artefacts (`make gen`), and any new API-boundary struct added to
+  `StructAllow` in `tools/openapigen/main.go`. CI checks all of these.
 - A bug fix carries a test that would fail without the fix. A test that cannot
   tell the broken behaviour from the fixed one passes before and after, so it
   certifies nothing and is itself the finding — asserting only `err != nil` or
@@ -126,7 +123,7 @@ the code already handles is not a finding at all.
   and typecheck, govulncheck, and `npm audit --omit=dev --audit-level=high`.
   A dev-dependency advisory is out of scope on purpose: it ships to nobody.
 - The contents of generated files (`frontend/src/generated/`,
-  `frontend/public/openapi.json`, `docs/public/openapi.json`) or lock files.
+  `frontend/public/openapi.json`) or lock files.
   Those files being STALE after a source change is reportable; their style
   is not.
 - Missing tests for getters, constants, renames or pure map lookups —
@@ -142,9 +139,6 @@ Everything named under "What HIGH means here" gets full scrutiny. Two
 areas do not — they earn review, but report there only what you are
 near-certain about and that actually breaks something:
 
-- `docs/` — the standalone Fumadocs site, with its own CI and its own
-  dependency tree. `docs/lib/xray/` is the exception and gets full scrutiny:
-  it is the third link implementation.
 - `internal/web/translation/` — the key set is CI's job and the wording of a
   translation is nobody's here.
 

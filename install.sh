@@ -1762,7 +1762,7 @@ require_repo_files() {
     done
 }
 
-install_pw_panel() {
+install_pw-panel() {
     cd ${xui_folder%/pw-panel}/
     local fail2ban_mode=install
     if [[ -x "${xui_folder}/pw-panel" ]]; then
@@ -2109,4 +2109,4 @@ install_pw_panel() {
 
 echo -e "${green}Running...${plain}"
 install_base
-install_pw_panel $1
+install_pw-panel $1

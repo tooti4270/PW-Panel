@@ -503,7 +503,7 @@ require_repo_files() {
     done
 }
 
-update_pw_panel() {
+update_pw-panel() {
     cd ${xui_folder%/pw-panel}/
 
     load_xui_env
@@ -798,4 +798,4 @@ update_pw_panel() {
 echo -e "${green}Running...${plain}"
 require_writable_update_paths
 install_base
-update_pw_panel $1
+update_pw-panel $1

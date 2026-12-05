@@ -175,7 +175,7 @@ func TestRun_NoOpWhenOnlineApiUnavailable(t *testing.T) {
 	}
 	if info, err := os.Stat(readIpLimitLogPath()); err == nil && info.Size() > 0 {
 		body, _ := os.ReadFile(readIpLimitLogPath())
-		t.Fatalf("3xipl.log should be empty when Run no-ops, got:\n%s", body)
+		t.Fatalf("pwipl.log should be empty when Run no-ops, got:\n%s", body)
 	}
 	var count int64
 	if err := database.GetDB().Model(&model.InboundClientIps{}).Where("client_email = ?", email).Count(&count).Error; err != nil {
@@ -233,10 +233,10 @@ func TestUpdateInboundClientIps_LiveIpNotBannedByStillFreshHistoricals(t *testin
 		t.Errorf("live ip timestamp should match the scan timestamp %d, got %d", now, got)
 	}
 
-	// 3xipl.log must not contain a ban line.
+	// pwipl.log must not contain a ban line.
 	if info, err := os.Stat(readIpLimitLogPath()); err == nil && info.Size() > 0 {
 		body, _ := os.ReadFile(readIpLimitLogPath())
-		t.Fatalf("3xipl.log should be empty when no ips are banned, got:\n%s", body)
+		t.Fatalf("pwipl.log should be empty when no ips are banned, got:\n%s", body)
 	}
 }
 
@@ -284,14 +284,14 @@ func TestUpdateInboundClientIps_ExcessLiveIpIsStillBanned(t *testing.T) {
 		t.Errorf("banned IP 10.1.0.1 must NOT be persisted; got %v", persisted)
 	}
 
-	// 3xipl.log must contain the ban line in the exact fail2ban format.
+	// pwipl.log must contain the ban line in the exact fail2ban format.
 	body, err := os.ReadFile(readIpLimitLogPath())
 	if err != nil {
-		t.Fatalf("read 3xipl.log: %v", err)
+		t.Fatalf("read pwipl.log: %v", err)
 	}
 	wantSubstr := "[LIMIT_IP] Email = pr4091-abuse || Disconnecting OLD IP = 10.1.0.1"
 	if !contains(string(body), wantSubstr) {
-		t.Fatalf("3xipl.log missing expected ban line %q\nfull log:\n%s", wantSubstr, body)
+		t.Fatalf("pwipl.log missing expected ban line %q\nfull log:\n%s", wantSubstr, body)
 	}
 }
 
@@ -317,7 +317,7 @@ func TestProcessObserved_CollectsIpsWithoutLimit(t *testing.T) {
 
 	if info, err := os.Stat(readIpLimitLogPath()); err == nil && info.Size() > 0 {
 		body, _ := os.ReadFile(readIpLimitLogPath())
-		t.Fatalf("3xipl.log should be empty with no limit set, got:\n%s", body)
+		t.Fatalf("pwipl.log should be empty with no limit set, got:\n%s", body)
 	}
 }
 
@@ -378,7 +378,7 @@ func TestRun_RecordsIpsWhenFail2banDisabled(t *testing.T) {
 	}
 	if info, err := os.Stat(readIpLimitLogPath()); err == nil && info.Size() > 0 {
 		body, _ := os.ReadFile(readIpLimitLogPath())
-		t.Fatalf("3xipl.log must stay empty with fail2ban disabled, got:\n%s", body)
+		t.Fatalf("pwipl.log must stay empty with fail2ban disabled, got:\n%s", body)
 	}
 }
 
@@ -407,7 +407,7 @@ func TestProcessObserved_StaleEmailIsSkippedAndOrphanDropped(t *testing.T) {
 	}
 }
 
-// readIpLimitLogPath reads the 3xipl.log path the same way the job
+// readIpLimitLogPath reads the pwipl.log path the same way the job
 // does via xray.GetIPLimitLogPath but without importing xray here
 // just for the path helper (which would pull a lot more deps into the
 // test binary). The env-derived log folder is deterministic.
@@ -416,7 +416,7 @@ func readIpLimitLogPath() string {
 	if folder == "" {
 		folder = filepath.Join(".", "log")
 	}
-	return filepath.Join(folder, "3xipl.log")
+	return filepath.Join(folder, "pwipl.log")
 }
 
 func contains(haystack, needle string) bool {
@@ -582,10 +582,10 @@ func TestRun_EnforcesIpLimitOnMtprotoClients(t *testing.T) {
 	}
 	body, err := os.ReadFile(readIpLimitLogPath())
 	if err != nil {
-		t.Fatalf("read 3xipl.log: %v", err)
+		t.Fatalf("read pwipl.log: %v", err)
 	}
 	want := "[LIMIT_IP] Email = " + email + " || Disconnecting OLD IP = 203.0.113.30 || Timestamp = "
 	if !strings.Contains(string(body), want) || strings.Contains(string(body), "203.0.113.31") {
-		t.Fatalf("the oldest address alone must be queued for a ban, 3xipl.log:\n%s", body)
+		t.Fatalf("the oldest address alone must be queued for a ban, pwipl.log:\n%s", body)
 	}
 }

@@ -40,7 +40,7 @@ func TestNativeFail2banLifecycle(t *testing.T) {
 			for _, line := range strings.Fields(tc.initial) {
 				switch line {
 				case "legacy":
-					writeFail2banFixture(t, dir, "fail2ban/jail.d/3x-ipl.conf", "[3x-ipl]\nenabled = true\nbantime = 47m\n")
+					writeFail2banFixture(t, dir, "fail2ban/jail.d/pw-ipl.conf", "[pw-ipl]\nenabled = true\nbantime = 47m\n")
 					writeFail2banFixture(t, dir, "installed", "")
 					writeFail2banFixture(t, dir, "managed-running", "")
 				case "ssh":
@@ -68,7 +68,7 @@ func TestNativeFail2banLifecycle(t *testing.T) {
 			if env := readScriptState(t, dir, "env"); env != wantEnv {
 				t.Errorf("preference file = %q, want stored %s and untouched options", env, tc.wantChoice)
 			}
-			for path, present := range map[string]bool{"setup": tc.setup, "installed": tc.installed, "fail2ban/jail.d/3x-ipl.conf": tc.jail, "ssh-running": tc.ssh} {
+			for path, present := range map[string]bool{"setup": tc.setup, "installed": tc.installed, "fail2ban/jail.d/pw-ipl.conf": tc.jail, "ssh-running": tc.ssh} {
 				_, err := os.Stat(filepath.Join(dir, path))
 				if (err == nil) != present {
 					t.Errorf("%s present = %t, want %t (stat %v)", path, err == nil, present, err)
@@ -77,7 +77,7 @@ func TestNativeFail2banLifecycle(t *testing.T) {
 			if tc.ssh && readScriptState(t, dir, "fail2ban/jail.d/sshd.local") != "[sshd]\nenabled = true\n" {
 				t.Errorf("independent SSH jail configuration changed")
 			}
-			if tc.jail && !tc.setup && !strings.Contains(readScriptState(t, dir, "fail2ban/jail.d/3x-ipl.conf"), "bantime = 47m") {
+			if tc.jail && !tc.setup && !strings.Contains(readScriptState(t, dir, "fail2ban/jail.d/pw-ipl.conf"), "bantime = 47m") {
 				t.Error("update rewrote the existing jail's ban duration")
 			}
 		})
@@ -115,15 +115,15 @@ command() {
 }
 fail2ban-client() {
     case "$*" in
-        'status 3x-ipl') [[ -f "$TEST_DIR/managed-running" ]] ;;
-        'stop 3x-ipl') rm -f "$TEST_DIR/managed-running" ;;
+        'status pw-ipl') [[ -f "$TEST_DIR/managed-running" ]] ;;
+        'stop pw-ipl') rm -f "$TEST_DIR/managed-running" ;;
         status)
             local jails=
-            [[ ! -f "$TEST_DIR/managed-running" ]] || jails=3x-ipl
+            [[ ! -f "$TEST_DIR/managed-running" ]] || jails=pw-ipl
             [[ ! -f "$TEST_DIR/ssh-running" ]] || jails="${jails:+$jails, }sshd"
             printf 'Status\n- Jail list:\t%s\n' "$jails" ;;
         -d)
-            [[ ! -f "$TEST_DIR/fail2ban/jail.d/3x-ipl.conf" ]] || echo "['add', '3x-ipl', 'auto']"
+            [[ ! -f "$TEST_DIR/fail2ban/jail.d/pw-ipl.conf" ]] || echo "['add', 'pw-ipl', 'auto']"
             [[ ! -f "$TEST_DIR/fail2ban/jail.d/sshd.local" ]] || echo "['add', 'sshd', 'auto']" ;;
         *) return 1 ;;
     esac
@@ -131,7 +131,7 @@ fail2ban-client() {
 start_iplimit_jail() { touch "$TEST_DIR/managed-running"; }
 setup_fail2ban_iplimit() {
     mkdir -p "$TEST_DIR/fail2ban/jail.d"
-    printf '[3x-ipl]\nenabled=true\nbantime=30m\n' > "$TEST_DIR/fail2ban/jail.d/3x-ipl.conf"
+    printf '[pw-ipl]\nenabled=true\nbantime=30m\n' > "$TEST_DIR/fail2ban/jail.d/pw-ipl.conf"
     touch "$TEST_DIR/setup" "$TEST_DIR/installed" "$TEST_DIR/managed-running"
 }
 `
@@ -176,7 +176,7 @@ func TestIPLimitBanToolsAreEnsured(t *testing.T) {
 	if err != nil {
 		t.Skip("requires bash")
 	}
-	const legacyJail = "[3x-ipl]\nenabled = true\nbantime = 47m\n"
+	const legacyJail = "[pw-ipl]\nenabled = true\nbantime = 47m\n"
 	const install = "update\ninstall -y iptables\n"
 	for _, tc := range []struct {
 		name, command, env, wantPackages, wantRestarts string
@@ -184,22 +184,22 @@ func TestIPLimitBanToolsAreEnsured(t *testing.T) {
 	}{
 		{name: "writing the action installs the missing tools", command: "create_iplimit_jails", wantPackages: install},
 		{name: "present tools need no package and no restart", command: "create_iplimit_jails", present: true, jail: true},
-		{name: "an update repairs a running legacy jail", command: "setup_fail2ban_for_lifecycle update", jail: true, wantPackages: install, wantRestarts: "restart 3x-ipl\n"},
-		{name: "an update repairs a stored opt-in", command: "setup_fail2ban_for_lifecycle update", env: "XUI_ENABLE_FAIL2BAN=true\n", jail: true, wantPackages: install, wantRestarts: "restart 3x-ipl\n"},
+		{name: "an update repairs a running legacy jail", command: "setup_fail2ban_for_lifecycle update", jail: true, wantPackages: install, wantRestarts: "restart pw-ipl\n"},
+		{name: "an update repairs a stored opt-in", command: "setup_fail2ban_for_lifecycle update", env: "XUI_ENABLE_FAIL2BAN=true\n", jail: true, wantPackages: install, wantRestarts: "restart pw-ipl\n"},
 		{name: "tools that cannot be installed fail the setup", command: "create_iplimit_jails", unavailable: true, wantPackages: install, wantFailure: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			driver := setupFail2banScriptFixture(t, dir) + `
-iplimit_log_path="$TEST_DIR/3xipl.log" iplimit_banned_log_path="$TEST_DIR/3xipl-banned.log" xui_folder="$TEST_DIR/app"
+iplimit_log_path="$TEST_DIR/pwipl.log" iplimit_banned_log_path="$TEST_DIR/pwipl-banned.log" xui_folder="$TEST_DIR/app"
 apt-get() {
     printf '%s\n' "$*" >> "$TEST_DIR/packages"
     if [[ $* == *iptables* && ! -f "$TEST_DIR/unavailable" ]]; then touch "$TEST_DIR/iptables" "$TEST_DIR/ip6tables"; fi
 }
 fail2ban-client() {
     case "$*" in
-        'status 3x-ipl') [[ -f "$TEST_DIR/managed-running" ]] ;;
-        'restart 3x-ipl') printf '%s\n' "$*" >> "$TEST_DIR/restarts" ;;
+        'status pw-ipl') [[ -f "$TEST_DIR/managed-running" ]] ;;
+        'restart pw-ipl') printf '%s\n' "$*" >> "$TEST_DIR/restarts" ;;
         *) return 1 ;;
     esac
 }
@@ -220,7 +220,7 @@ fail2ban-client() {
 				writeFail2banFixture(t, dir, "unavailable", "")
 			}
 			if tc.jail {
-				writeFail2banFixture(t, dir, "fail2ban/jail.d/3x-ipl.conf", legacyJail)
+				writeFail2banFixture(t, dir, "fail2ban/jail.d/pw-ipl.conf", legacyJail)
 				writeFail2banFixture(t, dir, "installed", "")
 				writeFail2banFixture(t, dir, "managed-running", "")
 			}
@@ -250,7 +250,7 @@ fail2ban-client() {
 			if got := readScriptState(t, dir, "restarts"); got != tc.wantRestarts {
 				t.Errorf("jail restarts = %q, want %q", got, tc.wantRestarts)
 			}
-			_, actionErr := os.Stat(filepath.Join(dir, "fail2ban", "action.d", "3x-ipl.conf"))
+			_, actionErr := os.Stat(filepath.Join(dir, "fail2ban", "action.d", "pw-ipl.conf"))
 			if tc.wantFailure && (actionErr == nil || !strings.Contains(string(out), "iptables and ip6tables")) {
 				t.Errorf("setup without ban tools wrote the action (stat %v) or hid the reason: %s", actionErr, out)
 			}
@@ -268,7 +268,7 @@ func TestNativeFail2banStockSSHBackend(t *testing.T) {
 	}
 	const stock = "[DEFAULT]\nbackend = auto\n\n[sshd]\nlogpath = %(sshd_log)s\nbackend = %(sshd_backend)s\n"
 	const ownJail = "[monitor]\nbackend = polling\nlogpath = /var/log/monitor.log\n"
-	const override = "fail2ban/jail.d/3x-ipl-backend.conf"
+	const override = "fail2ban/jail.d/pw-ipl-backend.conf"
 	for _, tc := range []struct {
 		name, release, version, customFile, customContents, want string
 	}{
