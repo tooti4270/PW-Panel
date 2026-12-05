@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"strings"
 	"text/template"
 	"time"
 
@@ -54,6 +55,11 @@ func (a *IndexController) initRouter(g *gin.RouterGroup) {
 }
 
 // sponsors is public so the login page can render its slot; failures stay silent.
+//
+// §9: logo values leave here as ABSOLUTE URLs (absolutizeSponsorLogos):
+// this payload doubles as the sponsor FEED that distributed panels fetch
+// and cache verbatim, and a relative "/sponsors/logo/<name>" would
+// resolve against the CONSUMING panel — which does not hold the file.
 func (a *IndexController) sponsors(c *gin.Context) {
 	list, err := a.panelService.GetSponsors()
 	if err != nil {
@@ -61,7 +67,43 @@ func (a *IndexController) sponsors(c *gin.Context) {
 		c.JSON(http.StatusOK, entity.Msg{Success: false})
 		return
 	}
+	absolutizeSponsorLogos(c, list)
 	jsonObj(c, list, nil)
+}
+
+// absolutizeSponsorLogos rewrites each relative logo path
+// ("/sponsors/logo/<name>") into an absolute URL for THIS request:
+// scheme://host + the routed base-path prefix + the logo path. The host
+// keeps its port; the scheme honours X-Forwarded-Proto behind a reverse
+// proxy, then the request's own TLS state. Already-absolute values (a
+// distributed panel re-serving its cached feed items) pass through.
+func absolutizeSponsorLogos(c *gin.Context, list *panel.SponsorList) {
+	if list == nil {
+		return
+	}
+	scheme := "http"
+	if proto := c.GetHeader("X-Forwarded-Proto"); proto != "" {
+		scheme = strings.TrimSpace(strings.Split(proto, ",")[0])
+	} else if c.Request.TLS != nil {
+		scheme = "https"
+	}
+	host := c.GetHeader("X-Forwarded-Host")
+	if host == "" {
+		host = c.Request.Host
+	}
+	if i := strings.IndexByte(host, ','); i >= 0 {
+		host = strings.TrimSpace(host[:i])
+	}
+	// The route is <base path>/sponsors, so stripping the suffix leaves
+	// the base path prefix ("/" or "/<secret>/") the logo route shares.
+	prefix := strings.TrimSuffix(c.Request.URL.Path, "sponsors")
+	for i := range list.Sponsors {
+		logo := list.Sponsors[i].Logo
+		if logo == "" || strings.Contains(logo, "://") {
+			continue
+		}
+		list.Sponsors[i].Logo = scheme + "://" + host + prefix + strings.TrimPrefix(logo, "/")
+	}
 }
 
 func (a *IndexController) sponsorLogo(c *gin.Context) {
@@ -72,6 +114,13 @@ func (a *IndexController) sponsorLogo(c *gin.Context) {
 		return
 	}
 	c.Header("Cache-Control", "public, max-age=3600")
+	c.Header("X-Content-Type-Options", "nosniff")
+	if contentType == "image/svg+xml" {
+		// An uploaded SVG navigated to directly must never run script in
+		// the panel's origin (uploads are script-sniffed too; belt and
+		// braces, as in the fork).
+		c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
+	}
 	c.Data(http.StatusOK, contentType, data)
 }
 

@@ -275,6 +275,10 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	// client-label feature registered above).
 	NewInboundGroupController(api.Group("/groups"))
 
+	// §9 sponsor management (master mode only; the service gate refuses
+	// everyone on a distributed panel and the controller maps that to 404).
+	NewSponsorController(api.Group("/sponsors"))
+
 	// Server API
 	server := api.Group("/server")
 	a.serverController = NewServerController(server)

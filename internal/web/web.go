@@ -380,6 +380,10 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 	// §7a reseller cutoff evaluator + daily usage snapshots
 	_, _ = s.cron.AddJob(cadenceResellerCutoff, job.NewResellerCutoffJob())
 
+	// §9 sponsor feed fetcher (distributed mode; a no-op on the master):
+	// one fetch shortly after startup, then every 3h into the DB cache.
+	panel.StartSponsorFeedFetcher()
+
 	_, _ = s.cron.AddJob(cadenceNodeTraffic, job.NewNodeTrafficSyncJob())
 
 	// Outbound subscription auto-refresh (respects per-sub updateInterval)

@@ -123,6 +123,32 @@ func GetPanelVersion() string {
 	return "dev+" + commit
 }
 
+// DefaultSponsorFeedURL is the build-time default sponsor feed endpoint:
+// the public GET /sponsors feed of the developer-run master panel. It is a
+// NEUTRAL PLACEHOLDER — the real master address is set at release time (or
+// per-install via PWPANEL_SPONSOR_FEED_URL) and must never be a personal
+// panel address committed to the tree.
+const DefaultSponsorFeedURL = "https://sponsors.example.com/sponsors"
+
+// SponsorMaster reports whether THIS panel is the sponsor master: the one
+// installation whose operator manages the sponsor list every other panel
+// displays. Read from the environment at call time (never cached),
+// following the envCompat pattern. Only "1" and "true" count.
+func SponsorMaster() bool {
+	v := envCompat("PWPANEL_SPONSOR_MASTER")
+	return v == "1" || v == "true"
+}
+
+// SponsorFeedURL returns where a distributed (non-master) panel fetches the
+// sponsor feed from: PWPANEL_SPONSOR_FEED_URL when set, else the build-time
+// default above.
+func SponsorFeedURL() string {
+	if v := envCompat("PWPANEL_SPONSOR_FEED_URL"); v != "" {
+		return v
+	}
+	return DefaultSponsorFeedURL
+}
+
 // GetLogLevel returns the current logging level based on environment variables or defaults to Info.
 func GetLogLevel() LogLevel {
 	if IsDebug() {
