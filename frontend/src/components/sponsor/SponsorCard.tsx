@@ -18,10 +18,14 @@ export interface SponsorCardProps {
 function SponsorLogo({ sponsor }: { sponsor: Sponsor }) {
   const [failedSrc, setFailedSrc] = useState('');
   if (sponsor.logo && failedSrc !== sponsor.logo) {
+    // §9: a distributed panel's cached feed carries the master's ABSOLUTE
+    // logo URL — use it verbatim; only panel-relative paths get the base
+    // path prefix.
+    const src = /^https?:\/\//.test(sponsor.logo) ? sponsor.logo : withBasePath(sponsor.logo);
     return (
       <img
         className="sponsor-logo"
-        src={withBasePath(sponsor.logo)}
+        src={src}
         alt=""
         loading="lazy"
         onError={() => setFailedSrc(sponsor.logo ?? '')}

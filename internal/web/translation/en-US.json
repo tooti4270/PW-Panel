@@ -135,7 +135,8 @@
     "themeSystem": "System",
     "admins": "Admins",
     "resellers": "Resellers",
-    "inboundGroups": "Inbound Groups"
+    "inboundGroups": "Inbound Groups",
+    "sponsorsManage": "Manage Sponsors"
   },
   "pages": {
     "login": {
@@ -2753,7 +2754,33 @@
       "tag": "Sponsor",
       "visit": "Visit",
       "yourBrand": "Your brand here",
-      "yourBrandText": "Put your company in front of thousands of server admins who open PW-Panel every day."
+      "yourBrandText": "Put your company in front of thousands of server admins who open PW-Panel every day.",
+      "manage": {
+        "title": "Sponsor Management",
+        "intro": "Master panel only: sponsors defined here are published to every distributed panel through the sponsor feed. Times are Tehran time.",
+        "notMaster": "Sponsors are managed on the master panel only. This panel only displays what the master publishes.",
+        "add": "Add sponsor",
+        "edit": "Edit sponsor",
+        "save": "Save",
+        "name": "Name",
+        "link": "Link",
+        "logo": "Logo",
+        "uploadLogo": "Upload logo",
+        "clearLogo": "Remove logo",
+        "logoUploaded": "Logo uploaded",
+        "enabled": "Enabled",
+        "window": "Daily window (Tehran)",
+        "startTime": "Start",
+        "endTime": "End",
+        "windowHint": "Both times or neither. A window whose end is before its start crosses midnight; equal times mean the whole day.",
+        "campaign": "Campaign dates (from – until)",
+        "status": "Status",
+        "onAir": "On air",
+        "scheduled": "Scheduled / off",
+        "order": "Order",
+        "actions": "Actions",
+        "deleteConfirm": "Delete this sponsor?"
+      }
     },
     "admins": {
       "title": "Admins",

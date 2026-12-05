@@ -240,7 +240,7 @@ export const sections: readonly Section[] = [
         method: 'GET',
         path: '/sponsors',
         summary:
-          'Public. Active paid sponsor placements read from the project sponsors.json (cached for 1h); entries outside their from/until window are dropped. Logos are proxied by the panel at /sponsors/logo/{name}. Used by the login page and panel sponsor slots.',
+          'Public. Active sponsor placements (§9): on the master panel, the local sponsors table filtered by campaign dates and the daily Tehran window; on distributed panels, the cached master feed. Logo values are absolute URLs proxied through the serving panel at /sponsors/logo/{name}. Used by the login page and panel sponsor slots, and as the feed distributed panels fetch.',
         responseSchema: 'SponsorList',
       },
       {
@@ -3311,6 +3311,20 @@ export const sections: readonly Section[] = [
       { method: 'POST', path: '/panel/api/resellers/pricing', summary: 'Update money-layer settings (reporting only)' },
       { method: 'GET', path: '/panel/api/resellers/me', summary: 'Own wallet (reseller session only)' },
       { method: 'GET', path: '/panel/api/resellers/me/history', summary: 'Own transaction history (reseller session only)' },
+    ],
+  },
+  {
+    id: 'sponsors',
+    title: 'Sponsors (management)',
+    description:
+      '§9 sponsor management. MASTER PANEL ONLY (PWPANEL_SPONSOR_MASTER=1): on a distributed panel every route here answers 404 with the bilingual not-master message, even for the super admin — the gate runs before the super-admin check in the service. Display (GET /sponsors) is never gated.',
+    endpoints: [
+      { method: 'GET', path: '/panel/api/sponsors/list', summary: 'List all sponsors with visibleNow computed per row (master + super admin)' },
+      { method: 'POST', path: '/panel/api/sponsors/add', summary: 'Create a sponsor (window is both-or-neither HH:MM, Tehran)' },
+      { method: 'POST', path: '/panel/api/sponsors/update/:id', summary: 'Update a sponsor (full row)' },
+      { method: 'POST', path: '/panel/api/sponsors/del/:id', summary: 'Delete a sponsor and its now-unused logo file' },
+      { method: 'POST', path: '/panel/api/sponsors/reorder', summary: 'Persist a new strip order (ids in order)' },
+      { method: 'POST', path: '/panel/api/sponsors/logo', summary: 'Upload a logo file (multipart field file; content-sniffed png/jpg/webp/svg, 256 KB cap); returns the logo value to store' },
     ],
   },
   {

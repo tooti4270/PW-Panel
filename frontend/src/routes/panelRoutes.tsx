@@ -26,6 +26,7 @@ const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage'));
 const XrayPage = lazy(() => import('@/pages/xray/XrayPage'));
 const ApiDocsPage = lazy(() => import('@/pages/api-docs/ApiDocsPage'));
 const SponsorsPage = lazy(() => import('@/pages/sponsors/SponsorsPage'));
+const SponsorManagePage = lazy(() => import('@/pages/sponsors/SponsorManagePage'));
 const AdminsPage = lazy(() => import('@/pages/admins/AdminsPage'));
 const ResellersPage = lazy(() => import('@/pages/resellers/ResellersPage'));
 const InboundGroupsPage = lazy(() => import('@/pages/inbound-groups/InboundGroupsPage'));
@@ -52,6 +53,9 @@ export const PANEL_ROUTES: PanelRoute[] = [
   { path: '/xray', titleKey: 'menu.xray', icon: ToolOutlined, component: XrayPage },
   { path: '/api-docs', titleKey: 'menu.apiDocs', icon: ApiOutlined, component: ApiDocsPage },
   { path: '/sponsors', titleKey: 'menu.sponsors', icon: CrownOutlined, component: SponsorsPage },
+  // §9: sponsor management — master panel only; the page itself renders a
+  // 404 where the management API does not exist (distributed panels).
+  { path: '/sponsors/manage', titleKey: 'menu.sponsorsManage', icon: CrownOutlined, component: SponsorManagePage },
   { path: '/admins', titleKey: 'menu.admins', icon: TeamOutlined, component: AdminsPage },
   { path: '/resellers', titleKey: 'menu.resellers', icon: WalletOutlined, component: ResellersPage },
   { path: '/inbound-groups', titleKey: 'menu.inboundGroups', icon: TagsOutlined, component: InboundGroupsPage },
