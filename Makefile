@@ -84,9 +84,6 @@ test: test-go test-fe ## All tests
 vulncheck: dist-stub ## govulncheck
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
-.PHONY: docs-openapi-check
-docs-openapi-check: ## Fail if the docs OpenAPI spec is not the panel's
-	cmp frontend/public/openapi.json docs/public/openapi.json
 
 .PHONY: build-fe
 build-fe: ## Build the Vite bundles into internal/web/dist
@@ -106,5 +103,5 @@ build-storybook: ## Build the static Storybook (compile-checks all stories)
 # network and a live advisory database, so an unchanged commit could pass today
 # and fail tomorrow.
 .PHONY: verify
-verify: gen-check lint format-check typecheck test build build-storybook docs-openapi-check ## Full local gate (mirrors CI)
+verify: gen-check lint format-check typecheck test build build-storybook ## Full local gate (mirrors CI)
 	@echo "verify: OK"

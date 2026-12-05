@@ -415,3 +415,10 @@
 .login-sponsor {
   margin-top: 20px;
 }
+
+.brand-lockup {
+  display: block;
+  width: min(260px, 70vw);
+  height: auto;
+  margin: 0 auto;
+}

@@ -88,7 +88,7 @@ func TestUpdateInboundClientCaseOnlyRenameSurvivesExistingClientIpsRow(t *testin
 	if err := svc.SyncInbound(nil, ib.Id, source); err != nil {
 		t.Fatalf("seed linkage: %v", err)
 	}
-	for _, email := range []string{"Sanaei", "sanaei"} {
+	for _, email := range []string{"Sample", "sample"} {
 		row := &model.InboundClientIps{ClientEmail: email, Ips: `[{"ip":"1.2.3.4","timestamp":1700000000}]`}
 		if err := database.GetDB().Create(row).Error; err != nil {
 			t.Fatalf("seed client ips for %q: %v", email, err)
@@ -96,11 +96,11 @@ func TestUpdateInboundClientCaseOnlyRenameSurvivesExistingClientIpsRow(t *testin
 	}
 
 	lowered := source
-	lowered[0].Email = "sanaei"
+	lowered[0].Email = "sample"
 	if _, err := svc.UpdateInboundClient(inboundSvc, &model.Inbound{
 		Id:       ib.Id,
 		Settings: clientsSettings(t, lowered),
-	}, "sanaei"); err != nil {
+	}, "sample"); err != nil {
 		t.Fatalf("UpdateInboundClient with a colliding client ips row: %v", err)
 	}
 
@@ -108,8 +108,8 @@ func TestUpdateInboundClientCaseOnlyRenameSurvivesExistingClientIpsRow(t *testin
 	if err := database.GetDB().Find(&rows).Error; err != nil {
 		t.Fatalf("read client ips: %v", err)
 	}
-	if len(rows) != 1 || rows[0].ClientEmail != "sanaei" {
-		t.Fatalf("client ips rows after rename = %+v, want a single row for %q", rows, "sanaei")
+	if len(rows) != 1 || rows[0].ClientEmail != "sample" {
+		t.Fatalf("client ips rows after rename = %+v, want a single row for %q", rows, "sample")
 	}
 }
 

@@ -971,7 +971,7 @@ const AmneziaVPNKeySchema = z.object({
 });
 const AmneziaVPNLastConfigSchema = z.object({ config: z.string() });
 
-// vpn:// is base64url(.conf) from 3x-ui, or base64url(qCompress(JSON)) from the AmneziaVPN
+// vpn:// is base64url(.conf) from PW-Panel, or base64url(qCompress(JSON)) from the AmneziaVPN
 // app: a 4-byte length, then zlib, holding the .conf in containers[].awg.last_config.
 export async function parseAmneziaVPNLink(link: string): Promise<Raw | null> {
   if (!link.startsWith('vpn://')) return null;
