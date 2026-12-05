@@ -101,6 +101,15 @@ export class AllSetting {
   subJsonFinalMask = '';
   subJsonObservatory = '';
   subThemeDir = '';
+  subSingboxEnable = false;
+  subSingboxPath = '/singbox/';
+  subSingboxURI = '';
+  subSingboxAutoDetect = false;
+  subClashTemplate = '';
+  subSingboxTemplate = '';
+  subJsonTemplate = '';
+  subPageTemplate = '';
+  subHostCustomVars = '';
   subHideSettings = false;
   subHappAutoDetect = false;
   subHappProviderId = '';

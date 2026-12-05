@@ -27,6 +27,7 @@ const sId = subData.sId || '';
 const subUrl = subData.subUrl || '';
 const subJsonUrl = subData.subJsonUrl || '';
 const subClashUrl = subData.subClashUrl || '';
+const subSingboxUrl = subData.subSingboxUrl || '';
 const subFormat = subData.subFormat || 'raw';
 const subTitle = subData.subTitle || '';
 const subSupportUrl = subData.subSupportUrl || '';
@@ -58,7 +59,7 @@ const heroData = {
   datepicker: subData.datepicker || 'gregorian',
 };
 
-const apps = buildSubApps({ subUrl, sId, subTitle });
+const apps = buildSubApps({ subUrl, sId, subTitle, subSingboxUrl });
 const initialPlatform = detectPlatform(navigator.userAgent);
 const RTL_LANGUAGES = new Set(['fa-IR', 'ar-EG']);
 
@@ -91,7 +92,7 @@ export default function SubPage() {
 
   const tabs = useMemo(() => {
     const items: NonNullable<TabsProps['items']> = [];
-    if (subUrl || subJsonUrl || subClashUrl) {
+    if (subUrl || subJsonUrl || subClashUrl || subSingboxUrl) {
       items.push({
         key: 'subscription',
         icon: <LinkOutlined aria-hidden />,
@@ -101,6 +102,7 @@ export default function SubPage() {
             subUrl={subUrl}
             subJsonUrl={subJsonUrl}
             subClashUrl={subClashUrl}
+            subSingboxUrl={subSingboxUrl}
             format={subFormat}
             onCopy={copy}
           />

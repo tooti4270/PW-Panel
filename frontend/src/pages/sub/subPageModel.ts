@@ -45,12 +45,14 @@ export interface SubAppSource {
   subUrl: string;
   sId: string;
   subTitle: string;
+  subSingboxUrl?: string;
 }
 
 export function buildSubApps({
   subUrl,
   sId,
   subTitle,
+  subSingboxUrl,
 }: SubAppSource): Record<AppPlatform, SubApp[]> {
   const encSub = encodeURIComponent(subUrl);
   const profileName = encodeURIComponent(subTitle || sId);
@@ -59,9 +61,11 @@ export function buildSubApps({
     name: 'V2Box',
     url: `v2box://install-sub?url=${encSub}&name=${encodeURIComponent(sId)}`,
   };
+  // Prefer the dedicated sing-box document URL when the format is enabled.
+  const singBoxSource = subSingboxUrl || subUrl;
   const singBox = {
     name: 'Sing-box',
-    url: `sing-box://import-remote-profile?url=${encSub}#${profileName}`,
+    url: `sing-box://import-remote-profile?url=${encodeURIComponent(singBoxSource)}#${profileName}`,
   };
   const v2raytun = { name: 'V2RayTun', url: `v2raytun://import/${subUrl}` };
   const happ = { name: 'Happ', url: `happ://add/${subUrl}` };

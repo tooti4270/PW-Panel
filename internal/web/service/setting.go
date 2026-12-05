@@ -37,6 +37,7 @@ var xrayTemplateConfig string
 
 const (
 	DefaultSubClashUserAgentRegex     = `(?i)(clash|mihomo|rabbit-hole)`
+	DefaultSubSingboxUserAgentRegex   = `(?i)(sing-box|singbox|sfa|sfm|sft|sfi)`
 	DefaultExternalSubUserAgent       = "v2rayNG/1.8.5"
 	DefaultSubJsonUserAgentRegex      = ``
 	DefaultRemarkTemplate             = "{{INBOUND}}-{{EMAIL}}|📊{{TRAFFIC_LEFT}}|⏳{{DAYS_LEFT}}D"
@@ -221,6 +222,15 @@ var defaultValueMap = map[string]string{
 	"subJsonFinalMask":            "",
 	"subJsonObservatory":          "",
 	"subThemeDir":                 "",
+	"subSingboxEnable":            "false",
+	"subSingboxPath":              "/singbox/",
+	"subSingboxURI":               "",
+	"subSingboxAutoDetect":        "false",
+	"subClashTemplate":            "",
+	"subSingboxTemplate":          "",
+	"subJsonTemplate":             "",
+	"subPageTemplate":             "",
+	"subHostCustomVars":           "",
 	"datepicker":                  "gregorian",
 	"warp":                        "",
 	"warpUpdateInterval":          "0",
@@ -1352,6 +1362,47 @@ func (s *SettingService) GetSubClashURI() (string, error) {
 	return s.getString("subClashURI")
 }
 
+// §6 sing-box subscription format settings.
+
+func (s *SettingService) GetSubSingboxEnable() (bool, error) {
+	return s.getBool("subSingboxEnable")
+}
+
+func (s *SettingService) GetSubSingboxPath() (string, error) {
+	return s.getString("subSingboxPath")
+}
+
+func (s *SettingService) GetSubSingboxURI() (string, error) {
+	return s.getString("subSingboxURI")
+}
+
+func (s *SettingService) GetSubSingboxAutoDetect() (bool, error) {
+	return s.getBool("subSingboxAutoDetect")
+}
+
+// §6 per-format whole-document templates and the in-panel sub-page
+// template ("" = built-in generator / built-in page).
+
+func (s *SettingService) GetSubClashTemplate() (string, error) {
+	return s.getString("subClashTemplate")
+}
+
+func (s *SettingService) GetSubSingboxTemplate() (string, error) {
+	return s.getString("subSingboxTemplate")
+}
+
+func (s *SettingService) GetSubJsonTemplate() (string, error) {
+	return s.getString("subJsonTemplate")
+}
+
+func (s *SettingService) GetSubPageTemplate() (string, error) {
+	return s.getString("subPageTemplate")
+}
+
+func (s *SettingService) GetSubHostCustomVars() (string, error) {
+	return s.getString("subHostCustomVars")
+}
+
 func (s *SettingService) GetSubClashEnableRouting() (bool, error) {
 	return s.getBool("subClashEnableRouting")
 }
@@ -1819,6 +1870,21 @@ func (s *SettingService) UpdateAllSetting(allSetting *entity.AllSetting, clears 
 		return err
 	}
 	if err := validateSubUserAgentRegexes(allSetting); err != nil {
+		return err
+	}
+	// §6: document/page templates are validated at save — a template that
+	// cannot render a parseable document against the sample context is
+	// refused here and never stored (request time still falls back).
+	if err := ValidateClientTemplate(ClientTemplateClash, allSetting.SubClashTemplate); err != nil {
+		return err
+	}
+	if err := ValidateClientTemplate(ClientTemplateSingbox, allSetting.SubSingboxTemplate); err != nil {
+		return err
+	}
+	if err := ValidateClientTemplate(ClientTemplateJSON, allSetting.SubJsonTemplate); err != nil {
+		return err
+	}
+	if err := ValidateSubPageTemplate(allSetting.SubPageTemplate); err != nil {
 		return err
 	}
 	if err := validateSubJsonDnsSetting(allSetting); err != nil {

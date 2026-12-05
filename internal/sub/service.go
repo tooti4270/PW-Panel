@@ -102,6 +102,14 @@ type SubService struct {
 	hostGroupOrders map[string]hostEntryOrder
 	hostsFirst      bool
 	sharedGroupSni  map[string]string
+	// §6 host template state for this request (host_salt.go): the parsed
+	// subHostCustomVars, the subscription client's identity + minted salt,
+	// and the memoised random rotation picks.
+	hostCustomVarsMap map[string]string
+	hostIdentity      string
+	hostSaltValue     string
+	hostSaltLoaded    bool
+	poolPicks         map[string]string
 	// clientGroupIDsByName and hostGroupsByClientGroup are loaded once per request;
 	// membership itself stays on clients.group_name.
 	clientGroupIDsByName    map[string]int
@@ -114,6 +122,9 @@ type SubService struct {
 	// linkRemarks maps a remark-less link (mtproto) to its remark; only the sub page
 	// sets it, so the Configs tab can name the row.
 	linkRemarks map[string]string
+	// urlPaths (§6) carries the configured per-format subscription paths
+	// for client-template contexts; set by the controller at construction.
+	urlPaths *subURLPaths
 }
 
 // tuicLinkInstance indexes a decoded TUIC inbound's clients by email
@@ -185,6 +196,11 @@ func (s *SubService) PrepareForRequest(host string) {
 	s.clientGroupIndexLoaded = false
 	s.rendered = 0
 	s.wireguardDeviceSelected = false
+	s.hostCustomVarsMap = parseHostCustomVars(settings.HostCustomVars)
+	s.hostIdentity = ""
+	s.hostSaltValue = ""
+	s.hostSaltLoaded = false
+	s.poolPicks = nil
 	s.hostsFirst = settings.HostSortMode == "hosts-first"
 	s.loadNodes()
 	s.loadRemarkSettings(settings)
@@ -846,6 +862,7 @@ func (s *SubService) getInboundsBySubId(subId string) ([]*model.Inbound, error) 
 	if strings.TrimSpace(subId) == "" {
 		return nil, nil
 	}
+	s.ensureHostSalt(subId)
 	inbounds, err := s.loadInboundsBySubId(subId)
 	if err != nil {
 		return nil, err
@@ -865,7 +882,7 @@ func (s *SubService) loadInboundsBySubId(subId string) ([]*model.Inbound, error)
 		JOIN client_inbounds ON client_inbounds.inbound_id = inbounds.id
 		JOIN clients ON clients.id = client_inbounds.client_id
 		WHERE
-			inbounds.protocol in ('vmess','vless','trojan','shadowsocks','hysteria','wireguard','amneziawg','mtproto','tuic','masque')
+			inbounds.protocol in ('vmess','vless','trojan','shadowsocks','hysteria','wireguard','amneziawg','mtproto','tuic','masque','shadowtls','snell','mieru','trusttunnel','anytls','naive')
 			AND clients.sub_id = ? AND inbounds.enable = ?
 	)`, subId, true).Order("sub_sort_index ASC").Order("id ASC")
 	if cached {
@@ -1684,6 +1701,10 @@ func (s *SubService) genHysteriaLink(inbound *model.Inbound, email string) strin
 	if sniValue, ok := searchKey(tlsSetting, "serverName"); ok {
 		params["sni"], _ = sniValue.(string)
 	}
+	// §6 self-signed verdict: hysteria2 importers read it as allowInsecure.
+	if selfSigned, _ := tlsSelfSigned(tlsSetting); selfSigned {
+		params["allowInsecure"] = "1"
+	}
 
 	tlsSettings, _ := searchKey(tlsSetting, "settings")
 	if tlsSetting != nil {
@@ -2089,6 +2110,12 @@ func applyShareTLSParams(stream map[string]any, params map[string]string) {
 	if sniValue, ok := searchKey(tlsSetting, "serverName"); ok {
 		params["sni"], _ = sniValue.(string)
 	}
+	// §6: cryptographic self-signed verdict (streamkeys.go) — a
+	// panel-generated self-signed cert can never verify, so the link
+	// carries allowInsecure as an OR next to the explicit settings.
+	if selfSigned, _ := tlsSelfSigned(tlsSetting); selfSigned {
+		params["allowInsecure"] = "1"
+	}
 
 	tlsSettings, _ := searchKey(tlsSetting, "settings")
 	if tlsSetting != nil {
@@ -2128,6 +2155,10 @@ func applyVmessTLSParams(stream map[string]any, obj map[string]any) {
 	}
 	if sniValue, ok := searchKey(tlsSetting, "serverName"); ok {
 		obj["sni"], _ = sniValue.(string)
+	}
+	// §6 self-signed verdict, as in applyShareTLSParams.
+	if selfSigned, _ := tlsSelfSigned(tlsSetting); selfSigned {
+		obj["allowInsecure"] = "1"
 	}
 
 	tlsSettings, _ := searchKey(tlsSetting, "settings")
@@ -3439,6 +3470,7 @@ type PageData struct {
 	SubUrl        string
 	SubJsonUrl    string
 	SubClashUrl   string
+	SubSingboxUrl string
 	Format        string
 	SubTitle      string
 	SubSupportUrl string

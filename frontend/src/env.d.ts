@@ -14,7 +14,8 @@ interface SubPageData {
   subUrl?: string;
   subJsonUrl?: string;
   subClashUrl?: string;
-  subFormat?: 'raw' | 'json' | 'clash';
+  subSingboxUrl?: string;
+  subFormat?: 'raw' | 'json' | 'clash' | 'singbox';
   subTitle?: string;
   subSupportUrl?: string;
   subUpdates?: number;

@@ -257,6 +257,18 @@ export default function SubscriptionFormatsTab({
                       autoSize={{ minRows: 2, maxRows: 6 }}
                     />
                   </SettingListItem>
+                  <SettingListItem
+                    paddings="small"
+                    title={t('pages.settings.subJsonTemplate')}
+                    description={t('pages.settings.subJsonTemplateDesc')}
+                  >
+                    <Input.TextArea
+                      value={allSetting.subJsonTemplate}
+                      placeholder="{{ .Configs }}"
+                      onChange={(e) => updateSetting({ subJsonTemplate: e.target.value })}
+                      autoSize={{ minRows: 2, maxRows: 8 }}
+                    />
+                  </SettingListItem>
                 </Card>
               )}
               {allSetting.subClashEnable && (
@@ -316,6 +328,80 @@ export default function SubscriptionFormatsTab({
                       value={allSetting.subClashUserAgentRegex}
                       placeholder="(?i)(clash|mihomo|rabbit-hole)"
                       onChange={(value) => updateSetting({ subClashUserAgentRegex: value })}
+                    />
+                  </SettingListItem>
+                  <SettingListItem
+                    paddings="small"
+                    title={t('pages.settings.subClashTemplate')}
+                    description={t('pages.settings.subClashTemplateDesc')}
+                  >
+                    <Input.TextArea
+                      value={allSetting.subClashTemplate}
+                      placeholder={'proxies:\n{{ indent 2 .Proxies }}'}
+                      onChange={(e) => updateSetting({ subClashTemplate: e.target.value })}
+                      autoSize={{ minRows: 2, maxRows: 8 }}
+                    />
+                  </SettingListItem>
+                </Card>
+              )}
+              {allSetting.subSingboxEnable && (
+                <Card
+                  size="small"
+                  className="subscription-format-card"
+                  title={
+                    <span className="subscription-format-card-title">
+                      <NodeIndexOutlined aria-hidden />
+                      {t('pages.settings.subSingboxEnableTitle')}
+                    </span>
+                  }
+                >
+                  <SettingListItem
+                    paddings="small"
+                    title={<>sing-box {t('pages.settings.subPath')}</>}
+                    description={t('pages.settings.subPathDesc')}
+                  >
+                    <Input
+                      value={allSetting.subSingboxPath}
+                      placeholder="/singbox/"
+                      onChange={(e) =>
+                        updateSetting({ subSingboxPath: sanitizePath(e.target.value) })
+                      }
+                      onBlur={() =>
+                        updateSetting({ subSingboxPath: normalizePath(allSetting.subSingboxPath) })
+                      }
+                    />
+                  </SettingListItem>
+                  <SettingListItem
+                    paddings="small"
+                    title={<>sing-box {t('pages.settings.subURI')}</>}
+                    description={t('pages.settings.subURIDesc')}
+                  >
+                    <Input
+                      value={allSetting.subSingboxURI}
+                      placeholder="(http|https)://domain[:port]/path/"
+                      onChange={(e) => updateSetting({ subSingboxURI: e.target.value })}
+                    />
+                  </SettingListItem>
+                  <SettingListItem
+                    paddings="small"
+                    title={t('pages.settings.subSingboxAutoDetect')}
+                    description={t('pages.settings.subSingboxAutoDetectDesc')}
+                  >
+                    <Switch
+                      checked={allSetting.subSingboxAutoDetect}
+                      onChange={(v) => updateSetting({ subSingboxAutoDetect: v })}
+                    />
+                  </SettingListItem>
+                  <SettingListItem
+                    paddings="small"
+                    title={t('pages.settings.subSingboxTemplate')}
+                    description={t('pages.settings.subSingboxTemplateDesc')}
+                  >
+                    <Input.TextArea
+                      value={allSetting.subSingboxTemplate}
+                      placeholder='{"outbounds":{{ .Outbounds }}}'
+                      onChange={(e) => updateSetting({ subSingboxTemplate: e.target.value })}
+                      autoSize={{ minRows: 2, maxRows: 8 }}
                     />
                   </SettingListItem>
                 </Card>

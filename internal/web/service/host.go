@@ -66,6 +66,8 @@ func newHostGroup(h *model.Host, groupId string) *entity.HostGroup {
 		MihomoX25519:           h.MihomoX25519,
 		ShuffleHost:            h.ShuffleHost,
 		RandomCount:            h.RandomCount,
+		RotationMode:           h.RotationMode,
+		RotationTTLMinutes:     h.RotationTTLMinutes,
 	}
 }
 
@@ -177,6 +179,8 @@ func buildHostRows(groupId string, req *entity.HostGroup) []*model.Host {
 				MihomoX25519:           req.MihomoX25519,
 				ShuffleHost:            req.ShuffleHost,
 				RandomCount:            clampRandomCount(req.RandomCount),
+				RotationMode:           req.RotationMode,
+				RotationTTLMinutes:     req.RotationTTLMinutes,
 			})
 		}
 	}

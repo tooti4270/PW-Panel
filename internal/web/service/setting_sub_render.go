@@ -19,6 +19,9 @@ type SubscriptionRenderSettings struct {
 	CalendarExpireLocation  *time.Location
 	// PublicHost is subDomain, else webDomain: the address links fall back to.
 	PublicHost string
+	// HostCustomVars is the raw subHostCustomVars setting (one KEY=value per
+	// line), consulted by the host address/remark template engine (§6).
+	HostCustomVars string
 }
 
 // GetSubscriptionRenderSettings loads the presentation settings for one preparation.
@@ -27,7 +30,7 @@ func (s *SettingService) GetSubscriptionRenderSettings() SubscriptionRenderSetti
 	keys := []string{
 		"subHostSortMode", "datepicker", "subShowIdentityOnAllLinks", "subInfoNodeEnable",
 		"subExpiredTemplate", "subTrafficDepletedTemplate", "subCalendarExpireInclusive", "timeLocation",
-		"subDomain", "webDomain",
+		"subDomain", "webDomain", "subHostCustomVars",
 	}
 	get := s.getString
 	var rows []model.Setting
@@ -68,6 +71,7 @@ func (s *SettingService) GetSubscriptionRenderSettings() SubscriptionRenderSetti
 			settings.CalendarExpireLocation = loadSettingTimeLocation(value)
 		}
 	}
+	settings.HostCustomVars, _ = get("subHostCustomVars")
 	settings.PublicHost, _ = get("subDomain")
 	if settings.PublicHost == "" {
 		settings.PublicHost, _ = get("webDomain")

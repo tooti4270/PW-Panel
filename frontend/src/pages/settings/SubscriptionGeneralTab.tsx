@@ -81,6 +81,16 @@ export default function SubscriptionGeneralTab({
                   onChange={(v) => updateSetting({ subClashEnable: v })}
                 />
               </SettingListItem>
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.subSingboxEnableTitle')}
+                description={t('pages.settings.subSingboxEnable')}
+              >
+                <Switch
+                  checked={allSetting.subSingboxEnable}
+                  onChange={(v) => updateSetting({ subSingboxEnable: v })}
+                />
+              </SettingListItem>
               {(allSetting.subJsonEnable || allSetting.subClashEnable) && (
                 <Alert
                   type="info"
@@ -435,6 +445,30 @@ export default function SubscriptionGeneralTab({
                   value={allSetting.subThemeDir}
                   placeholder="/etc/pw-panel/sub_templates/my-theme/"
                   onChange={(e) => updateSetting({ subThemeDir: e.target.value })}
+                />
+              </SettingListItem>
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.subPageTemplate')}
+                description={t('pages.settings.subPageTemplateDesc')}
+              >
+                <Input.TextArea
+                  value={allSetting.subPageTemplate}
+                  placeholder="<html><body>{{ .subUrl }}</body></html>"
+                  onChange={(e) => updateSetting({ subPageTemplate: e.target.value })}
+                  autoSize={{ minRows: 3, maxRows: 10 }}
+                />
+              </SettingListItem>
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.subHostCustomVars')}
+                description={t('pages.settings.subHostCustomVarsDesc')}
+              >
+                <Input.TextArea
+                  value={allSetting.subHostCustomVars}
+                  placeholder={'REGION=eu-west\nTIER=gold'}
+                  onChange={(e) => updateSetting({ subHostCustomVars: e.target.value })}
+                  autoSize={{ minRows: 2, maxRows: 6 }}
                 />
               </SettingListItem>
             </>

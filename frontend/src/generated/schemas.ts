@@ -270,6 +270,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "subClashRules": {
         "type": "string"
       },
+      "subClashTemplate": {
+        "type": "string"
+      },
       "subClashURI": {
         "type": "string"
       },
@@ -366,6 +369,9 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "subHideSettings": {
         "type": "boolean"
+      },
+      "subHostCustomVars": {
+        "type": "string"
       },
       "subHostSortMode": {
         "example": "inbound-first",
@@ -498,6 +504,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "subJsonRules": {
         "type": "string"
       },
+      "subJsonTemplate": {
+        "type": "string"
+      },
       "subJsonURI": {
         "type": "string"
       },
@@ -508,6 +517,9 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "string"
       },
       "subListen": {
+        "type": "string"
+      },
+      "subPageTemplate": {
         "type": "string"
       },
       "subPath": {
@@ -537,6 +549,22 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "subShowIdentityOnAllLinks": {
         "type": "boolean"
+      },
+      "subSingboxAutoDetect": {
+        "type": "boolean"
+      },
+      "subSingboxEnable": {
+        "description": "§6 subscriptions completion: sing-box format, per-format whole-document\ntemplates, the in-panel sub-page template, and host custom variables.",
+        "type": "boolean"
+      },
+      "subSingboxPath": {
+        "type": "string"
+      },
+      "subSingboxTemplate": {
+        "type": "string"
+      },
+      "subSingboxURI": {
+        "type": "string"
       },
       "subSupportUrl": {
         "type": "string"
@@ -748,6 +776,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subClashPath",
       "subClashRemoteDNS",
       "subClashRules",
+      "subClashTemplate",
       "subClashURI",
       "subClashUserAgentRegex",
       "subDomain",
@@ -780,6 +809,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subHappTunMode",
       "subHappTunType",
       "subHideSettings",
+      "subHostCustomVars",
       "subHostSortMode",
       "subHwidRejectWithConfig",
       "subIncyAnnounceUrl",
@@ -823,10 +853,12 @@ export const SCHEMAS: Record<string, unknown> = {
       "subJsonPath",
       "subJsonRoutingRules",
       "subJsonRules",
+      "subJsonTemplate",
       "subJsonURI",
       "subJsonUserAgentRegex",
       "subKeyFile",
       "subListen",
+      "subPageTemplate",
       "subPath",
       "subPort",
       "subProfileMode",
@@ -835,6 +867,11 @@ export const SCHEMAS: Record<string, unknown> = {
       "subRateLimitEnable",
       "subRoutingRules",
       "subShowIdentityOnAllLinks",
+      "subSingboxAutoDetect",
+      "subSingboxEnable",
+      "subSingboxPath",
+      "subSingboxTemplate",
+      "subSingboxURI",
       "subSupportUrl",
       "subThemeDir",
       "subTitle",
@@ -1177,6 +1214,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "subClashRules": {
         "type": "string"
       },
+      "subClashTemplate": {
+        "type": "string"
+      },
       "subClashURI": {
         "type": "string"
       },
@@ -1273,6 +1313,9 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "subHideSettings": {
         "type": "boolean"
+      },
+      "subHostCustomVars": {
+        "type": "string"
       },
       "subHostSortMode": {
         "example": "inbound-first",
@@ -1405,6 +1448,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "subJsonRules": {
         "type": "string"
       },
+      "subJsonTemplate": {
+        "type": "string"
+      },
       "subJsonURI": {
         "type": "string"
       },
@@ -1415,6 +1461,9 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "string"
       },
       "subListen": {
+        "type": "string"
+      },
+      "subPageTemplate": {
         "type": "string"
       },
       "subPath": {
@@ -1444,6 +1493,22 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "subShowIdentityOnAllLinks": {
         "type": "boolean"
+      },
+      "subSingboxAutoDetect": {
+        "type": "boolean"
+      },
+      "subSingboxEnable": {
+        "description": "§6 subscriptions completion: sing-box format, per-format whole-document\ntemplates, the in-panel sub-page template, and host custom variables.",
+        "type": "boolean"
+      },
+      "subSingboxPath": {
+        "type": "string"
+      },
+      "subSingboxTemplate": {
+        "type": "string"
+      },
+      "subSingboxURI": {
+        "type": "string"
       },
       "subSupportUrl": {
         "type": "string"
@@ -1665,6 +1730,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subClashPath",
       "subClashRemoteDNS",
       "subClashRules",
+      "subClashTemplate",
       "subClashURI",
       "subClashUserAgentRegex",
       "subDomain",
@@ -1697,6 +1763,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subHappTunMode",
       "subHappTunType",
       "subHideSettings",
+      "subHostCustomVars",
       "subHostSortMode",
       "subHwidRejectWithConfig",
       "subIncyAnnounceUrl",
@@ -1740,10 +1807,12 @@ export const SCHEMAS: Record<string, unknown> = {
       "subJsonPath",
       "subJsonRoutingRules",
       "subJsonRules",
+      "subJsonTemplate",
       "subJsonURI",
       "subJsonUserAgentRegex",
       "subKeyFile",
       "subListen",
+      "subPageTemplate",
       "subPath",
       "subPort",
       "subProfileMode",
@@ -1752,6 +1821,11 @@ export const SCHEMAS: Record<string, unknown> = {
       "subRateLimitEnable",
       "subRoutingRules",
       "subShowIdentityOnAllLinks",
+      "subSingboxAutoDetect",
+      "subSingboxEnable",
+      "subSingboxPath",
+      "subSingboxTemplate",
+      "subSingboxURI",
       "subSupportUrl",
       "subThemeDir",
       "subTitle",
@@ -2261,6 +2335,13 @@ export const SCHEMAS: Record<string, unknown> = {
         "description": "Security method (e.g., \"auto\", \"aes-128-gcm\")",
         "type": "string"
       },
+      "shadowTlsPassword": {
+        "description": "§4 sidecar credentials: the per-user ShadowTLS password and the\nSnell userkey. They ride the standard client identity (the fork's\nmodel carried the same two fields); the sing-box renderer reads\nthem, and a client missing the one its inbound needs is skipped\nby the render (it cannot authenticate).",
+        "type": "string"
+      },
+      "snellUserkey": {
+        "type": "string"
+      },
       "subId": {
         "description": "Subscription identifier",
         "type": "string"
@@ -2520,6 +2601,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "group": {
         "type": "string"
       },
+      "hostSalt": {
+        "description": "§6 host salt: a stable per-client random string minted once by the\nsubscription service and substituted for \"*\" in host address\ntemplates (see internal/sub/host_salt.go). Never rotated once set.",
+        "type": "string"
+      },
       "id": {
         "type": "integer"
       },
@@ -2571,6 +2656,13 @@ export const SCHEMAS: Record<string, unknown> = {
       "security": {
         "type": "string"
       },
+      "shadowTlsPassword": {
+        "description": "§4 sidecar credentials (see Client.ShadowTlsPassword).",
+        "type": "string"
+      },
+      "snellUserkey": {
+        "type": "string"
+      },
       "subId": {
         "type": "string"
       },
@@ -2617,6 +2709,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "flow",
       "forwardedPorts",
       "group",
+      "hostSalt",
       "id",
       "keepAlive",
       "limitHwid",
@@ -2632,6 +2725,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "reverse",
       "secret",
       "security",
+      "shadowTlsPassword",
+      "snellUserkey",
       "subId",
       "tgId",
       "totalGB",
@@ -3464,6 +3559,19 @@ export const SCHEMAS: Record<string, unknown> = {
         "maxLength": 256,
         "type": "string"
       },
+      "rotationMode": {
+        "description": "§6 rotation pools: Address/Sni/HostHeader may hold a comma-separated\npool; RotationMode is \"\" / \"random\" (fresh pick per response) or\n\"sticky\" (FNV pick of client identity + host id + TTL bucket).",
+        "enum": [
+          "random",
+          "sticky"
+        ],
+        "example": "sticky",
+        "type": "string"
+      },
+      "rotationTtlMinutes": {
+        "example": 60,
+        "type": "integer"
+      },
       "security": {
         "enum": [
           "same",
@@ -3542,6 +3650,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "port",
       "randomCount",
       "remark",
+      "rotationMode",
+      "rotationTtlMinutes",
       "security",
       "serverDescription",
       "shuffleHost",
@@ -3660,6 +3770,18 @@ export const SCHEMAS: Record<string, unknown> = {
         "maxLength": 256,
         "type": "string"
       },
+      "rotationMode": {
+        "description": "§6 rotation pools (comma-separated Address/Sni/HostHeader values).",
+        "enum": [
+          "random",
+          "sticky"
+        ],
+        "type": "string"
+      },
+      "rotationTtlMinutes": {
+        "minimum": 0,
+        "type": "integer"
+      },
       "security": {
         "enum": [
           "same",
@@ -3732,6 +3854,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "port",
       "randomCount",
       "remark",
+      "rotationMode",
+      "rotationTtlMinutes",
       "security",
       "serverDescription",
       "shuffleHost",
@@ -3870,7 +3994,13 @@ export const SCHEMAS: Record<string, unknown> = {
           "mtproto",
           "amneziawg",
           "tuic",
-          "masque"
+          "masque",
+          "shadowtls",
+          "snell",
+          "mieru",
+          "trusttunnel",
+          "anytls",
+          "naive"
         ],
         "example": "vless",
         "type": "string"
@@ -4337,11 +4467,33 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": "node1.example.com",
         "type": "string"
       },
+      "agentConfigHash": {
+        "type": "string"
+      },
+      "agentEngines": {
+        "type": "string"
+      },
+      "agentLastSeen": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "agentPort": {
+        "description": "AgentPort is the port the agent's HTTPS API listens on (default 23889).",
+        "type": "integer"
+      },
+      "agentVersion": {
+        "description": "Agent observed state, written only by the agent sync/probe:\nthe agent's own version string, whether its core is up, the\ncomma-joined engine set it reports, the hash of the config it\ncurrently runs, and when it was last seen.",
+        "type": "string"
+      },
       "allowPrivateAddress": {
         "type": "boolean"
       },
       "basePath": {
         "example": "/",
+        "type": "string"
+      },
+      "certFingerprint": {
+        "description": "CertFP is the SHA-256 fingerprint of the agent's self-signed\ncertificate, pinned at enrolment; the agent client skips CA\nverification and checks this fingerprint instead. Mandatory for\nagent nodes.",
         "type": "string"
       },
       "clientCount": {
@@ -4355,12 +4507,20 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "type": "integer"
       },
+      "coreUp": {
+        "type": "boolean"
+      },
       "cpuPct": {
         "example": 23.5,
         "type": "number"
       },
       "createdAt": {
         "example": 1700000000,
+        "format": "int64",
+        "type": "integer"
+      },
+      "dataLimit": {
+        "description": "DataLimit is the node's own traffic quota in raw bytes (0 =\nunlimited); UsedTraffic is the running raw total the sync charges.",
         "format": "int64",
         "type": "integer"
       },
@@ -4378,6 +4538,10 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "guid": {
         "description": "Guid is the remote panel's stable self-identifier (its panelGuid),\nlearned from each heartbeat. It is the globally stable node identity used\nto attribute online clients/inbounds to the physical node across a chain\nof nodes (#4983); panel-local autoincrement ids don't survive a hop.\nObserved-state only — never user-edited.",
+        "type": "string"
+      },
+      "host": {
+        "description": "Host is the agent node's public host/IP: where the panel reaches\nthe agent API. Address mirrors it for agent nodes.",
         "type": "string"
       },
       "id": {
@@ -4401,6 +4565,15 @@ export const SCHEMAS: Record<string, unknown> = {
         },
         "type": "array"
       },
+      "kind": {
+        "description": "--- Agent flavour (PW-Panel §3) -------------------------------------\nKind discriminates the node flavour: \"panel\" (default) is a full\nremote PW-Panel driven over its own panel API (the Remote runtime);\n\"agent\" is a lightweight pw-panel-node agent driven over /node/v1/*\nby the Agent runtime. The agent fields below keep the fork's column\nnames (host, agent_port, token, cert_fp, ...) so rows migrated from\nthe fork panel keep their agent identity without a data rewrite;\nthe backfill in the database package flips Kind to \"agent\" for rows\nthat carry agent fields. Panel-flavour rows leave them zero.",
+        "enum": [
+          "panel",
+          "agent"
+        ],
+        "example": "panel",
+        "type": "string"
+      },
       "lastError": {
         "type": "string"
       },
@@ -4418,6 +4591,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": 45.1,
         "type": "number"
       },
+      "multiplier": {
+        "description": "Multiplier is the agent node's traffic coefficient, 1–100: every\nbyte the agent reports is counted Multiplier times when the sync\nfolds it. 1 counts raw. The node DataLimit quota is charged with\nRAW bytes, never multiplied.",
+        "type": "integer"
+      },
       "name": {
         "example": "de-fra-1",
         "type": "string"
@@ -4431,6 +4608,9 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": 1048576,
         "format": "int64",
         "type": "integer"
+      },
+      "note": {
+        "type": "string"
       },
       "onlineCount": {
         "example": 3,
@@ -4461,6 +4641,26 @@ export const SCHEMAS: Record<string, unknown> = {
         "minimum": 1,
         "type": "integer"
       },
+      "proxyEnabled": {
+        "description": "Egress proxy block: when ProxyEnabled, the node's rendered config\nroutes all of the node's inbound traffic through this upstream\nproxy (see NodeService.applyNodeProxy). ProxyPass is stored\nencrypted like the agent token and never serialized.",
+        "type": "boolean"
+      },
+      "proxyHost": {
+        "type": "string"
+      },
+      "proxyPort": {
+        "type": "integer"
+      },
+      "proxyType": {
+        "enum": [
+          "socks",
+          "http"
+        ],
+        "type": "string"
+      },
+      "proxyUser": {
+        "type": "string"
+      },
       "remark": {
         "type": "string"
       },
@@ -4475,6 +4675,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "status": {
         "description": "Heartbeat-updated fields. UpdatedAt advances on every probe even when\nthe row is otherwise unchanged so the UI's \"last seen\" tooltip is\ntruthful without us having to read LastHeartbeat separately.\nonline|offline|unknown",
         "example": "online",
+        "type": "string"
+      },
+      "tags": {
+        "description": "Tags is the operator's comma-separated bookkeeping string (the\nfork's shape — one text column, no label subsystem).",
         "type": "string"
       },
       "tlsVerifyMode": {
@@ -4506,6 +4710,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "type": "integer"
       },
+      "usedTraffic": {
+        "format": "int64",
+        "type": "integer"
+      },
       "xrayError": {
         "type": "string"
       },
@@ -4521,40 +4729,59 @@ export const SCHEMAS: Record<string, unknown> = {
     "required": [
       "activeCount",
       "address",
+      "agentConfigHash",
+      "agentEngines",
+      "agentLastSeen",
+      "agentPort",
+      "agentVersion",
       "allowPrivateAddress",
       "basePath",
+      "certFingerprint",
       "clientCount",
       "configDirty",
       "configDirtyAt",
+      "coreUp",
       "cpuPct",
       "createdAt",
+      "dataLimit",
       "depletedCount",
       "disabledCount",
       "enable",
       "guid",
+      "host",
       "id",
       "inboundCount",
       "inboundSyncMode",
       "inboundTags",
+      "kind",
       "lastError",
       "lastHeartbeat",
       "latencyMs",
       "memPct",
+      "multiplier",
       "name",
       "netDown",
       "netUp",
+      "note",
       "onlineCount",
       "onlineTotalCount",
       "outboundTag",
       "panelVersion",
       "pinnedCertSha256",
       "port",
+      "proxyEnabled",
+      "proxyHost",
+      "proxyPort",
+      "proxyType",
+      "proxyUser",
       "remark",
       "scheme",
       "status",
+      "tags",
       "tlsVerifyMode",
       "updatedAt",
       "uptimeSecs",
+      "usedTraffic",
       "xrayError",
       "xrayState",
       "xrayVersion"
@@ -4666,6 +4893,11 @@ export const SCHEMAS: Record<string, unknown> = {
       "address": {
         "type": "string"
       },
+      "agentPort": {
+        "maximum": 65535,
+        "minimum": 1,
+        "type": "integer"
+      },
       "allowPrivateAddress": {
         "type": "boolean"
       },
@@ -4676,8 +4908,16 @@ export const SCHEMAS: Record<string, unknown> = {
       "basePath": {
         "type": "string"
       },
+      "certFingerprint": {
+        "type": "string"
+      },
       "clearApiToken": {
         "type": "boolean"
+      },
+      "dataLimit": {
+        "format": "int64",
+        "minimum": 0,
+        "type": "integer"
       },
       "enable": {
         "type": "boolean"
@@ -4698,7 +4938,23 @@ export const SCHEMAS: Record<string, unknown> = {
         },
         "type": "array"
       },
+      "kind": {
+        "description": "Agent flavour (§3). Kind selects the flavour; for \"agent\" the\nApiToken field carries the agent bearer token, Address carries\nthe agent host, and CertFingerprint is the mandatory pinned\nSHA-256 of the agent's certificate. ProxyPass is write-only\ninput like ApiToken; nil means keep the stored one on update.",
+        "enum": [
+          "panel",
+          "agent"
+        ],
+        "type": "string"
+      },
+      "multiplier": {
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
       "name": {
+        "type": "string"
+      },
+      "note": {
         "type": "string"
       },
       "outboundTag": {
@@ -4712,6 +4968,31 @@ export const SCHEMAS: Record<string, unknown> = {
         "minimum": 1,
         "type": "integer"
       },
+      "proxyEnabled": {
+        "type": "boolean"
+      },
+      "proxyHost": {
+        "type": "string"
+      },
+      "proxyPass": {
+        "nullable": true,
+        "type": "string"
+      },
+      "proxyPort": {
+        "maximum": 65535,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "proxyType": {
+        "enum": [
+          "socks",
+          "http"
+        ],
+        "type": "string"
+      },
+      "proxyUser": {
+        "type": "string"
+      },
       "remark": {
         "type": "string"
       },
@@ -4720,6 +5001,9 @@ export const SCHEMAS: Record<string, unknown> = {
           "http",
           "https"
         ],
+        "type": "string"
+      },
+      "tags": {
         "type": "string"
       },
       "tlsVerifyMode": {
@@ -4734,18 +5018,30 @@ export const SCHEMAS: Record<string, unknown> = {
     },
     "required": [
       "address",
+      "agentPort",
       "allowPrivateAddress",
       "basePath",
+      "certFingerprint",
+      "dataLimit",
       "enable",
       "id",
       "inboundSyncMode",
       "inboundTags",
+      "kind",
+      "multiplier",
       "name",
+      "note",
       "outboundTag",
       "pinnedCertSha256",
       "port",
+      "proxyEnabled",
+      "proxyHost",
+      "proxyPort",
+      "proxyType",
+      "proxyUser",
       "remark",
       "scheme",
+      "tags",
       "tlsVerifyMode"
     ],
     "type": "object"
@@ -4879,12 +5175,33 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": "node.example.com",
         "type": "string"
       },
+      "agentConfigHash": {
+        "type": "string"
+      },
+      "agentEngines": {
+        "type": "string"
+      },
+      "agentLastSeen": {
+        "example": 0,
+        "format": "int64",
+        "type": "integer"
+      },
+      "agentPort": {
+        "example": 23889,
+        "type": "integer"
+      },
+      "agentVersion": {
+        "type": "string"
+      },
       "allowPrivateAddress": {
         "example": false,
         "type": "boolean"
       },
       "basePath": {
         "example": "/",
+        "type": "string"
+      },
+      "certFingerprint": {
         "type": "string"
       },
       "clientCount": {
@@ -4900,12 +5217,21 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "type": "integer"
       },
+      "coreUp": {
+        "example": false,
+        "type": "boolean"
+      },
       "cpuPct": {
         "example": 12.5,
         "type": "number"
       },
       "createdAt": {
         "example": 1700000000,
+        "format": "int64",
+        "type": "integer"
+      },
+      "dataLimit": {
+        "example": 0,
         "format": "int64",
         "type": "integer"
       },
@@ -4925,8 +5251,16 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": "node-guid",
         "type": "string"
       },
+      "hasAgentToken": {
+        "example": false,
+        "type": "boolean"
+      },
       "hasApiToken": {
         "example": true,
+        "type": "boolean"
+      },
+      "hasProxyPass": {
+        "example": false,
         "type": "boolean"
       },
       "heartbeatAgeMillis": {
@@ -4934,6 +5268,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "nullable": true,
         "type": "integer"
+      },
+      "host": {
+        "example": "node.example.com",
+        "type": "string"
       },
       "id": {
         "example": 1,
@@ -4956,6 +5294,11 @@ export const SCHEMAS: Record<string, unknown> = {
         },
         "type": "array"
       },
+      "kind": {
+        "description": "Agent flavour (§3): Kind is \"panel\" for a full remote panel or\n\"agent\" for a pw-panel-node agent. The remaining fields are only\nmeaningful for agent nodes; HasAgentToken/HasProxyPass keep the\nsecrets write-only like HasApiToken.",
+        "example": "panel",
+        "type": "string"
+      },
       "lastError": {
         "type": "string"
       },
@@ -4972,6 +5315,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": 45.2,
         "type": "number"
       },
+      "multiplier": {
+        "example": 1,
+        "type": "integer"
+      },
       "name": {
         "example": "edge-1",
         "type": "string"
@@ -4985,6 +5332,9 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": 2097152,
         "format": "int64",
         "type": "integer"
+      },
+      "note": {
+        "type": "string"
       },
       "onlineCount": {
         "example": 5,
@@ -5012,6 +5362,24 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": 2053,
         "type": "integer"
       },
+      "proxyEnabled": {
+        "example": false,
+        "type": "boolean"
+      },
+      "proxyHost": {
+        "type": "string"
+      },
+      "proxyPort": {
+        "example": 0,
+        "type": "integer"
+      },
+      "proxyType": {
+        "example": "socks",
+        "type": "string"
+      },
+      "proxyUser": {
+        "type": "string"
+      },
       "remark": {
         "example": "Primary edge",
         "type": "string"
@@ -5022,6 +5390,9 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "status": {
         "example": "online",
+        "type": "string"
+      },
+      "tags": {
         "type": "string"
       },
       "tlsVerifyMode": {
@@ -5048,6 +5419,11 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "type": "integer"
       },
+      "usedTraffic": {
+        "example": 0,
+        "format": "int64",
+        "type": "integer"
+      },
       "xrayError": {
         "type": "string"
       },
@@ -5063,41 +5439,62 @@ export const SCHEMAS: Record<string, unknown> = {
     "required": [
       "activeCount",
       "address",
+      "agentConfigHash",
+      "agentEngines",
+      "agentLastSeen",
+      "agentPort",
+      "agentVersion",
       "allowPrivateAddress",
       "basePath",
+      "certFingerprint",
       "clientCount",
       "configDirty",
       "configDirtyAt",
+      "coreUp",
       "cpuPct",
       "createdAt",
+      "dataLimit",
       "depletedCount",
       "disabledCount",
       "enable",
       "guid",
+      "hasAgentToken",
       "hasApiToken",
+      "hasProxyPass",
+      "host",
       "id",
       "inboundCount",
       "inboundSyncMode",
       "inboundTags",
+      "kind",
       "lastError",
       "lastHeartbeat",
       "latencyMs",
       "memPct",
+      "multiplier",
       "name",
       "netDown",
       "netUp",
+      "note",
       "onlineCount",
       "onlineTotalCount",
       "outboundTag",
       "panelVersion",
       "pinnedCertSha256",
       "port",
+      "proxyEnabled",
+      "proxyHost",
+      "proxyPort",
+      "proxyType",
+      "proxyUser",
       "remark",
       "scheme",
       "status",
+      "tags",
       "tlsVerifyMode",
       "updatedAt",
       "uptimeSecs",
+      "usedTraffic",
       "xrayError",
       "xrayState",
       "xrayVersion"

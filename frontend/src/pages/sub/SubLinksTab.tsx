@@ -5,7 +5,7 @@ import { CopyOutlined, DownloadOutlined } from '@ant-design/icons';
 
 import SubQrButton from './SubQrButton';
 
-type SubLinkKind = 'SUB' | 'JSON' | 'CLASH';
+type SubLinkKind = 'SUB' | 'JSON' | 'CLASH' | 'SINGBOX';
 
 interface SubLinkRow {
   kind: SubLinkKind;
@@ -21,6 +21,7 @@ interface SubLinksTabProps {
   subUrl: string;
   subJsonUrl: string;
   subClashUrl: string;
+  subSingboxUrl: string;
   format: SubPageFormat;
   onCopy: (value: string) => void;
 }
@@ -33,12 +34,14 @@ const QR_KIND_BY_FORMAT: Record<SubPageFormat, SubLinkKind> = {
   raw: 'SUB',
   json: 'JSON',
   clash: 'CLASH',
+  singbox: 'SINGBOX',
 };
 
 export default function SubLinksTab({
   subUrl,
   subJsonUrl,
   subClashUrl,
+  subSingboxUrl,
   format,
   onCopy,
 }: SubLinksTabProps) {
@@ -58,6 +61,13 @@ export default function SubLinksTab({
       color: 'gold',
       url: subClashUrl,
       title: 'Clash / Mihomo',
+      downloadable: true,
+    },
+    {
+      kind: 'SINGBOX' as const,
+      color: 'blue',
+      url: subSingboxUrl,
+      title: 'sing-box',
       downloadable: true,
     },
   ].filter((row) => row.url);

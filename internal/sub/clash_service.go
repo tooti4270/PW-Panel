@@ -16,14 +16,20 @@ import (
 	"github.com/tooti4270/pw-panel/v3/internal/amneziawg"
 	"github.com/tooti4270/pw-panel/v3/internal/database/model"
 	wgutil "github.com/tooti4270/pw-panel/v3/internal/util/wireguard"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 )
 
 type SubClashService struct {
 	enableRouting  bool
 	clashRules     string
 	clashRemoteDNS bool
-	SubService     *SubService
+	// template (§6) is the global Clash document template ("" = built-in).
+	template   string
+	SubService *SubService
 }
+
+// SetTemplate sets the global Clash document template ("" = built-in).
+func (s *SubClashService) SetTemplate(t string) { s.template = t }
 
 var errNoLegacyClashProxies = errors.New("no Clash for Windows-compatible proxies found; use the Mihomo subscription for modern proxy types")
 
@@ -199,7 +205,45 @@ func (s *SubClashService) getClash(subId string, host string, legacy bool) (stri
 		return "", "", err
 	}
 
+	// §6 whole-document template: wraps the pre-rendered fragments; a
+	// render failure serves the built-in document (see client_template.go).
+	if s.template != "" && !legacy {
+		ctx := subReq.templateContext(subId, host, firstEmailOf(emails), proxyDisplayName(proxies), traffic)
+		if frag, err := yaml.Marshal(proxies); err == nil {
+			ctx.Proxies = string(frag)
+		}
+		if frag, err := yaml.Marshal(config["proxy-groups"]); err == nil {
+			ctx.ProxyGroups = string(frag)
+		}
+		if frag, err := yaml.Marshal(config["rules"]); err == nil {
+			ctx.Rules = string(frag)
+		}
+		for _, p := range proxies {
+			if name, ok := p["name"].(string); ok && name != "" {
+				ctx.ProxyNames = append(ctx.ProxyNames, name)
+			}
+		}
+		ctx.Entries = ctx.Proxies
+		return renderClientTemplate(service.ClientTemplateClash, s.template, ctx, string(finalYAML)), header, nil
+	}
+
 	return string(finalYAML), header, nil
+}
+
+func firstEmailOf(emails []string) string {
+	if len(emails) > 0 {
+		return emails[0]
+	}
+	return ""
+}
+
+func proxyDisplayName(proxies []map[string]any) string {
+	for _, p := range proxies {
+		if name, ok := p["name"].(string); ok && name != "" {
+			return name
+		}
+	}
+	return ""
 }
 
 func newClashConfig(proxies []map[string]any, allowDirect bool) map[string]any {
@@ -1334,6 +1378,10 @@ func (s *SubClashService) applySecurity(proxy map[string]any, security string, s
 					proxy["skip-cert-verify"] = true
 				}
 			}
+			// §6 self-signed verdict, injected by tlsData as an OR-condition.
+			if insecure, ok := tlsSettings["allowInsecure"].(bool); ok && insecure {
+				proxy["skip-cert-verify"] = true
+			}
 			if pins, ok := tlsSettings["pin-sha256"].([]any); ok && len(pins) > 0 {
 				proxy["pin-sha256"] = pins
 			}
@@ -1398,6 +1446,12 @@ func (s *SubClashService) tlsData(tData map[string]any) map[string]any {
 	if pins, ok := tlsClientSettings["pinnedPeerCertSha256"].([]any); ok && len(pins) > 0 {
 		tlsData["pin-sha256"] = pins
 	}
+	// §6: the cryptographic self-signed verdict (streamkeys.go) — computed
+	// here because tlsData is where the stored certificates are still
+	// present; downstream only sees the pruned client shape.
+	if selfSigned, _ := tlsSelfSigned(tData); selfSigned {
+		tlsData["allowInsecure"] = true
+	}
 	return tlsData
 }
 
@@ -1406,6 +1460,14 @@ func (s *SubClashService) realityData(rData map[string]any) map[string]any {
 	realityClientSettings, _ := rData["settings"].(map[string]any)
 	if publicKey, ok := realityClientSettings["publicKey"].(string); ok {
 		rDataOut["publicKey"] = publicKey
+	}
+	// §6: an inbound that stored only the private key must still emit a
+	// public key — derive it (realityPublicKey also covers a top-level
+	// publicKey). Without this the Clash REALITY proxy is unusable.
+	if pk, _ := rDataOut["publicKey"].(string); pk == "" {
+		if derived := realityPublicKey(rData); derived != "" {
+			rDataOut["publicKey"] = derived
+		}
 	}
 	if fingerprint, ok := realityClientSettings["fingerprint"].(string); ok {
 		rDataOut["fingerprint"] = fingerprint

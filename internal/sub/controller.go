@@ -30,9 +30,10 @@ const (
 	subClashLegacyPath = "/clash-legacy/"
 
 	// Which subscription format the route that rendered the page serves.
-	subPageFormatRaw   = "raw"
-	subPageFormatJSON  = "json"
-	subPageFormatClash = "clash"
+	subPageFormatRaw     = "raw"
+	subPageFormatJSON    = "json"
+	subPageFormatClash   = "clash"
+	subPageFormatSingbox = "singbox"
 )
 
 // writeSubError translates a service-layer result into an HTTP response.
@@ -85,9 +86,17 @@ type SUBController struct {
 	subEncrypt         bool
 	updateInterval     string
 
-	subService      *SubService
-	subJsonService  *SubJsonService
-	subClashService *SubClashService
+	// §6 sing-box format + in-panel sub-page template.
+	subSingboxPath       string
+	singboxEnabled       bool
+	subSingboxAutoDetect bool
+	singboxUserAgent     *regexp.Regexp
+	subPageTemplate      string
+
+	subService        *SubService
+	subJsonService    *SubJsonService
+	subClashService   *SubClashService
+	subSingboxService *SubSingboxService
 	clientService   service.ClientService
 	settingService  service.SettingService
 
@@ -112,6 +121,15 @@ type subControllerConfig struct {
 	subJsonAlwaysArray     bool
 	subJsonEnabled         bool
 	subClashEnabled        bool
+
+	// §6 sing-box format, document templates, sub-page template.
+	subSingboxPath       string
+	subSingboxEnabled    bool
+	subSingboxAutoDetect bool
+	subClashTemplate     string
+	subSingboxTemplate   string
+	subJsonTemplate      string
+	subPageTemplate      string
 
 	subEncrypt     bool
 	remarkTemplate string
@@ -194,6 +212,32 @@ func WithSUBJsonEnabled(value bool) SUBControllerOption {
 
 func WithSUBClashEnabled(value bool) SUBControllerOption {
 	return func(config *subControllerConfig) { config.subClashEnabled = value }
+}
+
+// §6 sing-box format + template options.
+
+func WithSUBSingboxPath(value string) SUBControllerOption {
+	return func(config *subControllerConfig) { config.subSingboxPath = value }
+}
+
+func WithSUBSingboxEnabled(value bool) SUBControllerOption {
+	return func(config *subControllerConfig) { config.subSingboxEnabled = value }
+}
+
+func WithSUBSingboxAutoDetect(value bool) SUBControllerOption {
+	return func(config *subControllerConfig) { config.subSingboxAutoDetect = value }
+}
+
+func WithSUBDocumentTemplates(clash, singbox, json string) SUBControllerOption {
+	return func(config *subControllerConfig) {
+		config.subClashTemplate = clash
+		config.subSingboxTemplate = singbox
+		config.subJsonTemplate = json
+	}
+}
+
+func WithSUBPageTemplate(value string) SUBControllerOption {
+	return func(config *subControllerConfig) { config.subPageTemplate = value }
 }
 
 func WithSUBEncryption(value bool) SUBControllerOption {
@@ -297,6 +341,7 @@ func defaultSUBControllerConfig() subControllerConfig {
 		subPath:        "/sub/",
 		subJsonPath:    "/json/",
 		subClashPath:   "/clash/",
+		subSingboxPath: "/singbox/",
 		subEncrypt:     true,
 		remarkTemplate: service.DefaultRemarkTemplate,
 		updateInterval: "12",
@@ -318,9 +363,15 @@ func NewSUBController(g *gin.RouterGroup, options ...SUBControllerOption) *SUBCo
 
 	sub := NewSubService(config.remarkTemplate)
 	releaseSettingsCache := sub.enableSettingsCache()
+	sub.urlPaths = &subURLPaths{sub: config.subPath, json: config.subJsonPath, clash: config.subClashPath, singbox: config.subSingboxPath}
 	subJsonSvc := NewSubJsonService(config.subJsonMux, config.subJsonRules, config.subJsonFinalMask, config.subJsonRoutingRules, sub)
 	subJsonSvc.SetObservatoryConfig(config.subJsonObservatory)
 	subJsonSvc.SetDnsConfig(config.subJsonDns)
+	subJsonSvc.SetTemplate(config.subJsonTemplate)
+	subClashSvc := NewSubClashService(config.subClashEnableRouting, config.subClashRules, config.subClashRemoteDNS, sub)
+	subClashSvc.SetTemplate(config.subClashTemplate)
+	subSingboxSvc := NewSubSingboxService(sub)
+	subSingboxSvc.SetTemplate(config.subSingboxTemplate)
 	a := &SUBController{
 		subTitle:            config.subTitle,
 		subSupportUrl:       config.subSupportURL,
@@ -350,9 +401,16 @@ func NewSUBController(g *gin.RouterGroup, options ...SUBControllerOption) *SUBCo
 		subEncrypt:         config.subEncrypt,
 		updateInterval:     config.updateInterval,
 
-		subService:      sub,
-		subJsonService:  subJsonSvc,
-		subClashService: NewSubClashService(config.subClashEnableRouting, config.subClashRules, config.subClashRemoteDNS, sub),
+		subSingboxPath:       config.subSingboxPath,
+		singboxEnabled:       config.subSingboxEnabled,
+		subSingboxAutoDetect: config.subSingboxAutoDetect,
+		singboxUserAgent:     compileUserAgentRegex("sing-box", "", service.DefaultSubSingboxUserAgentRegex),
+		subPageTemplate:      config.subPageTemplate,
+
+		subService:        sub,
+		subJsonService:    subJsonSvc,
+		subClashService:   subClashSvc,
+		subSingboxService: subSingboxSvc,
 
 		subTemplateCache:     map[string]*cachedSubTemplate{},
 		releaseSettingsCache: releaseSettingsCache,
@@ -378,6 +436,11 @@ func (a *SUBController) initRouter(g *gin.RouterGroup) {
 		gJson := g.Group(a.subJsonPath, setNoCacheHeaders)
 		gJson.GET(":subid", a.subJsons)
 		gJson.HEAD(":subid", a.subJsons)
+	}
+	if a.singboxEnabled {
+		gSingbox := g.Group(a.subSingboxPath, setNoCacheHeaders)
+		gSingbox.GET(":subid", a.subSingboxs)
+		gSingbox.HEAD(":subid", a.subSingboxs)
 	}
 	if a.clashEnabled {
 		gClash := g.Group(a.subClashPath, setNoCacheHeaders)
@@ -415,6 +478,9 @@ func (a *SUBController) configuredSubscriptionPathOwner(candidate string) string
 	}
 	if a.clashEnabled && sameSubscriptionPath(candidate, a.subClashPath) {
 		return "Clash subscription"
+	}
+	if a.singboxEnabled && sameSubscriptionPath(candidate, a.subSingboxPath) {
+		return "sing-box subscription"
 	}
 	return ""
 }
@@ -476,6 +542,10 @@ func (a *SUBController) buildSubPageData(c *gin.Context) (PageData, bool) {
 	if !a.clashEnabled {
 		subClashURL = ""
 	}
+	var subSingboxURL string
+	if a.singboxEnabled {
+		subSingboxURL = subReq.templateContext(subId, host, "", "", traffic).SingboxURL
+	}
 	basePath, exists := c.Get("base_path")
 	if !exists {
 		basePath = "/"
@@ -483,6 +553,7 @@ func (a *SUBController) buildSubPageData(c *gin.Context) (PageData, bool) {
 	basePathStr := basePath.(string)
 	metadata := a.metadataForSubRequest(func() *SubService { return subReq }, subId, "")
 	page := subReq.BuildPageData(subId, hostHeader, traffic, lastOnline, subs, emails, subURL, subJsonURL, subClashURL, basePathStr, metadata.Title, metadata.SupportURL)
+	page.SubSingboxUrl = subSingboxURL
 	page.SubAnnounce = metadata.Announce
 	return page, true
 }
@@ -531,6 +602,11 @@ func (a *SUBController) subs(c *gin.Context) {
 	if shouldAutoServeJson(a.jsonAutoDetect, a.jsonEnabled, false, userAgent, a.jsonUserAgent) && a.serveJsonBody(c, true, "application/json; charset=utf-8", false) {
 		a.recordSubscriptionFetch(c)
 		logSubscriptionRoute(userAgent, "json")
+		return
+	}
+	if shouldAutoServeFormat(a.subSingboxAutoDetect, a.singboxEnabled, false, userAgent, a.singboxUserAgent) && a.serveSingboxBody(c, false) {
+		a.recordSubscriptionFetch(c)
+		logSubscriptionRoute(userAgent, "singbox")
 		return
 	}
 	logSubscriptionRoute(userAgent, "raw")
@@ -667,6 +743,31 @@ func (a *SUBController) serveSubPage(c *gin.Context, basePath string, page PageD
 
 	subData := a.subPageContext(page)
 
+	// §6 in-panel subscription page template (subPageTemplate setting):
+	// precedence in-panel → theme dir → built-in SPA. A broken in-panel
+	// template falls back to the BUILT-IN page (not the theme dir — the
+	// admin's newest intent is the in-panel text, and silently
+	// resurrecting an older on-disk theme would hide the breakage).
+	if a.subPageTemplate != "" {
+		if len(a.subPageTemplate) > service.MaxSubPageTemplateBytes {
+			logger.Error("sub: in-panel subscription template exceeds the size limit, using default page")
+		} else if tmpl, err := template.New("subpage-panel").Parse(a.subPageTemplate); err != nil {
+			logger.Error("sub: in-panel subscription template parse failed, using default page:", err)
+		} else {
+			var buf bytes.Buffer
+			if execErr := tmpl.Execute(&buf, subData); execErr != nil {
+				logger.Error("sub: in-panel subscription template execution failed, using default page:", execErr)
+			} else {
+				c.Data(http.StatusOK, "text/html; charset=utf-8", buf.Bytes())
+				return
+			}
+		}
+		// Broken in-panel template: serve the built-in page below,
+		// skipping the theme-dir tier on purpose.
+		c.Data(http.StatusOK, "text/html; charset=utf-8", injectSubPageData(body, basePath, subData))
+		return
+	}
+
 	// When an admin has configured a custom subscription theme, render it
 	// instead of the default SPA. We render into a buffer first so a template
 	// that fails mid-execution can't leave a partially-written (corrupt)
@@ -687,6 +788,11 @@ func (a *SUBController) serveSubPage(c *gin.Context, basePath string, page PageD
 		}
 	}
 
+	c.Data(http.StatusOK, "text/html; charset=utf-8", injectSubPageData(body, basePath, subData))
+}
+
+// injectSubPageData embeds the page view-model into the built-in SPA body.
+func injectSubPageData(body []byte, basePath string, subData map[string]any) []byte {
 	subDataJSON, err := json.Marshal(subData)
 	if err != nil {
 		subDataJSON = []byte("{}")
@@ -709,7 +815,7 @@ func (a *SUBController) serveSubPage(c *gin.Context, basePath string, page PageD
 		`window.__SUB_PAGE_DATA__=` + string(subDataJSON) + `;</script></head>`)
 	out := bytes.Replace(body, []byte("</head>"), inject, 1)
 
-	c.Data(http.StatusOK, "text/html; charset=utf-8", out)
+	return out
 }
 
 // subPageContext builds the shared view-model map: the template context for
@@ -742,6 +848,7 @@ func (a *SUBController) subPageContext(page PageData) map[string]any {
 		"subUrl":        page.SubUrl,
 		"subJsonUrl":    page.SubJsonUrl,
 		"subClashUrl":   page.SubClashUrl,
+		"subSingboxUrl": page.SubSingboxUrl,
 		"subFormat":     page.Format,
 		"subTitle":      page.SubTitle,
 		"subSupportUrl": page.SubSupportUrl,
@@ -907,6 +1014,56 @@ func (a *SUBController) serveJsonBody(c *gin.Context, alwaysReturnArray bool, co
 	}
 
 	c.Data(200, contentType, []byte(jsonSub))
+	return true
+}
+
+// subSingboxs serves the sing-box document (§6), mirroring subJsons.
+func (a *SUBController) subSingboxs(c *gin.Context) {
+	if strings.EqualFold(c.Query("view"), "raw") {
+		if !a.enforceHwid(c, hwidJSON) {
+			return
+		}
+		if !a.serveSingboxBody(c, true) {
+			writeSubError(c, nil)
+		}
+		a.recordSubscriptionFetch(c)
+		return
+	}
+	if a.maybeServeSubPage(c, subPageFormatSingbox) {
+		return
+	}
+	if !a.enforceHwid(c, hwidJSON) {
+		return
+	}
+	if !a.serveSingboxBody(c, false) {
+		writeSubError(c, nil)
+	}
+	a.recordSubscriptionFetch(c)
+}
+
+func (a *SUBController) serveSingboxBody(c *gin.Context, rawDownload bool) bool {
+	subId := c.Param("subid")
+	scheme, host, hostWithPort, _ := a.subService.ResolveRequest(c)
+	singboxSub, header, err := a.subSingboxService.GetSingbox(subId, host)
+	if err != nil {
+		writeSubError(c, err)
+		return true
+	}
+	if len(singboxSub) == 0 && header == "" {
+		return false
+	}
+	var subReq *SubService
+	metadata := a.metadataForSubRequest(func() *SubService {
+		if subReq == nil {
+			subReq = a.subService.ForRequest(host)
+		}
+		return subReq
+	}, subId, builtinProfileURL(c, scheme, hostWithPort))
+	a.ApplyCommonHeaders(c, header, a.updateInterval, metadata.Title, metadata.SupportURL, metadata.ProfileURL, metadata.Announce, a.subEnableRouting, a.subRoutingRules, a.subHideSettings)
+	if rawDownload {
+		c.Writer.Header().Set("Content-Disposition", `attachment; filename="subscription.json"`)
+	}
+	c.Data(200, "application/json; charset=utf-8", []byte(singboxSub))
 	return true
 }
 

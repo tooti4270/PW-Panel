@@ -137,6 +137,17 @@ func (s *SubService) hostEndpoints(inbound *model.Inbound, format string) (eps [
 // hostEndpointMaps is one host's externalProxy entries: a CIDR address expands into RandomCount
 // random addresses from the range, any other address is a single entry.
 func (s *SubService) hostEndpointMaps(h *model.Host, defaultDest string, defaultPort int) []map[string]any {
+	// §6: expand the host's Address/Sni/HostHeader templates (custom vars,
+	// rotation pools, "*" → the client's salt) on a copy, before any
+	// format sees the endpoint — every renderer downstream of this
+	// projection inherits the expansion.
+	if h.Address != "" || h.Sni != "" || h.HostHeader != "" {
+		hExp := *h
+		hExp.Address = s.expandHostField(h, "address", h.Address)
+		hExp.Sni = s.expandHostField(h, "sni", h.Sni)
+		hExp.HostHeader = s.expandHostField(h, "host", h.HostHeader)
+		h = &hExp
+	}
 	shared := s.sharedHostSni(h)
 	if IsCIDR(h.Address) {
 		count := max(h.RandomCount, 1)

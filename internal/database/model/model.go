@@ -1143,6 +1143,10 @@ type ClientRecord struct {
 	// §4 sidecar credentials (see Client.ShadowTlsPassword).
 	ShadowTlsPassword string `json:"shadowTlsPassword" gorm:"column:shadow_tls_password;default:''"`
 	SnellUserkey      string `json:"snellUserkey" gorm:"column:snell_userkey;default:''"`
+	// §6 host salt: a stable per-client random string minted once by the
+	// subscription service and substituted for "*" in host address
+	// templates (see internal/sub/host_salt.go). Never rotated once set.
+	HostSalt string `json:"hostSalt" gorm:"column:host_salt;default:''"`
 	LimitIP           int               `json:"limitIp" gorm:"column:limit_ip"`
 	LimitHwid         int               `json:"limitHwid" gorm:"column:limit_hwid;default:0"`
 	TotalGB           int64             `json:"totalGB" gorm:"column:total_gb"`
@@ -1374,6 +1378,12 @@ type Host struct {
 	MihomoX25519    bool   `json:"mihomoX25519" form:"mihomoX25519" gorm:"column:mihomo_x25519"`
 	ShuffleHost     bool   `json:"shuffleHost" form:"shuffleHost" gorm:"column:shuffle_host"`
 	RandomCount     int    `json:"randomCount" form:"randomCount" gorm:"default:1;column:random_count" example:"1"`
+
+	// §6 rotation pools: Address/Sni/HostHeader may hold a comma-separated
+	// pool; RotationMode is "" / "random" (fresh pick per response) or
+	// "sticky" (FNV pick of client identity + host id + TTL bucket).
+	RotationMode       string `json:"rotationMode" form:"rotationMode" gorm:"column:rotation_mode;default:''" validate:"omitempty,oneof=random sticky" example:"sticky"`
+	RotationTTLMinutes int    `json:"rotationTtlMinutes" form:"rotationTtlMinutes" gorm:"column:rotation_ttl_minutes;default:0" example:"60"`
 
 	NodeGuids []string `json:"nodeGuids,omitempty" form:"nodeGuids" gorm:"serializer:json;column:node_guids"`
 

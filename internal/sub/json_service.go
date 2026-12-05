@@ -19,6 +19,7 @@ import (
 	"github.com/tooti4270/pw-panel/v3/internal/util/maskcompat"
 	"github.com/tooti4270/pw-panel/v3/internal/util/random"
 	wgutil "github.com/tooti4270/pw-panel/v3/internal/util/wireguard"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 )
 
 //go:embed default.json
@@ -41,8 +42,14 @@ type SubJsonService struct {
 	// dnsBlock is the panel DNS override, fixed for the service's lifetime.
 	dnsBlock map[string]any
 
+	// template (§6) is the global Xray-JSON document template ("" = built-in).
+	template string
+
 	SubService *SubService
 }
+
+// SetTemplate sets the global Xray-JSON document template ("" = built-in).
+func (s *SubJsonService) SetTemplate(t string) { s.template = t }
 
 type bakedRoutingState struct {
 	spec       jsonRoutingSpec
@@ -340,6 +347,19 @@ func (s *SubJsonService) GetJson(subId string, host string, alwaysReturnArray bo
 		finalJson, _ = json.MarshalIndent(configArray[0], "", "  ")
 	} else {
 		finalJson, _ = json.MarshalIndent(configArray, "", "  ")
+	}
+
+	// §6 whole-document template: wraps the built-in document as the
+	// {{ .Configs }} fragment; a render failure serves the built-in.
+	if s.template != "" {
+		ctx := subReq.templateContext(subId, host, firstEmailOf(emails), "", traffic)
+		ctx.Configs = string(finalJson)
+		if len(configArray) > 0 {
+			first, _ := json.MarshalIndent(configArray[0], "", "  ")
+			ctx.Config = string(first)
+		}
+		ctx.Entries = ctx.Configs
+		return renderClientTemplate(service.ClientTemplateJSON, s.template, ctx, string(finalJson)), header, nil
 	}
 
 	return string(finalJson), header, nil
@@ -723,6 +743,14 @@ func (s *SubJsonService) buildBalancerConfig(balancer *model.SubBalancer, entrie
 }
 
 func (s *SubJsonService) getConfig(subReq *SubService, inbound *model.Inbound, client model.Client, host string) []json_util.RawMessage {
+	// §6: protocols with no Xray-JSON outbound (the §4/§5 sidecar/daemon
+	// families) must not produce a config holding only the default
+	// outbounds — they are delivered by the formats that can express them.
+	switch inbound.Protocol {
+	case "vmess", "vless", "trojan", "shadowsocks", "hysteria", "masque", "wireguard", "amneziawg", "tuic":
+	default:
+		return nil
+	}
 	var newJsonArray []json_util.RawMessage
 	stream := s.streamData(inbound.StreamSettings, subKey(client))
 
@@ -953,6 +981,23 @@ func (s *SubJsonService) tlsData(tData map[string]any) map[string]any {
 		tlsData["cipherSuites"] = cs
 	}
 	putClientTLSVerification(tlsData, tlsClientSettings)
+	// §6: cryptographic self-signed verdict (streamkeys.go) as an
+	// OR-condition next to the explicit verification settings. When the
+	// inbound carries no serverName of its own, the certificate's own
+	// name becomes the SNI — the migrated MASQUE inbound (fork shape:
+	// tlsSettings with only alpn + a self-signed CN=localhost cert) is
+	// the case that needs both: without them its JSON entry exists but
+	// no client can complete the TLS handshake through it.
+	if selfSigned, name := tlsSelfSigned(tData); selfSigned {
+		tlsData["allowInsecure"] = true
+		if sn, _ := tlsData["serverName"].(string); sn == "" && name != "" {
+			tlsData["serverName"] = name
+		}
+	}
+	if tlsData["serverName"] == nil {
+		// A JSON null serverName is dead weight in a client config.
+		delete(tlsData, "serverName")
+	}
 	return tlsData
 }
 
@@ -988,6 +1033,13 @@ func (s *SubJsonService) realityData(rData map[string]any, clientKey string) map
 
 	rltyData["show"] = false
 	rltyData["publicKey"] = rltyClientSettings["publicKey"]
+	// §6: derive the public key from the stored private key when the
+	// client settings never wrote one (same fix as the raw links, §2).
+	if pk, _ := rltyData["publicKey"].(string); pk == "" {
+		if derived := realityPublicKey(rData); derived != "" {
+			rltyData["publicKey"] = derived
+		}
+	}
 	rltyData["fingerprint"] = rltyClientSettings["fingerprint"]
 	rltyData["mldsa65Verify"] = rltyClientSettings["mldsa65Verify"]
 

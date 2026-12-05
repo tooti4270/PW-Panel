@@ -79,6 +79,24 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 		return nil, err
 	}
 
+	// §6 sing-box format + document/page templates.
+	SingboxPath, err := s.settingService.GetSubSingboxPath()
+	if err != nil {
+		return nil, err
+	}
+	subSingboxEnable, err := s.settingService.GetSubSingboxEnable()
+	if err != nil {
+		subSingboxEnable = false
+	}
+	subSingboxAutoDetect, err := s.settingService.GetSubSingboxAutoDetect()
+	if err != nil {
+		subSingboxAutoDetect = false
+	}
+	subClashTemplate, _ := s.settingService.GetSubClashTemplate()
+	subSingboxTemplate, _ := s.settingService.GetSubSingboxTemplate()
+	subJsonTemplate, _ := s.settingService.GetSubJsonTemplate()
+	subPageTemplate, _ := s.settingService.GetSubPageTemplate()
+
 	subJsonEnable, err := s.settingService.GetSubJsonEnable()
 	if err != nil {
 		return nil, err
@@ -374,6 +392,11 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 		WithSUBJsonAlwaysArray(subJsonAlwaysArray),
 		WithSUBJsonEnabled(subJsonEnable),
 		WithSUBClashEnabled(subClashEnable),
+		WithSUBSingboxPath(SingboxPath),
+		WithSUBSingboxEnabled(subSingboxEnable),
+		WithSUBSingboxAutoDetect(subSingboxAutoDetect),
+		WithSUBDocumentTemplates(subClashTemplate, subSingboxTemplate, subJsonTemplate),
+		WithSUBPageTemplate(subPageTemplate),
 		WithSUBEncryption(Encrypt),
 		WithSUBRemarkTemplate(RemarkTemplate),
 		WithSUBUpdateInterval(SubUpdates),

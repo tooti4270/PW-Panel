@@ -25,6 +25,9 @@ type remarkContext struct {
 	hostRemark string
 	transport  string
 	security   string
+	// customVars (§6): admin variables from subHostCustomVars, consulted
+	// as FALLBACK values — a built-in token always wins over a custom key.
+	customVars map[string]string
 }
 
 // configName is the display name for a link: always the inbound's own remark.
@@ -285,6 +288,12 @@ func remarkVarValue(token string, ctx remarkContext) string {
 		return timeLeftLabel(st.ExpiryTime)
 	case "JALALI_EXPIRE_DATE":
 		return jalaliExpireDateLabel(st.ExpiryTime)
+	}
+	// §6 fallback: admin custom variables (subHostCustomVars).
+	if ctx.customVars != nil {
+		if v, ok := ctx.customVars[token]; ok {
+			return v
+		}
 	}
 	return ""
 }
@@ -663,6 +672,7 @@ func (s *SubService) genTemplatedRemark(inbound *model.Inbound, client model.Cli
 		hostRemark: hostRemark,
 		transport:  transport,
 		security:   inboundSecurity(inbound),
+		customVars: s.hostCustomVars(),
 	}
 	var tmpl string
 	if s.subscriptionBody {

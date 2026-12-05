@@ -170,6 +170,18 @@ type AllSetting struct {
 	SubThemeDir           string `json:"subThemeDir" form:"subThemeDir"`
 	SubHideSettings       bool   `json:"subHideSettings" form:"subHideSettings"`
 
+	// §6 subscriptions completion: sing-box format, per-format whole-document
+	// templates, the in-panel sub-page template, and host custom variables.
+	SubSingboxEnable     bool   `json:"subSingboxEnable" form:"subSingboxEnable"`
+	SubSingboxPath       string `json:"subSingboxPath" form:"subSingboxPath"`
+	SubSingboxURI        string `json:"subSingboxURI" form:"subSingboxURI"`
+	SubSingboxAutoDetect bool   `json:"subSingboxAutoDetect" form:"subSingboxAutoDetect"`
+	SubClashTemplate     string `json:"subClashTemplate" form:"subClashTemplate"`
+	SubSingboxTemplate   string `json:"subSingboxTemplate" form:"subSingboxTemplate"`
+	SubJsonTemplate      string `json:"subJsonTemplate" form:"subJsonTemplate"`
+	SubPageTemplate      string `json:"subPageTemplate" form:"subPageTemplate"`
+	SubHostCustomVars    string `json:"subHostCustomVars" form:"subHostCustomVars"`
+
 	// Happ client customization settings (app-management / routing / UX).
 	SubHappAutoDetect          bool   `json:"subHappAutoDetect" form:"subHappAutoDetect"`
 	SubHappProviderId          string `json:"subHappProviderId" form:"subHappProviderId"`
@@ -388,6 +400,7 @@ func (s *AllSetting) CheckValid() error {
 		{"subscription path", s.SubPath},
 		{"subscription JSON path", s.SubJsonPath},
 		{"subscription Clash path", s.SubClashPath},
+		{"subscription sing-box path", s.SubSingboxPath},
 	} {
 		if pathHasForbiddenChar(p.value) {
 			return common.NewError("URI path contains an invalid character:", p.name)
@@ -419,6 +432,13 @@ func (s *AllSetting) CheckValid() error {
 	}
 	if !strings.HasSuffix(s.SubClashPath, "/") {
 		s.SubClashPath += "/"
+	}
+
+	if !strings.HasPrefix(s.SubSingboxPath, "/") {
+		s.SubSingboxPath = "/" + s.SubSingboxPath
+	}
+	if !strings.HasSuffix(s.SubSingboxPath, "/") {
+		s.SubSingboxPath += "/"
 	}
 
 	for _, sched := range []struct{ name, spec string }{
@@ -540,4 +560,7 @@ type HostGroup struct {
 	MihomoX25519           bool     `json:"mihomoX25519"`
 	ShuffleHost            bool     `json:"shuffleHost"`
 	RandomCount            int      `json:"randomCount" validate:"omitempty,min=1,max=100"`
+	// §6 rotation pools (comma-separated Address/Sni/HostHeader values).
+	RotationMode       string `json:"rotationMode" validate:"omitempty,oneof=random sticky"`
+	RotationTTLMinutes int    `json:"rotationTtlMinutes" validate:"omitempty,min=0"`
 }

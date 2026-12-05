@@ -2192,7 +2192,22 @@
         "useLegacy": "Use legacy core",
         "legacyNeedsComponent": "Install the xray-legacy component above to enable the legacy core.",
         "about": "Optional components are installed on demand. Inbounds that need a missing component are refused with an explanation until it is installed here. Dashboard Xray version updates are disabled: this panel ships two pinned cores, and a stock core would break the sidecar inbounds."
-      }
+      },
+      "subSingboxEnableTitle": "sing-box Subscription",
+      "subSingboxEnable": "Enable the sing-box JSON subscription format",
+      "subSingboxEnableDesc": "Serves a complete sing-box client document (selector/urltest groups included) at the sing-box subscription path.",
+      "subSingboxAutoDetect": "sing-box Auto-Detect",
+      "subSingboxAutoDetectDesc": "Serve the sing-box document on the raw subscription path when the client User-Agent matches sing-box apps.",
+      "subClashTemplate": "Clash Document Template",
+      "subClashTemplateDesc": "Go text/template wrapping the generated proxies ({{ .Proxies }}, {{ .ProxyGroups }}, {{ .Rules }}). Validated on save; empty = built-in document.",
+      "subSingboxTemplate": "sing-box Document Template",
+      "subSingboxTemplateDesc": "Go text/template wrapping the generated outbounds ({{ .Outbounds }}, {{ .ProxyOutbounds }}). Validated on save; empty = built-in document.",
+      "subJsonTemplate": "JSON Document Template",
+      "subJsonTemplateDesc": "Go text/template wrapping the generated Xray JSON document ({{ .Configs }}, {{ .Config }}). Validated on save; empty = built-in document.",
+      "subPageTemplate": "Subscription Page Template",
+      "subPageTemplateDesc": "In-panel Go html/template for the subscription info page. Takes precedence over the theme directory; a broken template falls back to the built-in page.",
+      "subHostCustomVars": "Host Custom Variables",
+      "subHostCustomVarsDesc": "One KEY=value per line. Each KEY becomes a {KEY} token in host address/SNI/host-header fields and a fallback {{KEY}} variable in remark templates."
     },
     "xray": {
       "save": "Save",
