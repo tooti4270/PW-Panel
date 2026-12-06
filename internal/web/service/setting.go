@@ -107,6 +107,10 @@ var defaultValueMap = map[string]string{
 	// "HH:MM" bounds in the panel time zone; both empty = unset.
 	"openvpnEmergencyWindowStart": "",
 	"openvpnEmergencyWindowEnd":   "",
+	// OpenVPN per-window speeds, panel-global defaults (Phase 3):
+	// megabits per second, 0 = unlimited.
+	"openvpnSpeedNormalMbps":    "0",
+	"openvpnSpeedEmergencyMbps": "0",
 	"tgBotEnable":                 "false",
 	"tgBotToken":                  "",
 	"tgBotProxy":                  "",

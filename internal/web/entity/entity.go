@@ -119,6 +119,11 @@ type AllSetting struct {
 	// the pair in its own settings.
 	OpenvpnEmergencyWindowStart string `json:"openvpnEmergencyWindowStart" form:"openvpnEmergencyWindowStart"`
 	OpenvpnEmergencyWindowEnd   string `json:"openvpnEmergencyWindowEnd" form:"openvpnEmergencyWindowEnd"`
+	// OpenVPN per-window speeds (Phase 3): panel-global defaults in
+	// megabits per second; 0 = unlimited. An OpenVPN inbound may
+	// override either value in its own settings.
+	OpenvpnSpeedNormalMbps    int `json:"openvpnSpeedNormalMbps" form:"openvpnSpeedNormalMbps"`
+	OpenvpnSpeedEmergencyMbps int `json:"openvpnSpeedEmergencyMbps" form:"openvpnSpeedEmergencyMbps"`
 	TwoFactorEnable bool   `json:"twoFactorEnable" form:"twoFactorEnable"`
 	TwoFactorToken  string `json:"twoFactorToken" form:"twoFactorToken"`
 

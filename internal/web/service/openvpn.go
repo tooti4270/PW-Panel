@@ -108,6 +108,12 @@ type openvpnSettings struct {
 	// default; see ResolveEmergencyWindow.
 	EmergencyWindowStart string `json:"emergencyWindowStart"`
 	EmergencyWindowEnd   string `json:"emergencyWindowEnd"`
+	// SpeedNormalMbps / SpeedEmergencyMbps are this inbound's
+	// override of the panel-global OpenVPN speeds (Phase 3), in
+	// megabits per second, 0 = unlimited. A nil pointer inherits the
+	// global default for that value; see ResolveOpenVPNSpeeds.
+	SpeedNormalMbps    *int `json:"speedNormalMbps"`
+	SpeedEmergencyMbps *int `json:"speedEmergencyMbps"`
 }
 
 func parseOpenVPNSettings(inbound *model.Inbound) openvpnSettings {
@@ -129,6 +135,12 @@ func parseOpenVPNSettings(inbound *model.Inbound) openvpnSettings {
 			}
 			if b, ok := raw["emergencyWindowEnd"]; ok {
 				_ = json.Unmarshal(b, &st.EmergencyWindowEnd)
+			}
+			if b, ok := raw["speedNormalMbps"]; ok {
+				_ = json.Unmarshal(b, &st.SpeedNormalMbps)
+			}
+			if b, ok := raw["speedEmergencyMbps"]; ok {
+				_ = json.Unmarshal(b, &st.SpeedEmergencyMbps)
 			}
 		}
 	}
