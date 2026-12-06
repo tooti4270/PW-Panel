@@ -104,3 +104,20 @@ type GroupFreezeState struct {
 }
 
 func (GroupFreezeState) TableName() string { return "group_freeze_states" }
+
+// ClientGroupMembership assigns one client to one inbound Group: the
+// client's effective inbound set is the UNION of its groups' inbounds.
+// This is the ONLY client→inbound assignment the panel UI writes — the
+// client form picks groups, never inbounds — and client_inbounds is the
+// materialized expansion of these rows, reconciled by the service layer
+// (ClientService.SetClientGroups) whenever memberships or a group's
+// contents change. It is distinct from GroupClient above: that row is §8
+// pool provenance (who created the client under which group), this row is
+// the client's live group assignment.
+type ClientGroupMembership struct {
+	ClientId  int   `json:"clientId" gorm:"primaryKey;column:client_id;index"`
+	GroupId   int   `json:"groupId" gorm:"primaryKey;column:group_id;index"`
+	CreatedAt int64 `json:"createdAt" gorm:"autoCreateTime:milli"`
+}
+
+func (ClientGroupMembership) TableName() string { return "client_group_memberships" }

@@ -429,6 +429,7 @@ func (b *BotController) createClient(c *gin.Context) {
 		botErr(c, terr)
 		return
 	}
+	payload.PreferredGroupId = ticket.GroupId
 	if ticket.Active && ticket.Quote.ForceExpiry {
 		payload.Client.ExpiryTime = ticket.Quote.ExpiryTime
 	}

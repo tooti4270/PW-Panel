@@ -457,10 +457,22 @@ export function useClients(options: UseClientsOptions = {}) {
   });
 
   const attachMut = useMutation({
-    mutationFn: ({ email, inboundIds }: { email: string; inboundIds: number[] }) =>
+    mutationFn: ({ email, groupIds }: { email: string; groupIds: number[] }) =>
       HttpUtil.post(
         `/panel/api/clients/${encodeURIComponent(email)}/attach`,
-        { inboundIds },
+        { groupIds },
+        { ...JSON_HEADERS, silentSuccess: true },
+      ),
+    onSuccess: (msg) => {
+      if (msg?.success) invalidateAll();
+    },
+  });
+
+  const setGroupsMut = useMutation({
+    mutationFn: ({ email, groupIds }: { email: string; groupIds: number[] }) =>
+      HttpUtil.post(
+        `/panel/api/clients/${encodeURIComponent(email)}/groups`,
+        { groupIds },
         { ...JSON_HEADERS, silentSuccess: true },
       ),
     onSuccess: (msg) => {
@@ -483,7 +495,7 @@ export function useClients(options: UseClientsOptions = {}) {
   const bulkAttachMut = useMutation({
     mutationFn: async (payload: {
       emails: string[];
-      inboundIds: number[];
+      groupIds: number[];
     }): Promise<Msg<BulkAttachResult>> => {
       const raw = await HttpUtil.post('/panel/api/clients/bulkAttach', payload, JSON_HEADERS);
       return parseMsg(raw, BulkAttachResultSchema, 'clients/bulkAttach');
@@ -494,10 +506,10 @@ export function useClients(options: UseClientsOptions = {}) {
   });
 
   const detachMut = useMutation({
-    mutationFn: ({ email, inboundIds }: { email: string; inboundIds: number[] }) =>
+    mutationFn: ({ email, groupIds }: { email: string; groupIds: number[] }) =>
       HttpUtil.post(
         `/panel/api/clients/${encodeURIComponent(email)}/detach`,
-        { inboundIds },
+        { groupIds },
         { ...JSON_HEADERS, silentSuccess: true },
       ),
     onSuccess: (msg) => {
@@ -508,7 +520,7 @@ export function useClients(options: UseClientsOptions = {}) {
   const bulkDetachMut = useMutation({
     mutationFn: async (payload: {
       emails: string[];
-      inboundIds: number[];
+      groupIds: number[];
     }): Promise<Msg<BulkDetachResult>> => {
       const raw = await HttpUtil.post('/panel/api/clients/bulkDetach', payload, JSON_HEADERS);
       return parseMsg(raw, BulkDetachResultSchema, 'clients/bulkDetach');
@@ -648,11 +660,18 @@ export function useClients(options: UseClientsOptions = {}) {
     [bulkRemoveFromGroupMut],
   );
   const attach = useCallback(
-    (email: string, inboundIds: number[]) => {
+    (email: string, groupIds: number[]) => {
       if (!email) return Promise.resolve(null as unknown as Msg<unknown>);
-      return attachMut.mutateAsync({ email, inboundIds });
+      return attachMut.mutateAsync({ email, groupIds });
     },
     [attachMut],
+  );
+  const setGroups = useCallback(
+    (email: string, groupIds: number[]) => {
+      if (!email) return Promise.resolve(null as unknown as Msg<unknown>);
+      return setGroupsMut.mutateAsync({ email, groupIds });
+    },
+    [setGroupsMut],
   );
   const setExternalLinks = useCallback(
     (email: string, externalLinks: ExternalLinkInput[]) => {
@@ -662,29 +681,29 @@ export function useClients(options: UseClientsOptions = {}) {
     [setExternalLinksMut],
   );
   const bulkAttach = useCallback(
-    (emails: string[], inboundIds: number[]) => {
+    (emails: string[], groupIds: number[]) => {
       if (!Array.isArray(emails) || emails.length === 0)
         return Promise.resolve(null as unknown as Msg<BulkAttachResult>);
-      if (!Array.isArray(inboundIds) || inboundIds.length === 0)
+      if (!Array.isArray(groupIds) || groupIds.length === 0)
         return Promise.resolve(null as unknown as Msg<BulkAttachResult>);
-      return bulkAttachMut.mutateAsync({ emails, inboundIds });
+      return bulkAttachMut.mutateAsync({ emails, groupIds });
     },
     [bulkAttachMut],
   );
   const detach = useCallback(
-    (email: string, inboundIds: number[]) => {
+    (email: string, groupIds: number[]) => {
       if (!email) return Promise.resolve(null as unknown as Msg<unknown>);
-      return detachMut.mutateAsync({ email, inboundIds });
+      return detachMut.mutateAsync({ email, groupIds });
     },
     [detachMut],
   );
   const bulkDetach = useCallback(
-    (emails: string[], inboundIds: number[]) => {
+    (emails: string[], groupIds: number[]) => {
       if (!Array.isArray(emails) || emails.length === 0)
         return Promise.resolve(null as unknown as Msg<BulkDetachResult>);
-      if (!Array.isArray(inboundIds) || inboundIds.length === 0)
+      if (!Array.isArray(groupIds) || groupIds.length === 0)
         return Promise.resolve(null as unknown as Msg<BulkDetachResult>);
-      return bulkDetachMut.mutateAsync({ emails, inboundIds });
+      return bulkDetachMut.mutateAsync({ emails, groupIds });
     },
     [bulkDetachMut],
   );
@@ -896,6 +915,7 @@ export function useClients(options: UseClientsOptions = {}) {
     bulkAddToGroup,
     bulkRemoveFromGroup,
     attach,
+    setGroups,
     setExternalLinks,
     bulkAttach,
     detach,

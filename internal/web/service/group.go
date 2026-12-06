@@ -158,11 +158,19 @@ func (s *GroupService) UpdateGroup(caller *model.User, id int, name, note string
 // DeleteGroup removes a group and its membership/assignment/pool rows. It
 // deletes NO clients: accounts created under the group keep working under
 // their creator's ordinary ownership; only the pool bookkeeping goes.
-func (s *GroupService) DeleteGroup(caller *model.User, id int) error {
+// Group-model clients lose the group from their memberships and their
+// materialized inbounds are re-expanded from the groups they still have.
+func (s *GroupService) DeleteGroup(caller *model.User, id int, inboundSvc ...*InboundService) error {
 	if err := requireGroupSuper(caller); err != nil {
 		return err
 	}
-	return database.GetDB().Transaction(func(tx *gorm.DB) error {
+	db := database.GetDB()
+	var memberIds []int
+	if err := db.Model(&model.ClientGroupMembership{}).
+		Where("group_id = ?", id).Pluck("client_id", &memberIds).Error; err != nil {
+		return err
+	}
+	if err := db.Transaction(func(tx *gorm.DB) error {
 		res := tx.Where("id = ?", id).Delete(&model.Group{})
 		if res.Error != nil {
 			return res.Error
@@ -170,13 +178,29 @@ func (s *GroupService) DeleteGroup(caller *model.User, id int) error {
 		if res.RowsAffected == 0 {
 			return ErrGroupNotFound
 		}
-		for _, m := range []any{&model.GroupInbound{}, &model.GroupAssignment{}, &model.GroupClient{}, &model.GroupFreezeState{}} {
+		for _, m := range []any{&model.GroupInbound{}, &model.GroupAssignment{}, &model.GroupClient{}, &model.GroupFreezeState{}, &model.ClientGroupMembership{}} {
 			if err := tx.Where("group_id = ?", id).Delete(m).Error; err != nil {
 				return err
 			}
 		}
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	if len(memberIds) > 0 {
+		cs := &ClientService{}
+		for _, cid := range memberIds {
+			gids, gerr := cs.GetGroupIdsForRecord(cid)
+			if gerr != nil {
+				logger.Warning("group delete: loading remaining groups of client ", cid, " failed: ", gerr)
+				continue
+			}
+			if _, err := cs.SetClientGroups(firstInboundSvc(inboundSvc), cid, gids); err != nil {
+				logger.Warning("group delete: re-expanding client ", cid, " after losing group ", id, " failed: ", err)
+			}
+		}
+	}
+	return nil
 }
 
 // GetGroup loads one group row.
@@ -275,14 +299,19 @@ type GroupInboundInput struct {
 }
 
 // SetGroupInbounds replaces a group's membership set wholesale. Removing an
-// inbound keeps its existing group clients working (their GroupClient rows
-// stay, and the accounts are untouched); it only ends NEW creations through
-// the group, because resolution below reads this table.
-func (s *GroupService) SetGroupInbounds(caller *model.User, groupId int, inputs []GroupInboundInput) error {
+// inbound keeps its existing §8 pool clients working (their GroupClient
+// rows stay, and the accounts are untouched); it only ends NEW creations
+// through the group, because resolution below reads this table. Group-model
+// clients (ClientGroupMembership rows) DO follow the new set: their
+// materialized inbounds are reconciled to the union of their groups —
+// unless the group is Frozen or its pool cutoff is active, whose restore
+// paths own those clients' state and re-expand on the way back.
+func (s *GroupService) SetGroupInbounds(caller *model.User, groupId int, inputs []GroupInboundInput, inboundSvc ...*InboundService) error {
 	if err := requireGroupSuper(caller); err != nil {
 		return err
 	}
-	if _, err := s.GetGroup(groupId); err != nil {
+	g, err := s.GetGroup(groupId)
+	if err != nil {
 		return err
 	}
 	seen := map[int]bool{}
@@ -304,7 +333,7 @@ func (s *GroupService) SetGroupInbounds(caller *model.User, groupId int, inputs 
 			GroupId: groupId, InboundId: in.InboundId, Alias: strings.TrimSpace(in.Alias),
 		})
 	}
-	return database.GetDB().Transaction(func(tx *gorm.DB) error {
+	if err := database.GetDB().Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("group_id = ?", groupId).Delete(&model.GroupInbound{}).Error; err != nil {
 			return err
 		}
@@ -312,7 +341,15 @@ func (s *GroupService) SetGroupInbounds(caller *model.User, groupId int, inputs 
 			return tx.Create(&rows).Error
 		}
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	if !g.Frozen && !g.CutoffActive {
+		if _, err := s.ReexpandGroupMembers(firstInboundSvc(inboundSvc), groupId); err != nil {
+			logger.Warning("group set-inbounds: re-expanding members of group ", groupId, " failed: ", err)
+		}
+	}
+	return nil
 }
 
 // Assign hands a group to a user. The user must exist and must not be a
@@ -1149,6 +1186,12 @@ func (s *GroupService) Unfreeze(caller *model.User, groupId int, inboundSvc ...*
 			}
 		}
 	}
+	// Group-model members follow the group's CURRENT contents again: the
+	// set may have been edited while frozen (SetGroupInbounds skips
+	// reconciliation for frozen groups).
+	if _, err := s.ReexpandGroupMembers(firstInboundSvc(inboundSvc), groupId); err != nil {
+		logger.Warning("group unfreeze: re-expanding members of group ", groupId, " failed: ", err)
+	}
 	return nil
 }
 
@@ -1291,6 +1334,14 @@ func (s *GroupService) restoreGroupCutoff(g *model.Group, inboundSvc *InboundSer
 			}
 		}
 	}
-	return db.Model(&model.Group{}).Where("id = ?", g.Id).
-		Updates(map[string]any{"cutoff_active": false, "cutoff_clients": ""}).Error
+	if err := db.Model(&model.Group{}).Where("id = ?", g.Id).
+		Updates(map[string]any{"cutoff_active": false, "cutoff_clients": ""}).Error; err != nil {
+		return err
+	}
+	// Group-model members follow the group's current contents again (the
+	// set may have been edited while the cutoff was active).
+	if _, err := s.ReexpandGroupMembers(inboundSvc, g.Id); err != nil {
+		logger.Warning("group pool cutoff: re-expanding members of group ", g.Id, " failed: ", err)
+	}
+	return nil
 }

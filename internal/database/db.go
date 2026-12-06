@@ -3,7 +3,9 @@ package database
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -115,6 +117,7 @@ func allModels() []any {
 		&model.GroupAssignment{},
 		&model.GroupClient{},
 		&model.GroupFreezeState{},
+		&model.ClientGroupMembership{},
 		// §9 sponsors (master table + distributed feed cache).
 		&model.Sponsor{},
 		&model.SponsorFeedCache{},
@@ -1746,7 +1749,7 @@ func runSeeders(isUsersEmpty bool) error {
 	}
 
 	if empty && isUsersEmpty {
-		seeders := []string{"UserPasswordHash", "ClientsTable", "InboundClientsArrayFix", "InboundClientTgIdFix2", "InboundClientSubIdFix", "FreedomFinalRulesReverseFix", "FreedomFinalRulesPrivateEgressBlock", "UppercaseFreedomFinalRulesFix", "FreedomFinalRuleDelayFix", "InboundRealityFinalmaskTcpStrip", "ApiTokensHash", "LegacyProxySettingsCleanup", "SessionSecretRotation", "OutboundRemovedKeysFix", "FreedomDomainStrategyFix", "DNSOutboundLegacyKeysFix", "DNSOutboundQTypeZeroFix", "WireguardDomainStrategyFix", "XdnsFinalmaskNamesAddrsFix", "UDPHopClientMaskFix", "HostVerifyPeerCertByNameBoolFix", "HostMihomoX25519Reset", "WireguardPeersToClients", "MtprotoSecretsToClients", "NodeInboundsAdopted", "NodeDownNotified", "ResetIpLimitNoFail2ban", "ClientGroupNameTrim", "OwnerlessClientHwidPurge", "ClientForwardedPortsBackfill"}
+		seeders := []string{"UserPasswordHash", "ClientsTable", "InboundClientsArrayFix", "InboundClientTgIdFix2", "InboundClientSubIdFix", "FreedomFinalRulesReverseFix", "FreedomFinalRulesPrivateEgressBlock", "UppercaseFreedomFinalRulesFix", "FreedomFinalRuleDelayFix", "InboundRealityFinalmaskTcpStrip", "ApiTokensHash", "LegacyProxySettingsCleanup", "SessionSecretRotation", "OutboundRemovedKeysFix", "FreedomDomainStrategyFix", "DNSOutboundLegacyKeysFix", "DNSOutboundQTypeZeroFix", "WireguardDomainStrategyFix", "XdnsFinalmaskNamesAddrsFix", "UDPHopClientMaskFix", "HostVerifyPeerCertByNameBoolFix", "HostMihomoX25519Reset", "WireguardPeersToClients", "MtprotoSecretsToClients", "NodeInboundsAdopted", "NodeDownNotified", "ResetIpLimitNoFail2ban", "ClientGroupNameTrim", "OwnerlessClientHwidPurge", "ClientForwardedPortsBackfill", "ClientGroupMembershipsBackfill"}
 		for _, name := range seeders {
 			if err := db.Create(&model.HistoryOfSeeders{SeederName: name}).Error; err != nil {
 				return err
@@ -1949,6 +1952,12 @@ func runSeeders(isUsersEmpty bool) error {
 
 	if !slices.Contains(seedersHistory, "ClientForwardedPortsBackfill") {
 		if err := backfillClientForwardedPorts(); err != nil {
+			return err
+		}
+	}
+
+	if !slices.Contains(seedersHistory, "ClientGroupMembershipsBackfill") {
+		if err := backfillClientGroupMemberships(); err != nil {
 			return err
 		}
 	}
@@ -2191,6 +2200,105 @@ func backfillClientForwardedPorts() error {
 			}
 		}
 		return tx.Create(&model.HistoryOfSeeders{SeederName: "ClientForwardedPortsBackfill"}).Error
+	})
+}
+
+// inboundSetKey is the canonical identity of an inbound id set: the sorted
+// ids joined by commas. Two clients (or a client and a group) with the same
+// key hold exactly the same inbounds.
+func inboundSetKey(ids []int) string {
+	sorted := slices.Clone(ids)
+	slices.Sort(sorted)
+	parts := make([]string, len(sorted))
+	for i, id := range sorted {
+		parts[i] = strconv.Itoa(id)
+	}
+	return strings.Join(parts, ",")
+}
+
+// autoGroupName names a group the panel created to hold an exact inbound
+// set (migration / derivation): the size plus a short hash of the set key
+// keeps names unique without leaking a creation order.
+func autoGroupName(ids []int) string {
+	sum := sha256.Sum256([]byte(inboundSetKey(ids)))
+	return fmt.Sprintf("auto-%d-%s", len(ids), hex.EncodeToString(sum[:])[:8])
+}
+
+// backfillClientGroupMemberships moves every existing client onto the
+// group-assignment model WITHOUT changing anyone's effective inbounds:
+// each client whose client_inbounds set is not already explained by a
+// membership is matched to a group holding exactly that set (an existing
+// §8 group when one matches, otherwise a freshly created auto group) and
+// given a membership in it. client_inbounds itself is never touched, so
+// subscriptions and serving state are byte-identical across the migration.
+func backfillClientGroupMemberships() error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		var links []model.ClientInbound
+		if err := tx.Order("client_id ASC, inbound_id ASC").Find(&links).Error; err != nil {
+			return err
+		}
+		setByClient := make(map[int][]int)
+		for _, l := range links {
+			setByClient[l.ClientId] = append(setByClient[l.ClientId], l.InboundId)
+		}
+
+		var groupInbounds []model.GroupInbound
+		if err := tx.Order("group_id ASC, inbound_id ASC").Find(&groupInbounds).Error; err != nil {
+			return err
+		}
+		setByGroup := make(map[int][]int)
+		for _, gi := range groupInbounds {
+			setByGroup[gi.GroupId] = append(setByGroup[gi.GroupId], gi.InboundId)
+		}
+		groupByKey := make(map[string]int, len(setByGroup))
+		for gid, ids := range setByGroup {
+			key := inboundSetKey(ids)
+			if _, taken := groupByKey[key]; !taken {
+				groupByKey[key] = gid
+			}
+		}
+
+		var existing []model.ClientGroupMembership
+		if err := tx.Find(&existing).Error; err != nil {
+			return err
+		}
+		hasMembership := make(map[int]bool, len(existing))
+		for _, m := range existing {
+			hasMembership[m.ClientId] = true
+		}
+
+		clientIds := make([]int, 0, len(setByClient))
+		for id := range setByClient {
+			clientIds = append(clientIds, id)
+		}
+		slices.Sort(clientIds)
+		for _, clientId := range clientIds {
+			ids := setByClient[clientId]
+			if hasMembership[clientId] || len(ids) == 0 {
+				continue
+			}
+			key := inboundSetKey(ids)
+			gid, ok := groupByKey[key]
+			if !ok {
+				g := &model.Group{Name: autoGroupName(ids)}
+				if err := tx.Create(g).Error; err != nil {
+					return err
+				}
+				rows := make([]model.GroupInbound, 0, len(ids))
+				for _, ibId := range ids {
+					rows = append(rows, model.GroupInbound{GroupId: g.Id, InboundId: ibId})
+				}
+				if err := tx.Create(&rows).Error; err != nil {
+					return err
+				}
+				gid = g.Id
+				groupByKey[key] = gid
+			}
+			if err := tx.Create(&model.ClientGroupMembership{ClientId: clientId, GroupId: gid}).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Create(&model.HistoryOfSeeders{SeederName: "ClientGroupMembershipsBackfill"}).Error
 	})
 }
 

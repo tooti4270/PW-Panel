@@ -49,6 +49,7 @@ export const ClientRecordSchema = z
     trafficReset: z.string().optional(),
     trafficResetDay: z.number().optional(),
     inboundIds: nullableNumberArray.optional(),
+    groupIds: nullableNumberArray.optional(),
     traffic: ClientTrafficSchema.nullable().optional(),
     reverse: z.object({ tag: z.string().optional() }).loose().nullable().optional(),
     wireguardDevices: z.array(z.unknown()).nullable().optional(),
@@ -222,6 +223,7 @@ export const ExternalLinkListSchema = z
 export const ClientHydrateSchema = z.object({
   client: ClientRecordSchema,
   inboundIds: nullableNumberArray,
+  groupIds: nullableNumberArray.optional(),
   externalLinks: ExternalLinkListSchema.optional(),
   tunnelAllowedIPs: z.record(z.number().int(), z.string()).optional(),
   // Phase 4: emergency-pool figures from the client's traffic row.
@@ -430,6 +432,7 @@ export const ClientBulkAddFormSchema = z.object({
   trafficReset: z.enum(['never', 'hourly', 'daily', 'weekly', 'monthly']).optional(),
   trafficResetDay: z.number().int().min(1).max(31).optional(),
   inboundIds: z.array(z.number()).min(1, 'pages.clients.selectInbound'),
+  groupIds: z.array(z.number()).min(1, 'pages.clients.selectGroup'),
 });
 
 export type ClientRecord = z.infer<typeof ClientRecordSchema>;

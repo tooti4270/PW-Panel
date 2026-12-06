@@ -208,6 +208,16 @@ func (s *ClientService) Create(inboundSvc *InboundService, payload *ClientCreate
 	}
 	// A repeated id adds nothing but another copy of the client held through the fan-out.
 	payload.InboundIds = uniqueInts(payload.InboundIds)
+	// Group-model creates name groups, not inbounds: expand to the union
+	// here when the caller (a controller) has not already expanded for
+	// pricing. The memberships themselves are recorded after the fan-out.
+	if len(payload.GroupIds) > 0 && len(payload.InboundIds) == 0 {
+		expanded, expErr := s.ExpandGroupIds(payload.GroupIds)
+		if expErr != nil {
+			return false, expErr
+		}
+		payload.InboundIds = expanded
+	}
 	client := payload.Client
 	if strings.TrimSpace(client.Email) == "" {
 		return false, common.NewError("client email is required")
@@ -337,6 +347,14 @@ func (s *ClientService) Create(inboundSvc *InboundService, payload *ClientCreate
 	// the caller's charge ticket rolls back.
 	if client.EmergencyQuotaBytes > 0 {
 		if err := SetEmergencyQuota(client.Email, client.EmergencyQuotaBytes); err != nil {
+			return needRestart, err
+		}
+	}
+	// Group model: record the client's group assignment (explicit groups,
+	// the priced §8 group, or an exact-set derivation) so every client's
+	// inbounds are explained by its groups from birth.
+	if rec, recErr := s.GetRecordByEmail(nil, client.Email); recErr == nil && rec != nil {
+		if err := s.finalizeCreateMemberships(inboundSvc, rec.Id, payload); err != nil {
 			return needRestart, err
 		}
 	}
@@ -1116,6 +1134,9 @@ func (s *ClientService) Delete(inboundSvc *InboundService, id int, keepTraffic b
 			}
 		}
 		if err := tx.Where("client_id = ?", id).Delete(&model.ClientInbound{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("client_id = ?", id).Delete(&model.ClientGroupMembership{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Where("client_id = ?", id).Delete(&model.ClientExternalLink{}).Error; err != nil {

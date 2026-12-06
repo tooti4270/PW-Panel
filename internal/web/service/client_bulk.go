@@ -1339,6 +1339,16 @@ func (s *ClientService) bulkCreate(inboundSvc *InboundService, payloads []Client
 			skip(email, verr.Error())
 			continue
 		}
+		// Group-model payloads name groups instead of inbounds; expand
+		// before the required-inbounds check, as Create does.
+		if len(payloads[i].GroupIds) > 0 && len(payloads[i].InboundIds) == 0 {
+			expanded, expErr := s.ExpandGroupIds(payloads[i].GroupIds)
+			if expErr != nil {
+				skip(email, expErr.Error())
+				continue
+			}
+			payloads[i].InboundIds = expanded
+		}
 		if len(payloads[i].InboundIds) == 0 {
 			skip(email, "at least one inbound is required")
 			continue
@@ -1521,6 +1531,13 @@ func (s *ClientService) bulkCreate(inboundSvc *InboundService, payloads []Client
 		if err := s.setClientLimitHwidByEmail(prep[idx].client.Email, prep[idx].limitHwid); err != nil {
 			skip(prep[idx].client.Email, err.Error())
 			continue
+		}
+		// Group model: record the assignment, as Create does.
+		if rec, recErr := s.GetRecordByEmail(nil, prep[idx].client.Email); recErr == nil && rec != nil {
+			if err := s.finalizeCreateMemberships(inboundSvc, rec.Id, &payloads[prep[idx].payloadIdx]); err != nil {
+				skip(prep[idx].client.Email, err.Error())
+				continue
+			}
 		}
 		result.Created++
 		if !prep[idx].reused {

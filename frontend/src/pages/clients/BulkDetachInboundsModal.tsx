@@ -3,35 +3,25 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Modal, Select, Typography, message } from 'antd';
 
 import { SelectAllClearButtons, selectTagRender } from '@/components/form';
-import type { InboundOption } from '@/hooks/useClients';
-import { formatInboundLabel } from '@/lib/inbounds/label';
+import { useGroupCatalog, groupSelectOptions } from '@/hooks/useGroupCatalog';
 import type { BulkDetachResult } from '@/schemas/client';
-
-const MULTI_USER_PROTOCOLS = new Set([
-  'vmess',
-  'vless',
-  'trojan',
-  'hysteria',
-  'shadowsocks',
-  'wireguard',
-  'mtproto',
-  'amneziawg',
-  'tuic',
-  'masque',
-]);
 
 interface BulkDetachInboundsModalProps {
   open: boolean;
   count: number;
-  inbounds: InboundOption[];
+  // The groups at least one selected client belongs to; detach options
+  // are limited to these when provided.
+  availableGroupIds?: number[];
   onOpenChange: (open: boolean) => void;
-  onSubmit: (inboundIds: number[]) => Promise<BulkDetachResult | null>;
+  onSubmit: (groupIds: number[]) => Promise<BulkDetachResult | null>;
 }
 
+// Group model: bulk detach removes inbound GROUPS from the selected
+// clients; their inbounds follow the groups they keep.
 export default function BulkDetachInboundsModal({
   open,
   count,
-  inbounds,
+  availableGroupIds,
   onOpenChange,
   onSubmit,
 }: BulkDetachInboundsModalProps) {
@@ -48,14 +38,13 @@ export default function BulkDetachInboundsModal({
     if (open) setTargetIds([]);
   }
 
+  const catalog = useGroupCatalog(open);
   const targetOptions = useMemo(() => {
-    return (inbounds || [])
-      .filter((ib) => MULTI_USER_PROTOCOLS.has((ib.protocol || '').toLowerCase()))
-      .map((ib) => ({
-        value: ib.id,
-        label: formatInboundLabel(ib.tag, ib.remark),
-      }));
-  }, [inbounds]);
+    const all = groupSelectOptions(catalog);
+    if (!availableGroupIds) return all;
+    const allowed = new Set(availableGroupIds);
+    return all.filter((o) => allowed.has(o.value));
+  }, [catalog, availableGroupIds]);
 
   async function submit() {
     if (targetIds.length === 0 || count === 0) return;
@@ -84,7 +73,7 @@ export default function BulkDetachInboundsModal({
       {messageContextHolder}
       <Modal
         open={open}
-        title={t('pages.clients.detachFromInboundsTitle', { count })}
+        title={t('pages.clients.detachFromGroupsTitle', { count })}
         okText={t('pages.clients.detach')}
         cancelText={t('cancel')}
         okButtonProps={{ danger: true, disabled: targetIds.length === 0, loading: submitting }}
@@ -93,10 +82,10 @@ export default function BulkDetachInboundsModal({
         destroyOnHidden
       >
         <Typography.Paragraph type="secondary">
-          {t('pages.clients.detachFromInboundsDesc', { count })}
+          {t('pages.clients.detachFromGroupsDesc', { count })}
         </Typography.Paragraph>
         {targetOptions.length === 0 ? (
-          <Alert type="info" showIcon title={t('pages.clients.detachFromInboundsNoTargets')} />
+          <Alert type="info" showIcon title={t('pages.clients.detachFromGroupsNoTargets')} />
         ) : (
           <>
             <SelectAllClearButtons
@@ -111,8 +100,8 @@ export default function BulkDetachInboundsModal({
               value={targetIds}
               onChange={setTargetIds}
               options={targetOptions}
-              placeholder={t('pages.clients.detachFromInboundsTargets')}
-              aria-label={t('pages.clients.detachFromInboundsTargets')}
+              placeholder={t('pages.clients.detachFromGroupsTargets')}
+              aria-label={t('pages.clients.detachFromGroupsTargets')}
               showSearch={{ optionFilterProp: 'label' }}
               autoFocus
             />

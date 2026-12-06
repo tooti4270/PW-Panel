@@ -19,7 +19,7 @@ import type { Dayjs } from 'dayjs';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
 import { RandomUtil, SizeFormatter } from '@/utils';
-import { formatInboundLabel } from '@/lib/inbounds/label';
+import { useGroupCatalog, groupSelectOptions } from '@/hooks/useGroupCatalog';
 import { TLS_FLOW_CONTROL, TRAFFIC_RESETS } from '@/schemas/primitives';
 import { DateTimePicker, SelectAllClearButtons, selectTagRender } from '@/components/form';
 import { FormField } from '@/components/form/rhf';
@@ -29,18 +29,6 @@ import ClientRenewalFields from './ClientRenewalFields';
 import { ClientBulkAddFormSchema, type ClientBulkAddFormValues } from '@/schemas/client';
 
 const FLOW_OPTIONS = Object.values(TLS_FLOW_CONTROL);
-
-const MULTI_CLIENT_PROTOCOLS = new Set([
-  'shadowsocks',
-  'vless',
-  'vmess',
-  'trojan',
-  'hysteria',
-  'wireguard',
-  'amneziawg',
-  'tuic',
-  'masque',
-]);
 
 const EMPTY: ClientBulkAddFormValues = {
   emailMethod: 0,
@@ -64,6 +52,7 @@ const EMPTY: ClientBulkAddFormValues = {
   trafficReset: 'never' as const,
   trafficResetDay: 1,
   inboundIds: [],
+  groupIds: [],
 };
 
 interface ClientBulkAddModalProps {
@@ -88,6 +77,7 @@ export default function ClientBulkAddModal({
 
   const methods = useForm<ClientBulkAddFormValues>({ defaultValues: EMPTY });
   const inboundIds = useWatch({ control: methods.control, name: 'inboundIds' });
+  const groupIds = useWatch({ control: methods.control, name: 'groupIds' });
   const emailMethod = useWatch({ control: methods.control, name: 'emailMethod' });
   const firstNum = useWatch({ control: methods.control, name: 'firstNum' });
   const flow = useWatch({ control: methods.control, name: 'flow' });
@@ -138,16 +128,20 @@ export default function ClientBulkAddModal({
     }
   }, [showFlow, flow, methods]);
 
-  const inboundOptions = useMemo(
-    () =>
-      (inbounds || [])
-        .filter((ib) => MULTI_CLIENT_PROTOCOLS.has(ib.protocol || ''))
-        .map((ib) => ({
-          label: formatInboundLabel(ib.tag, ib.remark),
-          value: ib.id,
-        })),
-    [inbounds],
-  );
+  // Group model: bulk creates name groups; inboundIds is derived as the
+  // selected groups' union (the flow/2022 checks below read it as before).
+  const groupCatalog = useGroupCatalog(open);
+  const groupOptions = useMemo(() => groupSelectOptions(groupCatalog), [groupCatalog]);
+
+  useEffect(() => {
+    if (!groupCatalog) return;
+    const union = new Set<number>();
+    for (const gid of groupIds || []) {
+      const g = groupCatalog.find((c) => c.id === gid);
+      if (g) for (const id of g.inboundIds) union.add(id);
+    }
+    methods.setValue('inboundIds', [...union].sort((a, b) => a - b));
+  }, [groupCatalog, groupIds, methods]);
 
   const expiryDate = useMemo<Dayjs | null>(
     () => (expiryTime > 0 ? dayjs(expiryTime) : null),
@@ -217,6 +211,7 @@ export default function ClientBulkAddModal({
           enable: true,
         },
         inboundIds: current.inboundIds,
+        groupIds: current.groupIds,
       }));
       const msg = await bulkCreate(payloads);
       const ok = msg?.obj?.created ?? 0;
@@ -256,23 +251,23 @@ export default function ClientBulkAddModal({
         <FormProvider {...methods}>
           <Form colon={false} labelCol={{ sm: { span: 8 } }} wrapperCol={{ sm: { span: 14 } }}>
             <Form.Item
-              label={t('pages.clients.attachedInbounds')}
+              label={t('pages.clients.attachedGroups')}
               required
-              htmlFor={`${uid}-inbounds`}
+              htmlFor={`${uid}-groups`}
             >
               <SelectAllClearButtons
-                options={inboundOptions}
-                value={inboundIds}
-                onChange={(v) => methods.setValue('inboundIds', v)}
+                options={groupOptions}
+                value={groupIds}
+                onChange={(v) => methods.setValue('groupIds', v)}
               />
               <Select
-                id={`${uid}-inbounds`}
+                id={`${uid}-groups`}
                 mode="multiple"
                 tagRender={selectTagRender}
-                value={inboundIds}
-                onChange={(v) => methods.setValue('inboundIds', v)}
-                options={inboundOptions}
-                placeholder={t('pages.clients.selectInbound')}
+                value={groupIds}
+                onChange={(v) => methods.setValue('groupIds', v)}
+                options={groupOptions}
+                placeholder={t('pages.clients.selectGroup')}
                 showSearch={{
                   filterOption: (input, option) =>
                     ((option?.label as string) || '').toLowerCase().includes(input.toLowerCase()),

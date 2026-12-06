@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AutoComplete,
@@ -25,7 +25,6 @@ import type { Dayjs } from 'dayjs';
 import { FormProvider, useForm, useWatch, type FieldPath } from 'react-hook-form';
 
 import { HttpUtil, IntlUtil, RandomUtil, Wireguard } from '@/utils';
-import { formatInboundLabel } from '@/lib/inbounds/label';
 import { generateMtprotoSecret } from '@/lib/xray/inbound-defaults';
 import { normalizeClientIps, type ClientIpInfo } from '@/lib/clients/ip-log';
 import { ExternalLinksFormSchema, type ExternalLinkRow } from '@/schemas/external-link';
@@ -33,6 +32,7 @@ import ClientExternalLinksFields from './ClientExternalLinksFields';
 import { useDatepicker } from '@/hooks/useDatepicker';
 import { useClientHwids } from '@/hooks/useClientHwids';
 import { useRawHostsQuery } from '@/api/queries/useRawHostsQuery';
+import { useGroupCatalog, groupSelectOptions } from '@/hooks/useGroupCatalog';
 import { DateTimePicker, SelectAllClearButtons, selectTagRender } from '@/components/form';
 import { FormField, rhfZodValidate } from '@/components/form/rhf';
 import ClientHwidListModal from '@/components/clients/ClientHwidList';
@@ -58,19 +58,6 @@ import './ClientFormModal.css';
 const FLOW_OPTIONS = Object.values(TLS_FLOW_CONTROL);
 const VMESS_SECURITY_OPTIONS = ['auto', 'aes-128-gcm', 'chacha20-poly1305'] as const;
 
-const MULTI_CLIENT_PROTOCOLS = new Set([
-  'shadowsocks',
-  'vless',
-  'vmess',
-  'trojan',
-  'hysteria',
-  'wireguard',
-  'mtproto',
-  'amneziawg',
-  'tuic',
-  'masque',
-]);
-
 const CLIENT_FORM_MODAL_Z_INDEX = 1000;
 const CLIENT_IP_LOG_MODAL_Z_INDEX = CLIENT_FORM_MODAL_Z_INDEX + 1;
 
@@ -85,8 +72,9 @@ type Mode = 'add' | 'edit';
 interface SaveMetaEdit {
   isEdit: true;
   email: string;
-  attach: number[];
-  detach: number[];
+  // Group model: the edit saves the client's group assignment wholesale
+  // (the server reconciles inbounds to the groups' union).
+  groups: number[];
   externalLinks: ExternalLinkInput[];
 }
 
@@ -99,6 +87,7 @@ interface SaveMetaCreate {
 interface SaveCreatePayload {
   client: Record<string, unknown>;
   inboundIds: number[];
+  groupIds: number[];
 }
 
 interface ClientFormModalProps {
@@ -108,6 +97,8 @@ interface ClientFormModalProps {
   inbounds: InboundOption[];
   attachedExternalLinks?: ExternalLink[];
   attachedIds?: number[];
+  // Group model: the client's currently assigned inbound-group ids.
+  attachedGroupIds?: number[];
   // Phase 4: the client's current emergency-pool quota (bytes) from
   // the hydrate payload; the form edits it in GB like totalGB.
   emergencyQuotaBytes?: number;
@@ -123,6 +114,7 @@ interface ClientFormModalProps {
 }
 
 type Values = ClientFormValues & {
+  groupIds: number[];
   expiryDate: number;
   limitHwid: number;
   wgDeviceLimit: number;
@@ -177,6 +169,7 @@ const EMPTY: Values = {
   comment: '',
   enable: true,
   inboundIds: [],
+  groupIds: [],
   externalLinks: [],
   wgPrivateKey: '',
   wgPublicKey: '',
@@ -257,6 +250,7 @@ export default function ClientFormModal({
   inbounds,
   attachedExternalLinks = [],
   attachedIds = [],
+  attachedGroupIds = [],
   emergencyQuotaBytes,
   tunnelAllowedIPs = {},
   tgBotEnable = false,
@@ -273,6 +267,7 @@ export default function ClientFormModal({
 
   const methods = useForm<Values>({ defaultValues: EMPTY });
   const inboundIds = useWatch({ control: methods.control, name: 'inboundIds' });
+  const groupIds = useWatch({ control: methods.control, name: 'groupIds' });
   const delayedStart = useWatch({ control: methods.control, name: 'delayedStart' });
   const delayedDays = useWatch({ control: methods.control, name: 'delayedDays' });
   const expiryDate = useWatch({ control: methods.control, name: 'expiryDate' });
@@ -357,6 +352,7 @@ export default function ClientFormModal({
 
   useEffect(() => {
     if (!open) return;
+    groupsTouchedRef.current = false;
 
     if (isEdit && client) {
       const et = Number(client.expiryTime) || 0;
@@ -405,6 +401,7 @@ export default function ClientFormModal({
         comment: client.comment || '',
         enable: !!client.enable,
         inboundIds: Array.isArray(attachedIds) ? [...attachedIds] : [],
+        groupIds: Array.isArray(attachedGroupIds) ? [...attachedGroupIds] : [],
         externalLinks: toExternalLinkRows(attachedExternalLinks),
         wgPrivateKey: client.privateKey || '',
         wgPublicKey: client.publicKey || '',
@@ -598,18 +595,33 @@ export default function ClientFormModal({
     }
   }, [showMtproto, secret, mtprotoDomain, methods]);
 
-  const inboundOptions = useMemo(
-    () =>
-      (inbounds || [])
-        .filter((ib) => MULTI_CLIENT_PROTOCOLS.has(ib.protocol || ''))
-        .filter((ib) => ib.enable || (inboundIds || []).includes(ib.id))
-        .map((ib) => ({
-          label: formatInboundLabel(ib.tag, ib.remark),
-          value: ib.id,
-          title: formatInboundLabel(ib.tag, ib.remark),
-        })),
-    [inbounds, inboundIds],
-  );
+  // Group model: the form assigns inbound GROUPS, never inbounds. The
+  // catalog maps each group to its inbound ids; inboundIds stays as a
+  // derived field (the union of the selected groups) so every
+  // protocol-conditional section below keeps working unchanged.
+  const groupCatalog = useGroupCatalog(open);
+  const groupOptions = useMemo(() => groupSelectOptions(groupCatalog), [groupCatalog]);
+  // inboundIds is seeded from the client's real attachments on open; the
+  // group derivation may only take over once the user actually changes
+  // the group selection — otherwise an edit opened before its group data
+  // (or for a client whose groups are not loaded) would silently wipe
+  // the seeded set and every protocol section keyed on it.
+  const groupsTouchedRef = useRef(false);
+
+  // Derive inboundIds from the selected groups whenever the user changes
+  // the selection (the catalog is needed to resolve group → inbounds).
+  useEffect(() => {
+    if (!groupCatalog || !groupsTouchedRef.current) return;
+    const union = new Set<number>();
+    for (const gid of groupIds || []) {
+      const g = groupCatalog.find((c) => c.id === gid);
+      if (g) for (const id of g.inboundIds) union.add(id);
+    }
+    handleInboundChange([...union].sort((a, b) => a - b));
+    // handleInboundChange reads the current watch values; it is stable
+    // enough for this derivation and intentionally not a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupCatalog, groupIds]);
 
   // Host options cover selected inbounds only; bound disabled hosts stay
   // visible with a suffix so open+save never silently drops them.
@@ -923,20 +935,15 @@ export default function ClientFormModal({
     try {
       let msg;
       if (isEdit && client) {
-        const original = new Set(attachedIds || []);
-        const next = new Set(values.inboundIds || []);
-        const toAttach = [...next].filter((id) => !original.has(id));
-        const toDetach = [...original].filter((id) => !next.has(id));
         msg = await save(clientPayload, {
           isEdit: true,
           email: client.email,
-          attach: toAttach,
-          detach: toDetach,
+          groups: values.groupIds || [],
           externalLinks,
         });
       } else {
         msg = await save(
-          { client: clientPayload, inboundIds: values.inboundIds },
+          { client: clientPayload, inboundIds: values.inboundIds, groupIds: values.groupIds },
           { isEdit: false, email: clientPayload.email as string, externalLinks },
         );
       }
@@ -1307,23 +1314,29 @@ export default function ClientFormModal({
                       )}
 
                       <Form.Item
-                        label={t('pages.clients.attachedInbounds')}
+                        label={t('pages.clients.attachedGroups')}
                         required={!isEdit}
-                        htmlFor={`${uid}-inbounds`}
+                        htmlFor={`${uid}-groups`}
                       >
                         <SelectAllClearButtons
-                          options={inboundOptions}
-                          value={inboundIds}
-                          onChange={handleInboundChange}
+                          options={groupOptions}
+                          value={groupIds}
+                          onChange={(next) => {
+                            groupsTouchedRef.current = true;
+                            methods.setValue('groupIds', next);
+                          }}
                         />
                         <Select
-                          id={`${uid}-inbounds`}
+                          id={`${uid}-groups`}
                           mode="multiple"
                           tagRender={selectTagRender}
-                          value={inboundIds}
-                          onChange={handleInboundChange}
-                          options={inboundOptions}
-                          placeholder={t('pages.clients.selectInbound')}
+                          value={groupIds}
+                          onChange={(next: number[]) => {
+                            groupsTouchedRef.current = true;
+                            methods.setValue('groupIds', next);
+                          }}
+                          options={groupOptions}
+                          placeholder={t('pages.clients.selectGroup')}
                           placement="topLeft"
                           listHeight={220}
                           showSearch={{

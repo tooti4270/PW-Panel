@@ -21,6 +21,7 @@ import (
 type ClientWithAttachments struct {
 	model.ClientRecord
 	InboundIds []int               `json:"inboundIds"`
+	GroupIds   []int               `json:"groupIds"`
 	Traffic    *xray.ClientTraffic `json:"traffic,omitempty"`
 }
 
@@ -35,8 +36,9 @@ func (c ClientWithAttachments) MarshalJSON() ([]byte, error) {
 	}
 	extras := struct {
 		InboundIds []int               `json:"inboundIds"`
+		GroupIds   []int               `json:"groupIds"`
 		Traffic    *xray.ClientTraffic `json:"traffic,omitempty"`
-	}{InboundIds: c.InboundIds, Traffic: c.Traffic}
+	}{InboundIds: c.InboundIds, GroupIds: c.GroupIds, Traffic: c.Traffic}
 	extra, err := json.Marshal(extras)
 	if err != nil {
 		return nil, err
@@ -68,8 +70,18 @@ var ErrClientNotInInbound = errors.New("client not found in inbound")
 type ClientCreatePayload struct {
 	Client     model.Client           `json:"client"`
 	InboundIds []int                  `json:"inboundIds"`
-	LimitHwid  int                    `json:"-"`
-	Traffic    *ClientPortableTraffic `json:"traffic,omitempty"`
+	// GroupIds is the group-model form of the assignment: the client is
+	// given these inbound Groups and InboundIds becomes their expansion
+	// (controllers expand before pricing; Create expands when they did
+	// not). After a successful create the memberships are recorded.
+	GroupIds []int `json:"groupIds"`
+	// PreferredGroupId is set by the create funnels from the §8 charge
+	// ticket: when the group the create was priced under covers the
+	// created set exactly, it becomes the client's membership instead of
+	// a derived auto group.
+	PreferredGroupId int                    `json:"-"`
+	LimitHwid        int                    `json:"-"`
+	Traffic          *ClientPortableTraffic `json:"traffic,omitempty"`
 }
 
 const sqlInChunk = 400
@@ -83,6 +95,7 @@ func (p *ClientCreatePayload) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Client     json.RawMessage        `json:"client"`
 		InboundIds []int                  `json:"inboundIds"`
+		GroupIds   []int                  `json:"groupIds"`
 		Traffic    *ClientPortableTraffic `json:"traffic"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
@@ -96,6 +109,7 @@ func (p *ClientCreatePayload) UnmarshalJSON(data []byte) error {
 	}
 	p.Client = withHwid.Client
 	p.InboundIds = raw.InboundIds
+	p.GroupIds = raw.GroupIds
 	p.LimitHwid = withHwid.LimitHwid
 	p.Traffic = raw.Traffic
 	// Omit enable → true (legacy API); explicit false is preserved (#6478).
@@ -112,10 +126,12 @@ func (p ClientCreatePayload) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Client     clientPayloadWithHwid  `json:"client"`
 		InboundIds []int                  `json:"inboundIds"`
+		GroupIds   []int                  `json:"groupIds,omitempty"`
 		Traffic    *ClientPortableTraffic `json:"traffic,omitempty"`
 	}{
 		Client:     clientPayloadWithHwid{Client: p.Client, LimitHwid: p.LimitHwid},
 		InboundIds: p.InboundIds,
+		GroupIds:   p.GroupIds,
 		Traffic:    p.Traffic,
 	})
 }

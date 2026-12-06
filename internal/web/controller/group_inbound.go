@@ -126,7 +126,7 @@ func (a *InboundGroupController) del(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := a.groupService.DeleteGroup(actorOf(c), id); err != nil {
+	if err := a.groupService.DeleteGroup(actorOf(c), id, &a.inboundService); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
@@ -147,7 +147,7 @@ func (a *InboundGroupController) setInbounds(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
-	if err := a.groupService.SetGroupInbounds(actorOf(c), id, form.Inbounds); err != nil {
+	if err := a.groupService.SetGroupInbounds(actorOf(c), id, form.Inbounds, &a.inboundService); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}

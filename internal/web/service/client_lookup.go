@@ -210,6 +210,11 @@ func (s *ClientService) List() ([]ClientWithAttachments, error) {
 		}
 	}
 
+	groupMemberships, err := s.GroupIdsForRecords(clientIds)
+	if err != nil {
+		return nil, err
+	}
+
 	trafficByEmail := make(map[string]*xray.ClientTraffic, len(emails))
 	if len(emails) > 0 {
 		var stats []xray.ClientTraffic
@@ -231,6 +236,7 @@ func (s *ClientService) List() ([]ClientWithAttachments, error) {
 		out = append(out, ClientWithAttachments{
 			ClientRecord: rows[i],
 			InboundIds:   attachments[rows[i].Id],
+			GroupIds:     groupMemberships[rows[i].Id],
 			Traffic:      trafficByEmail[rows[i].Email],
 		})
 	}

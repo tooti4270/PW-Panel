@@ -3,35 +3,21 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Modal, Select, Typography, message } from 'antd';
 
 import { SelectAllClearButtons, selectTagRender } from '@/components/form';
-import type { InboundOption } from '@/hooks/useClients';
-import { formatInboundLabel } from '@/lib/inbounds/label';
+import { useGroupCatalog, groupSelectOptions } from '@/hooks/useGroupCatalog';
 import type { BulkAttachResult } from '@/schemas/client';
-
-const MULTI_USER_PROTOCOLS = new Set([
-  'vmess',
-  'vless',
-  'trojan',
-  'hysteria',
-  'shadowsocks',
-  'wireguard',
-  'mtproto',
-  'amneziawg',
-  'tuic',
-  'masque',
-]);
 
 interface BulkAttachInboundsModalProps {
   open: boolean;
   count: number;
-  inbounds: InboundOption[];
   onOpenChange: (open: boolean) => void;
-  onSubmit: (inboundIds: number[]) => Promise<BulkAttachResult | null>;
+  onSubmit: (groupIds: number[]) => Promise<BulkAttachResult | null>;
 }
 
+// Group model: bulk attach adds inbound GROUPS to the selected clients;
+// their inbounds follow the groups' union.
 export default function BulkAttachInboundsModal({
   open,
   count,
-  inbounds,
   onOpenChange,
   onSubmit,
 }: BulkAttachInboundsModalProps) {
@@ -48,14 +34,8 @@ export default function BulkAttachInboundsModal({
     if (open) setTargetIds([]);
   }
 
-  const targetOptions = useMemo(() => {
-    return (inbounds || [])
-      .filter((ib) => MULTI_USER_PROTOCOLS.has((ib.protocol || '').toLowerCase()))
-      .map((ib) => ({
-        value: ib.id,
-        label: formatInboundLabel(ib.tag, ib.remark),
-      }));
-  }, [inbounds]);
+  const catalog = useGroupCatalog(open);
+  const targetOptions = useMemo(() => groupSelectOptions(catalog), [catalog]);
 
   async function submit() {
     if (targetIds.length === 0 || count === 0) return;
@@ -84,7 +64,7 @@ export default function BulkAttachInboundsModal({
       {messageContextHolder}
       <Modal
         open={open}
-        title={t('pages.clients.attachToInboundsTitle', { count })}
+        title={t('pages.clients.attachToGroupsTitle', { count })}
         okText={t('pages.inbounds.attachClients')}
         cancelText={t('cancel')}
         okButtonProps={{ disabled: targetIds.length === 0, loading: submitting }}
@@ -93,10 +73,10 @@ export default function BulkAttachInboundsModal({
         destroyOnHidden
       >
         <Typography.Paragraph type="secondary">
-          {t('pages.clients.attachToInboundsDesc', { count })}
+          {t('pages.clients.attachToGroupsDesc', { count })}
         </Typography.Paragraph>
         {targetOptions.length === 0 ? (
-          <Alert type="info" showIcon title={t('pages.clients.attachToInboundsNoTargets')} />
+          <Alert type="info" showIcon title={t('pages.clients.attachToGroupsNoTargets')} />
         ) : (
           <>
             <SelectAllClearButtons
@@ -111,8 +91,8 @@ export default function BulkAttachInboundsModal({
               value={targetIds}
               onChange={setTargetIds}
               options={targetOptions}
-              placeholder={t('pages.clients.attachToInboundsTargets')}
-              aria-label={t('pages.clients.attachToInboundsTargets')}
+              placeholder={t('pages.clients.attachToGroupsTargets')}
+              aria-label={t('pages.clients.attachToGroupsTargets')}
               showSearch={{ optionFilterProp: 'label' }}
               autoFocus
             />

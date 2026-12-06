@@ -357,10 +357,9 @@ export default function ClientsPage() {
     bulkDisable,
     bulkAddToGroup,
     bulkRemoveFromGroup,
-    attach,
+    setGroups,
     setExternalLinks,
     bulkAttach,
-    detach,
     bulkDetach,
     resetTraffic,
     resetAllTraffics,
@@ -400,6 +399,7 @@ export default function ClientsPage() {
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
   const [editingClient, setEditingClient] = useState<ClientRecord | null>(null);
   const [editingAttachedIds, setEditingAttachedIds] = useState<number[]>([]);
+  const [editingGroupIds, setEditingGroupIds] = useState<number[]>([]);
   const [editingExternalLinks, setEditingExternalLinks] = useState<ExternalLink[]>([]);
   const [editingTunnelAllowedIPs, setEditingTunnelAllowedIPs] = useState<Record<number, string>>(
     {},
@@ -705,6 +705,7 @@ export default function ClientsPage() {
     setFormMode('add');
     setEditingClient(null);
     setEditingAttachedIds([]);
+    setEditingGroupIds([]);
     setEditingExternalLinks([]);
     setEditingTunnelAllowedIPs({});
     setEditingEmergencyQuota(undefined);
@@ -723,6 +724,8 @@ export default function ClientsPage() {
       setEditingClient(merged);
       const ids = full?.inboundIds ?? (Array.isArray(row.inboundIds) ? row.inboundIds : []);
       setEditingAttachedIds([...ids]);
+      const gids = full?.groupIds ?? (Array.isArray(row.groupIds) ? row.groupIds : []);
+      setEditingGroupIds([...gids]);
       setEditingExternalLinks(Array.isArray(full?.externalLinks) ? [...full.externalLinks] : []);
       setEditingTunnelAllowedIPs(full?.tunnelAllowedIPs ?? {});
       setEditingEmergencyQuota(full ? (full.emergencyQuotaBytes ?? 0) : undefined);
@@ -1022,14 +1025,15 @@ export default function ClientsPage() {
 
   const onSave = useCallback(
     async (
-      payload: Record<string, unknown> | { client: Record<string, unknown>; inboundIds: number[] },
+      payload:
+        | Record<string, unknown>
+        | { client: Record<string, unknown>; inboundIds: number[]; groupIds: number[] },
       meta:
         | { isEdit: false; email: string; externalLinks: ExternalLinkInput[] }
         | {
             isEdit: true;
             email: string;
-            attach: number[];
-            detach: number[];
+            groups: number[];
             externalLinks: ExternalLinkInput[];
           },
     ) => {
@@ -1047,20 +1051,16 @@ export default function ClientsPage() {
       const rawEmail = (payload as { email?: unknown }).email;
       const emailKey =
         typeof rawEmail === 'string' && rawEmail.trim() ? rawEmail.trim() : meta.email;
-      if (Array.isArray(meta.attach) && meta.attach.length > 0) {
-        const r = await attach(emailKey, meta.attach);
-        if (!r?.success) return r;
-      }
-      if (Array.isArray(meta.detach) && meta.detach.length > 0) {
-        const r = await detach(emailKey, meta.detach);
-        if (!r?.success) return r;
-      }
+      // Group model: replace the group assignment wholesale; the server
+      // reconciles the client's inbounds to the groups' union.
+      const gr = await setGroups(emailKey, meta.groups || []);
+      if (!gr?.success) return gr;
       // Always replace the client's external links (an empty set clears them).
       const r = await setExternalLinks(emailKey, meta.externalLinks);
       if (!r?.success) return r;
       return updateMsg;
     },
-    [create, update, attach, detach, setExternalLinks],
+    [create, update, setGroups, setExternalLinks],
   );
 
   const pageClass = useMemo(() => {
@@ -1964,6 +1964,7 @@ export default function ClientsPage() {
             mode={formMode}
             client={editingClient}
             attachedIds={editingAttachedIds}
+            attachedGroupIds={editingGroupIds}
             attachedExternalLinks={editingExternalLinks}
             emergencyQuotaBytes={editingEmergencyQuota}
             tunnelAllowedIPs={editingTunnelAllowedIPs}
@@ -2059,10 +2060,9 @@ export default function ClientsPage() {
           <BulkAttachInboundsModal
             open={bulkAttachOpen}
             count={selectedRowKeys.length}
-            inbounds={inbounds}
             onOpenChange={setBulkAttachOpen}
-            onSubmit={async (inboundIds) => {
-              const msg = await bulkAttach([...selectedRowKeys], inboundIds);
+            onSubmit={async (groupIds) => {
+              const msg = await bulkAttach([...selectedRowKeys], groupIds);
               if (msg?.success) {
                 setSelectedRowKeys([]);
                 return msg.obj ?? { attached: [], skipped: [], errors: [] };
@@ -2075,10 +2075,17 @@ export default function ClientsPage() {
           <BulkDetachInboundsModal
             open={bulkDetachOpen}
             count={selectedRowKeys.length}
-            inbounds={inbounds}
+            availableGroupIds={[
+              ...new Set(
+                [...selectedRowKeys].flatMap((email) => {
+                  const row = rowsByEmail.current.get(email);
+                  return Array.isArray(row?.groupIds) ? row.groupIds : [];
+                }),
+              ),
+            ]}
             onOpenChange={setBulkDetachOpen}
-            onSubmit={async (inboundIds) => {
-              const msg = await bulkDetach([...selectedRowKeys], inboundIds);
+            onSubmit={async (groupIds) => {
+              const msg = await bulkDetach([...selectedRowKeys], groupIds);
               if (msg?.success) {
                 setSelectedRowKeys([]);
                 return msg.obj ?? { detached: [], skipped: [], errors: [] };

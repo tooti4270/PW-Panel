@@ -84,6 +84,8 @@ func migrationModels() []any {
 		&model.GroupAssignment{},
 		&model.GroupClient{},
 		&model.GroupFreezeState{},
+		// Group-model client assignment (after Group and ClientRecord).
+		&model.ClientGroupMembership{},
 		// §9 sponsors.
 		&model.Sponsor{},
 		&model.SponsorFeedCache{},

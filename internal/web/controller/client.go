@@ -73,6 +73,7 @@ func (a *ClientController) initRouter(g *gin.RouterGroup) {
 	g.POST("/del/:email", a.delete)
 	g.POST("/:email/attach", a.attach)
 	g.POST("/:email/detach", a.detach)
+	g.POST("/:email/groups", a.setGroups)
 	g.POST("/:email/externalLinks", a.setExternalLinks)
 	g.GET("/wireguardDevices", a.wireguardDevices)
 	g.POST("/wireguardDevices", a.addWireguardDevice)
@@ -213,9 +214,14 @@ func (a *ClientController) buildClientPayload(rec *model.ClientRecord) (gin.H, e
 	if err != nil {
 		return nil, err
 	}
+	groupIds, err := a.clientService.GetGroupIdsForRecord(rec.Id)
+	if err != nil {
+		return nil, err
+	}
 	return gin.H{
 		"client":              rec,
 		"inboundIds":          inboundIds,
+		"groupIds":            groupIds,
 		"externalLinks":       externalLinks,
 		"usedTraffic":         usedTraffic,
 		"tunnelAllowedIPs":    tunnelAllowedIPs,
@@ -309,9 +315,22 @@ func (a *ClientController) create(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
+	// Group model: a create naming groups is expanded to their inbound
+	// union BEFORE pricing, so the charge seam and grant checks below see
+	// ordinary inbound ids exactly as an inbound-named create presents.
+	if len(payload.GroupIds) > 0 {
+		groupSvc := &service.GroupService{}
+		expanded, gerr := groupSvc.ExpandGroupsForUser(actorOf(c), payload.GroupIds)
+		if gerr != nil {
+			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), gerr)
+			return
+		}
+		payload.InboundIds = expanded
+	}
 	// §7a charge seam: price once on the home inbound before any write; a
 	// refusal here leaves NO charge and NO client.
 	ticket, terr := resellerSvc.PrepareClientCreateForT(actorOf(c), payload.Client.Email, payload.InboundIds, &payload.Client)
+	payload.PreferredGroupId = ticket.GroupId
 	if terr != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), terr)
 		return
@@ -426,6 +445,10 @@ func (a *ClientController) delete(c *gin.Context) {
 
 type attachDetachBody struct {
 	InboundIds []int `json:"inboundIds"`
+	// GroupIds switches the call to the group model: attach adds the
+	// groups to the client's memberships, detach removes them, and the
+	// client's inbounds follow the groups' union.
+	GroupIds []int `json:"groupIds"`
 }
 
 type externalLinksBody struct {
@@ -442,7 +465,21 @@ func (a *ClientController) attach(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
-	needRestart, err := a.clientService.AttachByEmail(&a.inboundService, email, body.InboundIds)
+	var needRestart bool
+	var err error
+	if len(body.GroupIds) > 0 {
+		groupSvc := &service.GroupService{}
+		if verr := groupSvc.ValidateGroupsForUser(actorOf(c), body.GroupIds); verr != nil {
+			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), verr)
+			return
+		}
+		needRestart, err = a.clientService.AddClientGroupsByEmail(&a.inboundService, email, body.GroupIds)
+		if err == nil {
+			body.InboundIds, _ = a.clientService.ExpandGroupIds(body.GroupIds)
+		}
+	} else {
+		needRestart, err = a.clientService.AttachByEmail(&a.inboundService, email, body.InboundIds)
+	}
 	if needRestart {
 		a.xrayService.SetToNeedRestart()
 	}
@@ -456,6 +493,43 @@ func (a *ClientController) attach(c *gin.Context) {
 		return
 	}
 	jsonMsgObj(c, I18nWeb(c, "pages.inbounds.toasts.inboundClientAddSuccess"), pendingNodeObj(a.inboundService.AnyNodePending(body.InboundIds)), nil)
+}
+
+type setGroupsBody struct {
+	GroupIds []int `json:"groupIds"`
+}
+
+// setGroups replaces the client's group assignment wholesale — the group
+// model's answer to the edit form's picker: the client's inbounds are
+// reconciled to the new groups' union.
+func (a *ClientController) setGroups(c *gin.Context) {
+	email := c.Param("email")
+	if !guardOwned(c, email) {
+		return
+	}
+	var body setGroupsBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	groupSvc := &service.GroupService{}
+	if verr := groupSvc.ValidateGroupsForUser(actorOf(c), body.GroupIds); verr != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), verr)
+		return
+	}
+	needRestart, err := a.clientService.SetClientGroupsByEmail(&a.inboundService, email, body.GroupIds)
+	if needRestart {
+		a.xrayService.SetToNeedRestart()
+	}
+	if needRestart || err == nil {
+		notifyClientsChanged()
+	}
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	expanded, _ := a.clientService.ExpandGroupIds(body.GroupIds)
+	jsonMsgObj(c, I18nWeb(c, "pages.inbounds.toasts.inboundClientUpdateSuccess"), pendingNodeObj(a.inboundService.AnyNodePending(expanded)), nil)
 }
 
 func (a *ClientController) setExternalLinks(c *gin.Context) {
@@ -542,6 +616,7 @@ type bulkDeleteRequest struct {
 type bulkAttachRequest struct {
 	Emails     []string                 `json:"emails"`
 	InboundIds []int                    `json:"inboundIds"`
+	GroupIds   []int                    `json:"groupIds"`
 	Selection  *service.AttachSelection `json:"selection,omitempty"`
 }
 
@@ -560,6 +635,25 @@ func (a *ClientController) bulkAttach(c *gin.Context) {
 		return
 	}
 	req.Emails = scopeEmails(c, req.Emails)
+	// Group model: groupIds add those groups to every listed client.
+	if len(req.GroupIds) > 0 {
+		groupSvc := &service.GroupService{}
+		if verr := groupSvc.ValidateGroupsForUser(actorOf(c), req.GroupIds); verr != nil {
+			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), verr)
+			return
+		}
+		result, needRestart, err := a.clientService.BulkAddClientGroups(&a.inboundService, req.Emails, req.GroupIds)
+		if err != nil {
+			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+			return
+		}
+		jsonObj(c, result, nil)
+		if needRestart {
+			a.xrayService.SetToNeedRestart()
+		}
+		notifyClientsChanged()
+		return
+	}
 	result, needRestart, err := a.clientService.BulkAttach(&a.inboundService, req.Emails, req.InboundIds)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
@@ -575,6 +669,7 @@ func (a *ClientController) bulkAttach(c *gin.Context) {
 type bulkDetachRequest struct {
 	Emails     []string `json:"emails"`
 	InboundIds []int    `json:"inboundIds"`
+	GroupIds   []int    `json:"groupIds"`
 }
 
 func (a *ClientController) bulkDetach(c *gin.Context) {
@@ -584,6 +679,20 @@ func (a *ClientController) bulkDetach(c *gin.Context) {
 		return
 	}
 	req.Emails = scopeEmails(c, req.Emails)
+	// Group model: groupIds remove those groups from every listed client.
+	if len(req.GroupIds) > 0 {
+		result, needRestart, err := a.clientService.BulkRemoveClientGroups(&a.inboundService, req.Emails, req.GroupIds)
+		if err != nil {
+			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+			return
+		}
+		jsonObj(c, result, nil)
+		if needRestart {
+			a.xrayService.SetToNeedRestart()
+		}
+		notifyClientsChanged()
+		return
+	}
 	result, needRestart, err := a.clientService.BulkDetach(&a.inboundService, req.Emails, req.InboundIds)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
@@ -664,6 +773,20 @@ func (a *ClientController) bulkCreate(c *gin.Context) {
 	// before a single client or charge exists.
 	var tickets []service.ChargeTicket
 	for i := range payloads {
+		// Group model: expand group-named payloads before pricing, as in
+		// the single-create handler.
+		if len(payloads[i].GroupIds) > 0 {
+			groupSvc := &service.GroupService{}
+			expanded, gerr := groupSvc.ExpandGroupsForUser(actorOf(c), payloads[i].GroupIds)
+			if gerr != nil {
+				for _, pt := range tickets {
+					_ = resellerSvc.Rollback(pt)
+				}
+				jsonMsg(c, I18nWeb(c, "somethingWentWrong"), gerr)
+				return
+			}
+			payloads[i].InboundIds = expanded
+		}
 		t, terr := resellerSvc.PrepareClientCreateFor(actorOf(c), payloads[i].Client.Email, payloads[i].InboundIds, payloads[i].Client)
 		if terr != nil {
 			for _, pt := range tickets {
@@ -675,6 +798,7 @@ func (a *ClientController) bulkCreate(c *gin.Context) {
 		if t.Active && t.Quote.ForceExpiry {
 			payloads[i].Client.ExpiryTime = t.Quote.ExpiryTime
 		}
+		payloads[i].PreferredGroupId = t.GroupId
 		tickets = append(tickets, t)
 	}
 	result, needRestart, err := a.clientService.BulkCreate(&a.inboundService, payloads)
@@ -959,7 +1083,16 @@ func (a *ClientController) detach(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
-	needRestart, err := a.clientService.DetachByEmailMany(&a.inboundService, email, body.InboundIds)
+	var needRestart bool
+	var err error
+	if len(body.GroupIds) > 0 {
+		needRestart, err = a.clientService.RemoveClientGroupsByEmail(&a.inboundService, email, body.GroupIds)
+		if err == nil {
+			body.InboundIds, _ = a.clientService.ExpandGroupIds(body.GroupIds)
+		}
+	} else {
+		needRestart, err = a.clientService.DetachByEmailMany(&a.inboundService, email, body.InboundIds)
+	}
 	// Flagged before the error check: a partly-applied detach already removed
 	// the client from the inbounds that succeeded, and those need the restart.
 	if needRestart {
