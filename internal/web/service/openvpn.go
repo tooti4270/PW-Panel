@@ -24,6 +24,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/tooti4270/pw-panel/v3/internal/config"
 	"github.com/tooti4270/pw-panel/v3/internal/database"
 	"github.com/tooti4270/pw-panel/v3/internal/database/model"
 	"github.com/tooti4270/pw-panel/v3/internal/logger"
@@ -697,6 +698,11 @@ func LocalHookURL() string {
 	port, err := ss.GetPort()
 	if err != nil || port <= 0 {
 		port = 2053
+	}
+	// The PWPANEL_PORT env override wins over the stored setting, the
+	// same precedence the web server itself applies at listen time.
+	if override, configured, oerr := config.GetPortOverride(); oerr == nil && configured {
+		port = override
 	}
 	base, _ := ss.GetBasePath()
 	scheme := "http"
