@@ -208,6 +208,21 @@ func (s *ClientService) syncInboundClients(tx *gorm.DB, inboundId int, clients [
 
 	isTunnel := inbound.Protocol == model.WireGuard || inbound.Protocol == model.AmneziaWG
 	var onLowerTunnel, onLowerWireguard map[int]struct{}
+	// A client linked to no WireGuard inbound has no owner for its device
+	// fields: any inbound's sync may then write them. Without this, the
+	// panel's own client-form edit — fanned out over the client's (non-
+	// WireGuard) inbounds — could never change WgDeviceLimit after creation.
+	var onWireguard map[int]struct{}
+	if inbound.Protocol != model.WireGuard && len(existing) > 0 {
+		ids := make([]int, 0, len(existing))
+		for _, row := range existing {
+			ids = append(ids, row.Id)
+		}
+		var err error
+		if onWireguard, err = clientsOnWireguard(tx, ids); err != nil {
+			return err
+		}
+	}
 	if isTunnel && len(existing) > 0 {
 		ids := make([]int, 0, len(existing))
 		for _, row := range existing {
@@ -251,7 +266,10 @@ func (s *ClientService) syncInboundClients(tx *gorm.DB, inboundId int, clients [
 		applyClientRecordMerge(row, incoming)
 		_, outranked := onLowerTunnel[row.Id]
 		_, wireguardOutranked := onLowerWireguard[row.Id]
-		keepLinkOwnedFields(row, &before, isTunnel && !outranked, inbound.Protocol == model.WireGuard && !wireguardOutranked)
+		_, wireguardLinked := onWireguard[row.Id]
+		ownsWireguardDevices := inbound.Protocol == model.WireGuard && !wireguardOutranked ||
+			inbound.Protocol != model.WireGuard && !wireguardLinked
+		keepLinkOwnedFields(row, &before, isTunnel && !outranked, ownsWireguardDevices)
 		preservedUpdatedAt := max(incoming.UpdatedAt, row.UpdatedAt)
 		row.UpdatedAt = preservedUpdatedAt
 
@@ -484,6 +502,27 @@ func keepLinkOwnedFields(row, before *model.ClientRecord, ownsTunnelPeer, ownsWi
 	row.AllowedIPs = before.AllowedIPs
 	row.PreSharedKey = before.PreSharedKey
 	row.KeepAlive = before.KeepAlive
+}
+
+// clientsOnWireguard returns the subset of clientIds linked to any WireGuard
+// inbound. Those clients' device fields have a WireGuard owner; a client
+// absent from the result has none, so a non-WireGuard sync may write them.
+func clientsOnWireguard(tx *gorm.DB, clientIds []int) (map[int]struct{}, error) {
+	out := make(map[int]struct{})
+	for _, batch := range chunkInts(clientIds, sqlInChunk) {
+		var ids []int
+		if err := tx.Table("client_inbounds").
+			Joins("JOIN inbounds ON inbounds.id = client_inbounds.inbound_id").
+			Where("client_inbounds.client_id IN ? AND inbounds.protocol = ?",
+				batch, model.WireGuard).
+			Distinct().Pluck("client_inbounds.client_id", &ids).Error; err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			out[id] = struct{}{}
+		}
+	}
+	return out, nil
 }
 
 // clientsOnLowerTunnel returns the clients also attached to a higher-ranked WireGuard/AmneziaWG
