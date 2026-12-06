@@ -3,7 +3,6 @@ package sub
 import (
 	"strings"
 
-	"github.com/tooti4270/pw-panel/v3/internal/database"
 	"github.com/tooti4270/pw-panel/v3/internal/database/model"
 	"github.com/tooti4270/pw-panel/v3/internal/logger"
 	"github.com/tooti4270/pw-panel/v3/internal/web/service"
@@ -79,26 +78,27 @@ func (s *SubService) hostPinTemplate(inbounds []*model.Inbound, format service.C
 	if len(inbounds) == 0 {
 		return ""
 	}
-	ids := make([]int, 0, len(inbounds))
+	// Reuse the per-request host cache (hostsForInbound) instead of a
+	// second hosts query: the subscription pipeline's query budget is
+	// contractual (one hosts load per inbound per request).
+	var hosts []*model.Host
 	for _, ib := range inbounds {
-		if ib != nil {
-			ids = append(ids, ib.Id)
+		if ib == nil {
+			continue
+		}
+		for _, h := range s.hostsForInbound(ib) {
+			if h != nil && !h.IsDisabled {
+				hosts = append(hosts, h)
+			}
 		}
 	}
-	if len(ids) == 0 {
-		return ""
-	}
-	var hosts []model.Host
-	if err := database.GetDB().Model(&model.Host{}).
-		Where("inbound_id IN ? AND is_disabled = ?", ids, false).
-		Find(&hosts).Error; err != nil {
+	if len(hosts) == 0 {
 		return ""
 	}
 	formatName := string(format)
 	var single *model.Host
 	count := 0
-	for i := range hosts {
-		h := &hosts[i]
+	for _, h := range hosts {
 		excluded := false
 		for _, t := range h.ExcludeFromSubTypes {
 			if t == formatName {
