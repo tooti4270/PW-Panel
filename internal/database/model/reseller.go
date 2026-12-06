@@ -88,6 +88,10 @@ type AccountTemplate struct {
 	Id           int    `json:"id" gorm:"primaryKey;autoIncrement"`
 	Name         string `json:"name" gorm:"uniqueIndex;not null"`
 	TotalGB      int64  `json:"totalBytes" gorm:"default:0"`
+	// OpenVPN Phase 4: emergency-pool volume (bytes) sold with this
+	// plan, granted to the created client's traffic row alongside
+	// TotalGB. 0 = the plan carries no emergency volume.
+	EmergencyBytes int64 `json:"emergencyBytes" gorm:"default:0"`
 	DurationDays int    `json:"durationDays" gorm:"default:0"`
 	Price        float64 `json:"price" gorm:"default:0"`
 	InboundIds   string `json:"-" gorm:"default:'[]'"` // JSON []int

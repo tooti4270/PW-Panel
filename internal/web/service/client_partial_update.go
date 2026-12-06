@@ -25,7 +25,21 @@ func (s *ClientService) UpdateByEmailJSON(inboundSvc *InboundService, email stri
 	}
 	keys := clientPayloadKeys(body)
 	fillAbsentClientFields(rec, &req.Client, &req.LimitHwid, keys)
-	return s.update(inboundSvc, rec.Id, req.Client, req.LimitHwid, !keys.has("flow"), inboundFilter)
+	needRestart, err := s.update(inboundSvc, rec.Id, req.Client, req.LimitHwid, !keys.has("flow"), inboundFilter)
+	if err != nil {
+		return needRestart, err
+	}
+	// OpenVPN Phase 4: an explicit emergencyQuotaBytes in the edit
+	// body sets the pool quota on the traffic row (its only store).
+	// An omitted key leaves the quota untouched. The reseller charge
+	// for a positive delta was already priced by the controller's
+	// PrepareClientUpdate seam.
+	if keys.has("emergencyQuotaBytes") {
+		if err := SetEmergencyQuota(email, req.Client.EmergencyQuotaBytes); err != nil {
+			return needRestart, err
+		}
+	}
+	return needRestart, nil
 }
 
 // payloadKeys is a struct so tools/openapigen, which exports every named

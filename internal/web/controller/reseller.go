@@ -348,6 +348,8 @@ type templateAddBody struct {
 	DurationDays int     `json:"durationDays"`
 	Price        float64 `json:"price"`
 	InboundIds   []int   `json:"inboundIds"`
+	// Phase 4: the plan's emergency volume (bytes), sold with the plan.
+	EmergencyBytes int64 `json:"emergencyBytes"`
 }
 
 func (a *ResellerController) templatesAdd(c *gin.Context) {
@@ -358,6 +360,7 @@ func (a *ResellerController) templatesAdd(c *gin.Context) {
 	}
 	tpl, err := a.svc.CreateTemplate(actorOf(c), model.AccountTemplate{
 		Name: body.Name, TotalGB: body.TotalBytes, DurationDays: body.DurationDays, Price: body.Price,
+		EmergencyBytes: body.EmergencyBytes,
 	}, body.InboundIds)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)

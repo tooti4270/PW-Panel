@@ -1164,6 +1164,14 @@ type Client struct {
 	SpeedLimitUp   int `json:"speedLimitUp,omitempty"`
 	// §7b: account-template id for a create (transient, never persisted).
 	TemplateId     int    `json:"templateId,omitempty" gorm:"-"`
+	// OpenVPN Phase 4: emergency-pool quota (bytes) carried by a
+	// create/update payload (transient, never persisted on the client
+	// record). The granted quota itself lives ONLY on the client
+	// traffic row (xray.ClientTraffic.EmergencyQuotaBytes, Phase 2);
+	// the create/update funnels copy this value there. On a create it
+	// is the initial quota; on an update it is the desired absolute
+	// quota (the reseller charge seam prices only the positive delta).
+	EmergencyQuotaBytes int64 `json:"emergencyQuotaBytes,omitempty" gorm:"-"`
 	Email          string `json:"email"` // Client email identifier
 	LimitIP             int              `json:"limitIp"`                          // IP limit for this client
 	TotalGB             int64            `json:"totalGB" form:"totalGB"`           // Total traffic limit in GB

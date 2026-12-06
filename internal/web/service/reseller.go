@@ -149,6 +149,14 @@ type QuoteInput struct {
 	SpeedUp   int
 	LimitIP   int
 	HasSpeed  bool // the caller posted an explicit speed override
+	// OpenVPN Phase 4: emergency-pool bytes granted by this operation
+	// (create: the plan's full emergency quota; update/add-on: the
+	// positive increase over the traffic row's current quota). They
+	// are charged through THIS quote — same wallet, same silo
+	// coefficient, same reserve/rollback — never a parallel money
+	// path. Min/max-create caps judge the account quota (NewTotal)
+	// only; the balance check judges the combined charge.
+	EmergencyBytes int64
 }
 
 type ChargeQuote struct {
@@ -199,6 +207,9 @@ func Quote(in QuoteInput) (ChargeQuote, error) {
 	if in.NewTotal == 0 && (!unlimited || in.OldCharged > 0) {
 		return ChargeQuote{}, ErrUnlimitedAccount
 	}
+	if in.EmergencyBytes < 0 {
+		return ChargeQuote{}, ErrInvalidQuota
+	}
 	var q ChargeQuote
 	var rawDelta int64
 	switch {
@@ -209,18 +220,32 @@ func Quote(in QuoteInput) (ChargeQuote, error) {
 		if max := gbToBytes(p.MaxCreateGB); max > 0 && in.NewTotal > max {
 			return ChargeQuote{}, fmt.Errorf("%w: %d GB", ErrAboveMaxCreate, p.MaxCreateGB)
 		}
-		units := applyCoeff(in.NewTotal, coeff)
+		units := applyCoeff(in.NewTotal+in.EmergencyBytes, coeff)
 		if !unlimited && units > available {
 			return ChargeQuote{}, shortBy(units, available)
 		}
-		q.DeltaSpent, q.NewCharged, rawDelta = units, units, in.NewTotal
+		q.DeltaSpent, q.NewCharged, rawDelta = units, units, in.NewTotal+in.EmergencyBytes
+	case in.NewTotal >= in.OldTotal && in.EmergencyBytes > 0:
+		// Emergency-only (or emergency + normal) increase: priced as
+		// one add over the combined delta, min-add judged on it.
+		delta := in.NewTotal - in.OldTotal + in.EmergencyBytes
+		if min := gbToBytes(p.MinAddGB); min > 0 && delta < min {
+			return ChargeQuote{}, fmt.Errorf("%w: %d GB", ErrBelowMinAdd, p.MinAddGB)
+		}
+		units := applyCoeff(delta, coeff)
+		if !unlimited && units > available {
+			return ChargeQuote{}, shortBy(units, available)
+		}
+		q.DeltaSpent, q.NewCharged, rawDelta = units, in.OldCharged+units, delta
 	case in.NewTotal > in.OldTotal:
 		delta := in.NewTotal - in.OldTotal
 		if min := gbToBytes(p.MinAddGB); min > 0 && delta < min {
 			return ChargeQuote{}, fmt.Errorf("%w: %d GB", ErrBelowMinAdd, p.MinAddGB)
 		}
-		if max := gbToBytes(p.MaxCreateGB); max > 0 && in.NewTotal > max {
-			return ChargeQuote{}, fmt.Errorf("%w: %d GB", ErrAboveMaxCreate, p.MaxCreateGB)
+		if in.NewTotal > in.OldTotal {
+			if max := gbToBytes(p.MaxCreateGB); max > 0 && in.NewTotal > max {
+				return ChargeQuote{}, fmt.Errorf("%w: %d GB", ErrAboveMaxCreate, p.MaxCreateGB)
+			}
 		}
 		units := applyCoeff(delta, coeff)
 		if !unlimited && units > available {
@@ -243,6 +268,18 @@ func Quote(in QuoteInput) (ChargeQuote, error) {
 		q.DeltaSpent = newCharged - in.OldCharged
 		q.NewCharged = newCharged
 		rawDelta = newChargedRaw - rawOldCharged
+		if in.EmergencyBytes > 0 {
+			// A normal-pool decrease combined with an emergency
+			// increase: the refund above stands, the emergency part
+			// is charged on top (the freed units count towards it).
+			eUnits := applyCoeff(in.EmergencyBytes, coeff)
+			if net := q.DeltaSpent + eUnits; !unlimited && net > available {
+				return ChargeQuote{}, shortBy(net, available)
+			}
+			q.DeltaSpent += eUnits
+			q.NewCharged += eUnits
+			rawDelta += in.EmergencyBytes
+		}
 	default:
 		q.NewCharged = in.OldCharged
 	}
@@ -676,6 +713,11 @@ func quoteInputFor(c model.Client, old *model.ClientRecord, consumed int64, crea
 		NowMillis: time.Now().UnixMilli(), LimitIP: c.LimitIP, HasSpeed: true,
 		SpeedDown: c.SpeedLimitDown, SpeedUp: c.SpeedLimitUp, Consumed: consumed,
 	}
+	if create {
+		// Phase 4: a create charges the plan's full emergency quota
+		// alongside the normal volume, through the same quote.
+		in.EmergencyBytes = c.EmergencyQuotaBytes
+	}
 	if old != nil {
 		in.OldTotal = old.TotalGB
 		in.CurrentExpiry = old.ExpiryTime
@@ -799,6 +841,13 @@ func (s *ResellerService) PrepareClientUpdate(user *model.User, email string, ol
 	}
 	in := quoteInputFor(c, &old, consumed, false)
 	in.OldCharged = row.ChargedBytes
+	// Phase 4: c.EmergencyQuotaBytes is the desired ABSOLUTE emergency
+	// quota; only a positive delta over the traffic row's current
+	// quota is charged (a reduction is the reseller's own loss and is
+	// never refunded, mirroring consumed normal bytes).
+	if cur, _, found := EmergencyQuotaOf(email); found && c.EmergencyQuotaBytes > cur {
+		in.EmergencyBytes = c.EmergencyQuotaBytes - cur
+	}
 	return s.prepare(user, email, row.InboundId, in, false, row)
 }
 

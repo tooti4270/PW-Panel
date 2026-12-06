@@ -132,6 +132,9 @@ func (s *ResellerService) ApplyTemplateForCreate(profile *model.ResellerProfile,
 		}
 	}
 	c.TotalGB = t.TotalGB
+	// Phase 4: the plan's emergency volume replaces any requested one,
+	// exactly as TotalGB replaces the requested volume.
+	c.EmergencyQuotaBytes = t.EmergencyBytes
 	if profile.DaysPerGB <= 0 && t.DurationDays > 0 {
 		c.ExpiryTime = time.Now().Add(time.Duration(t.DurationDays) * 24 * time.Hour).UnixMilli()
 	}

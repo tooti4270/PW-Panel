@@ -331,6 +331,15 @@ func (s *ClientService) Create(inboundSvc *InboundService, payload *ClientCreate
 			return needRestart, err
 		}
 	}
+	// OpenVPN Phase 4: a create carrying an emergency quota grants it
+	// on the traffic row the apply path just created (the row is the
+	// pool's only store). A failure surfaces as the create's error so
+	// the caller's charge ticket rolls back.
+	if client.EmergencyQuotaBytes > 0 {
+		if err := SetEmergencyQuota(client.Email, client.EmergencyQuotaBytes); err != nil {
+			return needRestart, err
+		}
+	}
 	return needRestart, s.setClientLimitHwidByEmail(client.Email, payload.LimitHwid)
 }
 

@@ -203,19 +203,24 @@ func (a *ClientController) buildClientPayload(rec *model.ClientRecord) (gin.H, e
 	}
 	rec.Flow = flow
 	var usedTraffic int64
+	var emergencyQuota, emergencyUsed int64
 	if t, tErr := a.inboundService.GetClientTrafficByEmail(rec.Email); tErr == nil && t != nil {
 		usedTraffic = t.Up + t.Down
+		emergencyQuota = t.EmergencyQuotaBytes
+		emergencyUsed = t.EmergencyUsedBytes
 	}
 	tunnelAllowedIPs, err := a.clientService.TunnelAllowedIPsByInbound(&a.inboundService, rec.Email, inboundIds)
 	if err != nil {
 		return nil, err
 	}
 	return gin.H{
-		"client":           rec,
-		"inboundIds":       inboundIds,
-		"externalLinks":    externalLinks,
-		"usedTraffic":      usedTraffic,
-		"tunnelAllowedIPs": tunnelAllowedIPs,
+		"client":              rec,
+		"inboundIds":          inboundIds,
+		"externalLinks":       externalLinks,
+		"usedTraffic":         usedTraffic,
+		"tunnelAllowedIPs":    tunnelAllowedIPs,
+		"emergencyQuotaBytes": emergencyQuota,
+		"emergencyUsedBytes":  emergencyUsed,
 	}, nil
 }
 
