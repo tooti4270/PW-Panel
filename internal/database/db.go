@@ -184,6 +184,12 @@ func migrateClientEmergencyEnabledFromQuota() error {
 	if err := migrator.AddColumn(&model.ClientRecord{}, "EmergencyEnabled"); err != nil {
 		return err
 	}
+	// The quota column belongs to client_traffics and is only
+	// guaranteed once AutoMigrate has run; a database that predates
+	// it holds no quota anywhere, so there is nothing to backfill.
+	if !migrator.HasTable(&xray.ClientTraffic{}) || !migrator.HasColumn(&xray.ClientTraffic{}, "emergency_quota_bytes") {
+		return nil
+	}
 	var emails []string
 	if err := db.Model(&xray.ClientTraffic{}).
 		Where("emergency_quota_bytes > 0").Pluck("email", &emails).Error; err != nil {
