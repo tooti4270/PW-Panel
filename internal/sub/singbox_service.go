@@ -349,7 +349,7 @@ func (s *SubSingboxService) buildOutbound(subReq *SubService, inbound *model.Inb
 	inboundSettings := subReq.linkSettings(inbound)
 
 	switch inbound.Protocol {
-	case model.Mieru, model.TrustTunnel, model.MASQUE:
+	case model.Mieru, model.TrustTunnel, model.MASQUE, model.OpenVPN:
 		// No sing-box outbound exists for these (see the format-gate
 		// notes at the top of this file).
 		return nil

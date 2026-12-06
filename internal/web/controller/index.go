@@ -47,6 +47,10 @@ func (a *IndexController) initRouter(g *gin.RouterGroup) {
 	g.GET("/csrf-token", a.csrfToken)
 	g.GET("/sponsors", a.sponsors)
 	g.GET("/sponsors/logo/:name", a.sponsorLogo)
+	// OpenVPN hook scripts (rendered per inbound by the panel) report
+	// auth/connect/disconnect events here; the per-inbound hook secret
+	// is the credential, so the route is pre-auth like /sponsors.
+	g.POST("/openvpn/hook", middleware.MaxBodyBytes(16<<10), a.openvpnHook)
 
 	// The route carries three short fields; anything longer is refused unread.
 	g.POST("/login", middleware.MaxBodyBytes(16<<10), middleware.CSRFMiddleware(getRemoteIp), a.login)

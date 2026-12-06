@@ -1077,6 +1077,12 @@ func (s *SubService) GetLink(inbound *model.Inbound, email string) string {
 		return s.genMieruLink(inbound, email)
 	case "trusttunnel":
 		return s.genTrustTunnelLink(inbound, email)
+	case "openvpn":
+		// A .ovpn profile is a multi-line file, not a share link: it
+		// is delivered by the dedicated download endpoint
+		// (/sub/<subid>/openvpn/<inboundId>, see controller.go) rather
+		// than as a line in the raw link list.
+		return ""
 	case "naive":
 		return s.genNaiveLink(inbound, email)
 	case "snell":

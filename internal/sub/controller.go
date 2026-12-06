@@ -430,6 +430,7 @@ func (a *SUBController) initRouter(g *gin.RouterGroup) {
 	gLink := g.Group(a.subPath, setNoCacheHeaders)
 	gLink.GET(":subid", a.subs)
 	gLink.HEAD(":subid", a.subs)
+	gLink.GET(":subid/openvpn/:inbound", a.subOpenVPN)
 	gLink.GET(":subid/hwid-status", a.hwidStatus)
 	gLink.HEAD(":subid/hwid-status", a.hwidStatus)
 	if a.jsonEnabled {
@@ -664,6 +665,58 @@ func (a *SUBController) subs(c *gin.Context) {
 		}
 		a.recordSubscriptionFetch(c)
 	}
+}
+
+// subOpenVPN serves the delivered .ovpn profile for one client
+// (identified by subid) and one OpenVPN inbound: a complete file with
+// the inbound's CA and tls-crypt key embedded, rendered by the web
+// service layer from the panel-persisted material — the same bytes
+// the daemon itself runs with. 404 unless the client exists, is
+// attached to the inbound, and the inbound is an enabled openvpn row.
+func (a *SUBController) subOpenVPN(c *gin.Context) {
+	subId := c.Param("subid")
+	inboundId, err := strconv.Atoi(c.Param("inbound"))
+	if err != nil || inboundId <= 0 {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	var clientSvc service.ClientService
+	var inboundSvc service.InboundService
+	records, err := clientSvc.GetRecordsBySubID(subId)
+	if err != nil || len(records) == 0 {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	inbound, err := inboundSvc.GetInbound(inboundId)
+	if err != nil || inbound == nil || inbound.Protocol != "openvpn" || !inbound.Enable {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	clients, err := clientSvc.ListForInbound(nil, inboundId)
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	clientEmail := ""
+	for _, cl := range clients {
+		if cl.Email == records[0].Email {
+			clientEmail = cl.Email
+			break
+		}
+	}
+	if clientEmail == "" {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	client := records[0].ToClient()
+	cfg, err := service.BuildOpenVPNClientConfig(inbound, a.subService.resolveInboundAddress(inbound), *client)
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	name := "openvpn-" + strconv.Itoa(inboundId) + ".ovpn"
+	c.Writer.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, name))
+	c.Data(http.StatusOK, "application/x-openvpn-profile; charset=utf-8", []byte(cfg))
 }
 
 func (a *SUBController) recordSubscriptionFetch(c *gin.Context) {
