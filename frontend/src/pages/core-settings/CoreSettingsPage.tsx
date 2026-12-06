@@ -1226,6 +1226,7 @@ export default function CoreSettingsPage() {
                         <Col key={core.name} xs={24} sm={12} xl={8}>
                           <Card
                             className="core-card"
+                            data-core={core.name}
                             hoverable
                             title={
                               <>
@@ -1321,6 +1322,7 @@ export default function CoreSettingsPage() {
                     <Collapse
                       items={components.map((comp) => ({
                         key: comp.name,
+                        className: `comp-accent comp-${comp.name.replace(/-/g, '')}`,
                         label: (
                           <span>
                             <span style={{ fontWeight: 600 }}>{componentTitle(comp.name)}</span>

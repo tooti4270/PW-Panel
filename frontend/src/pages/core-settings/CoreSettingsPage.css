@@ -927,3 +927,91 @@
 .core-cfg-modal .cfg-foot-gap {
   flex: 1 1 auto;
 }
+
+/* ============================================================
+   Sample A «رنگی» — Ali's pick (2026-12-06), ported from the
+   round-2 sampler into production. Per-core accent colour:
+   a coloured top band, a matching tinted icon chip, and the
+   state pill in the same hue (daemon cores in muted jewel
+   tones), over the shared organization layer (equal-height
+   cards on a strict grid, a fixed label rail, actions pinned
+   to a common baseline). The sampler was dark-only; here the
+   layout rules apply to both themes and the ink colours are
+   the same hues darkened via color-mix in the light theme so
+   pills and chips stay legible. Scoped to this page only.
+   ============================================================ */
+
+/* Per-core accents (data-core carries the API core name;
+   wgc/awg are the sampler's wireguard/amneziawg hues). */
+.core-settings-page .core-card[data-core="xray"] { --ca: #5b9dff; }
+.core-settings-page .core-card[data-core="l2tp"] { --ca: #8d99ae; }
+.core-settings-page .core-card[data-core="ipsec"] { --ca: #a3907c; }
+.core-settings-page .core-card[data-core="pptp"] { --ca: #7f8c8d; }
+.core-settings-page .core-card[data-core="openvpn"] { --ca: #c98a5e; }
+.core-settings-page .core-card[data-core="openconnect"] { --ca: #7d8fb3; }
+.core-settings-page .core-card[data-core="sstp"] { --ca: #9b8ea6; }
+.core-settings-page .core-card[data-core="ikev2"] { --ca: #6f9a8d; }
+.core-settings-page .core-card[data-core="wgc"] { --ca: #7ba05b; }
+.core-settings-page .core-card[data-core="awg"] { --ca: #5e8c7b; }
+.core-settings-page .core-card[data-core="gre"] { --ca: #8a8f98; }
+.core-settings-page .core-card[data-core="mtproto"] { --ca: #7c7fd1; }
+.core-settings-page .core-card[data-core="ssh"] { --ca: #a67c7c; }
+.core-settings-page .core-card[data-core="radius"] { --ca: #96897d; }
+
+/* Organization layer */
+.core-settings-page .ant-row > .ant-col { display: flex; }
+.core-settings-page .core-card { flex: 1 1 auto; width: 100%; }
+.core-settings-page .core-card .ant-card-head { min-height: 54px; }
+.core-settings-page .core-kv { align-items: baseline; gap: 14px; padding: 7px 0; }
+.core-settings-page .core-kv-label { flex: 0 0 62px; }
+.core-settings-page .core-kv-value { flex: 1 1 auto; font-variant-numeric: tabular-nums; }
+.core-settings-page .core-card .ant-card-head-title .anticon { opacity: 0.5; }
+
+/* Variant A chrome */
+.core-settings-page .ant-card { border-radius: 14px; }
+.core-settings-page .core-card .ant-card-head-title { font-weight: 650; letter-spacing: 0.01em; }
+.core-settings-page.is-dark .core-card .ant-card-head {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent);
+}
+.core-settings-page:not(.is-dark) .core-card .ant-card-head {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.02), transparent);
+}
+.core-settings-page.is-dark .core-state-dot { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06); }
+.core-settings-page:not(.is-dark) .core-state-dot { box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.05); }
+
+/* Per-core accent: top band, tinted icon chip, state pill */
+.core-settings-page .core-card[data-core] { border-top: 3px solid var(--ca); }
+.core-settings-page .core-card[data-core] .ant-card-head-title .anticon {
+  opacity: 1;
+  color: var(--ca);
+  background: color-mix(in srgb, var(--ca) 15%, transparent);
+  border-radius: 8px;
+  padding: 5px;
+  font-size: 15px;
+}
+.core-settings-page.is-dark .core-card[data-core] .core-state { color: var(--ca); }
+.core-settings-page:not(.is-dark) .core-card[data-core] .ant-card-head-title .anticon {
+  color: color-mix(in srgb, var(--ca) 72%, black);
+}
+.core-settings-page:not(.is-dark) .core-card[data-core] .core-state {
+  color: color-mix(in srgb, var(--ca) 60%, black);
+}
+
+/* Per-component accents in the components collapse */
+.core-settings-page .ant-collapse-item.comp-singbox { --cc: #2dd4bf; }
+.core-settings-page .ant-collapse-item.comp-mieru { --cc: #f5a524; }
+.core-settings-page .ant-collapse-item.comp-trusttunnel { --cc: #a78bfa; }
+.core-settings-page .ant-collapse-item.comp-xraylegacy { --cc: #5b9dff; }
+.core-settings-page .ant-collapse-item.comp-accent > .ant-collapse-header {
+  box-shadow: inset 3px 0 0 var(--cc);
+}
+.core-settings-page.is-dark .ant-collapse-item.comp-accent .ant-collapse-title,
+.core-settings-page.is-dark .ant-collapse-item.comp-accent .ant-collapse-header-text {
+  color: var(--cc);
+  font-weight: 600;
+}
+.core-settings-page:not(.is-dark) .ant-collapse-item.comp-accent .ant-collapse-title,
+.core-settings-page:not(.is-dark) .ant-collapse-item.comp-accent .ant-collapse-header-text {
+  color: color-mix(in srgb, var(--cc) 58%, black);
+  font-weight: 600;
+}
