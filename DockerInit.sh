@@ -52,6 +52,10 @@ if [ -z "$MTG_MULTI_VER" ]; then
 fi
 mkdir -p build/bin
 cd build/bin
+# §10 note: the Docker image ships the STOCK Xray-core 26.11.9 — the PW
+# patched build (build/core/build.sh) is what the release tarballs for
+# amd64/arm64 carry. In a Docker install the speedlimits document is
+# still written, but the stock core does not enforce it.
 curl -sfLRO "https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-${XRAY_ZIP}.zip"
 unzip "Xray-linux-${XRAY_ZIP}.zip"
 rm -f "Xray-linux-${XRAY_ZIP}.zip" geoip.dat geosite.dat

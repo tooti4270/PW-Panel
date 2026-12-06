@@ -114,9 +114,22 @@ jobs:
           mkdir pw-panel/bin
           cd pw-panel/bin
 
+          # §10: the shipped main core is the PW patched build of
+          # Xray-core v26.11.9 (build/core/build.sh — upstream + the
+          # pw-panel patch set: per-account speed/IP limiter, AnyTLS /
+          # TUIC / Naive on the main core, Shadowsocks cipher fallback,
+          # reverse compat). Built from source here for amd64/arm64;
+          # the remaining platforms keep the stock upstream zip (the
+          # patch set is not yet built for them — see build/core/PORTING.md).
+          if [ "${{ matrix.platform }}" == "amd64" ] || [ "${{ matrix.platform }}" == "arm64" ]; then
+            (cd "$GITHUB_WORKSPACE" && CORE_OUT_ROOT="$GITHUB_WORKSPACE/.corebuild-out" GEO_LEAN=1 bash build/core/build.sh "${{ matrix.platform }}")
+            cp "$GITHUB_WORKSPACE/.corebuild-out/core/${{ matrix.platform }}/xray" ./xray
+          fi
           # Download dependencies
           Xray_URL="https://github.com/XTLS/Xray-core/releases/download/v26.11.9/"
-          if [ "${{ matrix.platform }}" == "amd64" ]; then
+          if [ -f ./xray ]; then
+            echo "using the PW patched core build"
+          elif [ "${{ matrix.platform }}" == "amd64" ]; then
             fetch ${Xray_URL}Xray-linux-64.zip
             unzip Xray-linux-64.zip
             rm -f Xray-linux-64.zip
