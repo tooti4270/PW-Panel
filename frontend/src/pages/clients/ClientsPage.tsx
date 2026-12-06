@@ -56,7 +56,7 @@ import { activateOnKey } from '@/utils/a11y';
 
 import { useTheme } from '@/hooks/useTheme';
 import { formatInboundLabel } from '@/lib/inbounds/label';
-import { COMPACT_LIST_BREAKPOINT_PX, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useClients } from '@/hooks/useClients';
 import { useNodesQuery } from '@/api/queries/useNodesQuery';
@@ -323,13 +323,7 @@ export default function ClientsPage() {
   const { t } = useTranslation();
   const { isDark, isUltra, antdThemeConfig } = useTheme();
   const { datepicker } = useDatepicker();
-  // Compact (card) layout up to 1024px: a phone in "desktop site" mode
-  // renders at ~980px, where the fixed-width desktop table cannot fit.
-  const { isMobile } = useMediaQuery(COMPACT_LIST_BREAKPOINT_PX);
-  // Native mobile (<=768px) keeps the upstream bare card; only the compact
-  // band above it (desktop-mode phones) gets the full-detail card.
-  const { isMobile: isNativeMobile } = useMediaQuery();
-  const enrichCards = isMobile && !isNativeMobile;
+  const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
   useEffect(() => {
@@ -1928,57 +1922,6 @@ export default function ClientsPage() {
                                     </div>
                                   </div>
                                   <ClientCardComment comment={row.comment} />
-                                  {enrichCards &&
-                                    (row.group ||
-                                      row.subId ||
-                                      (row.inboundIds?.length ?? 0) > 0) && (
-                                      <div className="client-card-meta">
-                                        {row.group && (
-                                          <Tag
-                                            color="geekblue"
-                                            style={{
-                                              margin: 0,
-                                              cursor: 'pointer',
-                                              opacity: filters.groups.includes(row.group)
-                                                ? 0.6
-                                                : 1,
-                                            }}
-                                            role="button"
-                                            tabIndex={0}
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              if (!filters.groups.includes(row.group!)) {
-                                                setFilters({
-                                                  ...filters,
-                                                  groups: [...filters.groups, row.group!],
-                                                });
-                                              }
-                                            }}
-                                            onKeyDown={activateOnKey(() => {
-                                              if (!filters.groups.includes(row.group!)) {
-                                                setFilters({
-                                                  ...filters,
-                                                  groups: [...filters.groups, row.group!],
-                                                });
-                                              }
-                                            })}
-                                          >
-                                            {row.group}
-                                          </Tag>
-                                        )}
-                                        <ClientInboundChips
-                                          ids={row.inboundIds || EMPTY_INBOUND_IDS}
-                                          inboundsById={inboundsById}
-                                          protocolColors={INBOUND_PROTOCOL_COLORS}
-                                          chipLimit={INBOUND_CHIP_LIMIT}
-                                        />
-                                        {row.subId && (
-                                          <span className="sub" title={row.subId}>
-                                            {row.subId}
-                                          </span>
-                                        )}
-                                      </div>
-                                    )}
                                   <ClientTrafficCell
                                     compact
                                     up={row.traffic?.up}
@@ -1996,46 +1939,6 @@ export default function ClientsPage() {
                                       </div>
                                     );
                                   })()}
-                                  {enrichCards && (
-                                    <div className="client-card-meta">
-                                      {bucket !== 'depleted' &&
-                                        bucket !== 'expiring' &&
-                                        (row.enable && isOnline(row.email) ? (
-                                          <Tag color="green" className="dot-tag">
-                                            <span className="online-dot" />
-                                            {t('pages.clients.online')}
-                                          </Tag>
-                                        ) : !row.enable ? (
-                                          <Tag>{t('disabled')}</Tag>
-                                        ) : (
-                                          <Tooltip
-                                            title={`${t('lastOnline')}: ${
-                                              (row.traffic?.lastOnline ?? 0) > 0
-                                                ? IntlUtil.formatDate(
-                                                    row.traffic!.lastOnline!,
-                                                    datepicker,
-                                                  )
-                                                : '-'
-                                            }\n${t('lastSubFetch')}: ${
-                                              (row.traffic?.lastSubFetch ?? 0) > 0
-                                                ? IntlUtil.formatDate(
-                                                    row.traffic!.lastSubFetch!,
-                                                    datepicker,
-                                                  )
-                                                : '-'
-                                            }`}
-                                          >
-                                            <Tag>{t('pages.clients.offline')}</Tag>
-                                          </Tooltip>
-                                        ))}
-                                      <Tag color={remainingColor(row)}>{remainingLabel(row)}</Tag>
-                                      <Tooltip title={expiryLabel(row)}>
-                                        <Tag color={expiryColor(row)}>
-                                          {row.expiryTime ? expiryRelative(row) : '∞'}
-                                        </Tag>
-                                      </Tooltip>
-                                    </div>
-                                  )}
                                 </div>
                               );
                             })}

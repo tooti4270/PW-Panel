@@ -289,27 +289,6 @@
   color: var(--ant-color-text-secondary);
 }
 
-/* Full-detail card rows (compact band): the desktop table's group tag,
-   inbound chips, status / remaining / duration tags, wrapped under the
-   card head in the table's own components. */
-.client-card-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  margin-top: 6px;
-}
-
-.client-card-meta .sub {
-  font-size: 11px;
-  opacity: 0.55;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 220px;
-}
-
 .card-head {
   display: flex;
   align-items: center;
