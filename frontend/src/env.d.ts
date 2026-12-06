@@ -27,6 +27,15 @@ interface SubPageData {
   downloadByte?: string | number;
   uploadByte?: string | number;
   usedByte?: string | number;
+  // Phase 4: emergency pool (OpenVPN), present only when the client
+  // holds emergency quota.
+  emergencyQuotaByte?: string | number;
+  emergencyUsedByte?: string | number;
+  emergencyRemainingByte?: string | number;
+  emergencyRemained?: string;
+  emergencyWindowStart?: string;
+  emergencyWindowEnd?: string;
+  emergencyTimezone?: string;
 }
 
 interface Window {
