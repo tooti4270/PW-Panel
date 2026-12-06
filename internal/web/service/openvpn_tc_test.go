@@ -35,6 +35,10 @@ func TestParseOvpnTCState(t *testing.T) {
 	if ing[2] != 8000 || ing[5] != 2000 {
 		t.Fatalf("ingress = %v", ing)
 	}
+	_, ingCounts := parseOvpnTCFilterStats(testTCIngressShow, true)
+	if ingCounts[2] != 1 || ingCounts[5] != 1 {
+		t.Fatalf("ingress counts = %v, want one filter per pref", ingCounts)
+	}
 	if got, ok := parseTCRateKbit("8000Kbit"); !ok || got != 8000 {
 		t.Fatalf("rate parse = %d,%v", got, ok)
 	}
@@ -62,8 +66,8 @@ func TestPlanOvpnTCFreshInterface(t *testing.T) {
 		"class add dev tun0 parent 1: classid 1:999",
 		"qdisc add dev tun0 handle ffff: ingress",
 		"class add dev tun0 parent 1: classid 1:2 htb rate 8000kbit ceil 8000kbit",
-		"filter replace dev tun0 parent 1: protocol ip prio 2 u32 match ip dst 10.80.7.2/32 flowid 1:2",
-		"filter replace dev tun0 parent ffff: protocol ip prio 2 u32 match ip src 10.80.7.2/32 police rate 8000kbit",
+		"filter add dev tun0 parent 1: protocol ip prio 2 u32 match ip dst 10.80.7.2/32 flowid 1:2",
+		"filter add dev tun0 parent ffff: protocol ip prio 2 u32 match ip src 10.80.7.2/32 police rate 8000kbit",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("plan missing %q:\n%s", want, got)
@@ -74,14 +78,26 @@ func TestPlanOvpnTCFreshInterface(t *testing.T) {
 func TestPlanOvpnTCRateChangeAndRemoval(t *testing.T) {
 	cur := ovpnTCState{
 		RootPresent: true, IngressPresent: true,
-		Classes: map[int]int{999: 10_000_000, 2: 8000, 5: 2000},
-		Ingress: map[int]int{2: 8000, 5: 2000},
+		Classes:      map[int]int{999: 10_000_000, 2: 8000, 5: 2000},
+		Ingress:      map[int]int{2: 8000, 5: 2000},
+		EgressCount:  map[int]int{2: 1, 5: 1},
+		IngressCount: map[int]int{2: 1, 5: 1},
 	}
 	// .2 drops 8 -> 2 Mbps; .5's session is gone entirely.
 	cmds := planOvpnTC("tun0", cur, map[string]int{"10.80.7.2": 2})
 	got := joinCmds(cmds)
 	if !strings.Contains(got, "class change dev tun0 parent 1: classid 1:2 htb rate 2000kbit ceil 2000kbit") {
 		t.Errorf("rate change missing:\n%s", got)
+	}
+	// The policer carries its rate in the filter itself, and a
+	// handle-less u32 replace would APPEND: the rate change must be
+	// a del+add pair, and the healthy egress filter stays untouched.
+	if !strings.Contains(got, "filter del dev tun0 parent ffff: prio 2") ||
+		!strings.Contains(got, "filter add dev tun0 parent ffff: protocol ip prio 2 u32 match ip src 10.80.7.2/32 police rate 2000kbit") {
+		t.Errorf("ingress rate change is not del+add:\n%s", got)
+	}
+	if strings.Contains(got, "filter add dev tun0 parent 1:") || strings.Contains(got, "filter del dev tun0 parent 1: prio 2") {
+		t.Errorf("healthy egress filter was touched:\n%s", got)
 	}
 	for _, want := range []string{
 		"filter del dev tun0 parent 1: prio 5",
@@ -100,16 +116,37 @@ func TestPlanOvpnTCRateChangeAndRemoval(t *testing.T) {
 func TestPlanOvpnTCSteadyStateIsMinimal(t *testing.T) {
 	cur := ovpnTCState{
 		RootPresent: true, IngressPresent: true,
-		Classes: map[int]int{999: 10_000_000, 2: 8000},
-		Ingress: map[int]int{2: 8000},
+		Classes:      map[int]int{999: 10_000_000, 2: 8000},
+		Ingress:      map[int]int{2: 8000},
+		EgressCount:  map[int]int{2: 1},
+		IngressCount: map[int]int{2: 1},
+	}
+	cmds := planOvpnTC("tun0", cur, map[string]int{"10.80.7.2": 8})
+	if len(cmds) != 0 {
+		t.Fatalf("steady-state plan = %d commands, want none:\n%s", len(cmds), joinCmds(cmds))
+	}
+}
+
+func TestPlanOvpnTCHealsStackedFilters(t *testing.T) {
+	// The rig-proven failure mode: handle-less u32 replaces stacked
+	// several policers on one pref. Even at the RIGHT rate, a count
+	// other than one must be healed with del+add.
+	cur := ovpnTCState{
+		RootPresent: true, IngressPresent: true,
+		Classes:      map[int]int{999: 10_000_000, 2: 8000},
+		Ingress:      map[int]int{2: 8000},
+		EgressCount:  map[int]int{2: 2},
+		IngressCount: map[int]int{2: 3},
 	}
 	cmds := planOvpnTC("tun0", cur, map[string]int{"10.80.7.2": 8})
 	got := joinCmds(cmds)
-	if strings.Contains(got, "class add") || strings.Contains(got, "class change") || strings.Contains(got, "del") {
-		t.Errorf("steady state should only re-replace filters:\n%s", got)
+	if !strings.Contains(got, "filter del dev tun0 parent ffff: prio 2") ||
+		!strings.Contains(got, "filter add dev tun0 parent ffff: protocol ip prio 2 u32 match ip src 10.80.7.2/32 police rate 8000kbit") {
+		t.Errorf("stacked ingress filters not healed:\n%s", got)
 	}
-	if len(cmds) != 2 {
-		t.Fatalf("steady-state plan = %d commands, want the 2 filter replaces:\n%s", len(cmds), got)
+	if !strings.Contains(got, "filter del dev tun0 parent 1: prio 2") ||
+		!strings.Contains(got, "filter add dev tun0 parent 1: protocol ip prio 2 u32 match ip dst 10.80.7.2/32 flowid 1:2") {
+		t.Errorf("stacked egress filters not healed:\n%s", got)
 	}
 }
 
@@ -143,8 +180,8 @@ func TestReconcileOvpnTCExecutesPlan(t *testing.T) {
 	}
 	defer func() { ovpnTCRun = old }()
 	ReconcileOvpnTC("tun0", map[string]int{"10.80.7.2": 8, "10.80.7.5": 2})
-	// Recorded state already matches the desired set exactly: the
-	// only writes are the idempotent filter replaces.
+	// Recorded state already matches the desired set exactly (one
+	// filter per pref at the right rates): no writes at all.
 	for _, c := range ran {
 		joined := strings.Join(c, " ")
 		if strings.Contains(joined, "add") || strings.Contains(joined, "del") || strings.Contains(joined, "change") {

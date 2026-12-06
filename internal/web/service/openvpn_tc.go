@@ -47,6 +47,8 @@ type ovpnTCState struct {
 	IngressPresent bool
 	Classes        map[int]int // HTB class minor -> rate kbit (egress)
 	Ingress        map[int]int // ingress filter pref -> police rate kbit
+	EgressCount    map[int]int // egress filter pref -> number of u32 filters
+	IngressCount   map[int]int // ingress filter pref -> number of u32 filters
 }
 
 // parseTCRateKbit converts a tc rate token ("8000Kbit", "2Mbit",
@@ -107,19 +109,38 @@ func parseOvpnTCClasses(out string) map[int]int {
 
 // parseOvpnTCIngress parses `tc filter show dev <iface> parent
 // ffff:` output into pref -> police rate kbit. A filter block starts
-// with "filter parent ffff: ... pref <n> ..." and its police line
-// ("... police 0x1 rate 2000Kbit burst ...") follows within the
-// block.
+// with "filter ... pref <n> ..." and its police line ("... police
+// 0x1 rate 2000Kbit burst ...") follows within the block.
 func parseOvpnTCIngress(out string) map[int]int {
-	res := map[int]int{}
+	rates, _ := parseOvpnTCFilterStats(out, true)
+	return rates
+}
+
+// parseOvpnTCFilterStats walks one `tc filter show` output and
+// returns, per filter pref, the shaped rate (ingress only: the
+// police rate) and the NUMBER of concrete u32 filters. The count
+// matters because a u32 `filter replace` without an explicit handle
+// APPENDS a new filter instead of replacing (proven on the staging
+// rig: three policers stacked on one pref), so the planner must
+// know when a pref carries duplicates and heal it with del+add.
+// Ingress blocks are counted by their police line, egress blocks by
+// their match line — each concrete filter has exactly one of those.
+func parseOvpnTCFilterStats(out string, ingress bool) (rates map[int]int, counts map[int]int) {
+	rates = map[int]int{}
+	counts = map[int]int{}
 	pref := -1
 	for _, line := range strings.Split(out, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) > 0 && fields[0] == "filter" {
-			pref = -1
+			// A new block header resets the pref only when it names
+			// one; the fh continuation lines of the SAME filter also
+			// start with "filter" and repeat the pref, so re-reading
+			// it is harmless.
 			for i, f := range fields {
 				if f == "pref" && i+1 < len(fields) {
-					pref, _ = strconv.Atoi(fields[i+1])
+					if p, err := strconv.Atoi(fields[i+1]); err == nil {
+						pref = p
+					}
 				}
 			}
 			continue
@@ -128,21 +149,26 @@ func parseOvpnTCIngress(out string) map[int]int {
 			continue
 		}
 		for i, f := range fields {
-			if f == "police" {
+			if ingress && f == "police" {
+				counts[pref]++
 				// The rate follows somewhere after "police 0x<id>".
 				for j := i + 1; j+1 < len(fields); j++ {
 					if fields[j] == "rate" {
 						if kbit, ok := parseTCRateKbit(fields[j+1]); ok {
-							res[pref] = kbit
+							rates[pref] = kbit
 						}
 						break
 					}
 				}
 				break
 			}
+			if !ingress && f == "match" {
+				counts[pref]++
+				break
+			}
 		}
 	}
-	return res
+	return rates, counts
 }
 
 // ovpnTCBurstBytes is the policer burst for a rate: ~100ms of the
@@ -212,31 +238,58 @@ func planOvpnTC(iface string, cur ovpnTCState, desired map[string]int) [][]strin
 		} else if curRate != kbit {
 			cmds = append(cmds, []string{"class", "change", "dev", iface, "parent", "1:", "classid", classid, "htb", "rate", rate, "ceil", rate})
 		}
-		cmds = append(cmds, []string{"filter", "replace", "dev", iface, "parent", "1:", "protocol", "ip", "prio", strconv.Itoa(minor), "u32", "match", "ip", "dst", vip + "/32", "flowid", classid})
-		cmds = append(cmds, []string{"filter", "replace", "dev", iface, "parent", "ffff:", "protocol", "ip", "prio", strconv.Itoa(minor), "u32", "match", "ip", "src", vip + "/32", "police", "rate", rate, "burst", strconv.Itoa(ovpnTCBurstBytes(kbit)), "drop"})
+		// Egress filter: it only POINTS at the class (the class
+		// carries the rate), so a single healthy filter needs no
+		// action at all; a missing one is added, duplicates (stacked
+		// by handle-less replaces in older builds) are healed.
+		switch cur.EgressCount[minor] {
+		case 1:
+			// healthy: nothing to do
+		case 0:
+			cmds = append(cmds, []string{"filter", "add", "dev", iface, "parent", "1:", "protocol", "ip", "prio", strconv.Itoa(minor), "u32", "match", "ip", "dst", vip + "/32", "flowid", classid})
+		default:
+			cmds = append(cmds, []string{"filter", "del", "dev", iface, "parent", "1:", "prio", strconv.Itoa(minor)})
+			cmds = append(cmds, []string{"filter", "add", "dev", iface, "parent", "1:", "protocol", "ip", "prio", strconv.Itoa(minor), "u32", "match", "ip", "dst", vip + "/32", "flowid", classid})
+		}
+		// Ingress policer: the filter itself carries the rate, and a
+		// handle-less u32 replace APPENDS instead of replacing — so
+		// any state other than exactly one filter at the wanted rate
+		// is rebuilt with del+add.
+		if cur.IngressCount[minor] != 1 || cur.Ingress[minor] != kbit {
+			if cur.IngressCount[minor] > 0 {
+				cmds = append(cmds, []string{"filter", "del", "dev", iface, "parent", "ffff:", "prio", strconv.Itoa(minor)})
+			}
+			cmds = append(cmds, []string{"filter", "add", "dev", iface, "parent", "ffff:", "protocol", "ip", "prio", strconv.Itoa(minor), "u32", "match", "ip", "src", vip + "/32", "police", "rate", rate, "burst", strconv.Itoa(ovpnTCBurstBytes(kbit)), "drop"})
+		}
 	}
 	// Removals: classes/filters whose session is no longer shaped.
-	var stale []int
+	staleSet := map[int]bool{}
 	for minor := range cur.Classes {
 		if minor == ovpnTCDefaultClassMinor {
 			continue
 		}
 		if _, ok := want[minor]; !ok {
-			stale = append(stale, minor)
+			staleSet[minor] = true
 		}
 	}
 	for minor := range cur.Ingress {
 		if _, ok := want[minor]; !ok {
-			found := false
-			for _, s := range stale {
-				if s == minor {
-					found = true
-				}
-			}
-			if !found {
-				stale = append(stale, minor)
-			}
+			staleSet[minor] = true
 		}
+	}
+	for minor := range cur.EgressCount {
+		if _, ok := want[minor]; !ok {
+			staleSet[minor] = true
+		}
+	}
+	for minor := range cur.IngressCount {
+		if _, ok := want[minor]; !ok {
+			staleSet[minor] = true
+		}
+	}
+	var stale []int
+	for minor := range staleSet {
+		stale = append(stale, minor)
 	}
 	sort.Ints(stale)
 	for _, minor := range stale {
@@ -257,14 +310,17 @@ var ovpnTCRun = func(args ...string) (string, error) {
 // readOvpnTCState snapshots one interface's live tc state. A missing
 // qdisc (fresh tun device) reads as an empty state, not an error.
 func readOvpnTCState(iface string) ovpnTCState {
-	st := ovpnTCState{Classes: map[int]int{}, Ingress: map[int]int{}}
+	st := ovpnTCState{Classes: map[int]int{}, Ingress: map[int]int{}, EgressCount: map[int]int{}, IngressCount: map[int]int{}}
 	if out, err := ovpnTCRun("class", "show", "dev", iface); err == nil {
 		st.Classes = parseOvpnTCClasses(out)
 		st.RootPresent = len(st.Classes) > 0
 	}
-	if out, err := ovpnTCRun("filter", "show", "dev", iface, "parent", "ffff:"); err == nil && strings.Contains(out, "filter parent ffff:") {
+	if out, err := ovpnTCRun("filter", "show", "dev", iface, "parent", "1:"); err == nil {
+		_, st.EgressCount = parseOvpnTCFilterStats(out, false)
+	}
+	if out, err := ovpnTCRun("filter", "show", "dev", iface, "parent", "ffff:"); err == nil && strings.Contains(out, "filter") {
 		st.IngressPresent = true
-		st.Ingress = parseOvpnTCIngress(out)
+		st.Ingress, st.IngressCount = parseOvpnTCFilterStats(out, true)
 	}
 	return st
 }
