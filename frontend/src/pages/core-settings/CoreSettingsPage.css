@@ -961,6 +961,15 @@
 /* Organization layer */
 .core-settings-page .ant-row > .ant-col { display: flex; }
 .core-settings-page .core-card { flex: 1 1 auto; width: 100%; }
+/* The flex columns above size a lone child by its content unless it
+   asks to stretch: .core-card does, but the plain Cards (header, Xray
+   core switch, System / Provisioning) and the reboot banner did not,
+   so they rendered at content width (~1/2 and ~3/4 of the page).
+   Every card/banner placed directly in a page column spans it fully,
+   as in the fork page; the system tiles fill their thirds likewise. */
+.core-settings-page .ant-row > .ant-col > .ant-card,
+.core-settings-page .ant-row > .ant-col > .reboot-banner { flex: 1 1 auto; width: 100%; }
+.core-settings-page .ant-row > .ant-col > .sys-tile { flex: 1 1 auto; }
 .core-settings-page .core-card .ant-card-head { min-height: 54px; }
 .core-settings-page .core-kv { align-items: baseline; gap: 14px; padding: 7px 0; }
 .core-settings-page .core-kv-label { flex: 0 0 62px; }
