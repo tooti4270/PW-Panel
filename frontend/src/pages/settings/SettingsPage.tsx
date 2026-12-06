@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import {
   Alert,
   Button,
@@ -33,7 +33,6 @@ import WechatTab from './WechatTab';
 import SubscriptionGeneralTab from './SubscriptionGeneralTab';
 import SubscriptionFormatsTab from './SubscriptionFormatsTab';
 import SubscriptionBalancersTab from './SubscriptionBalancersTab';
-import CoreSettingsTab from './CoreSettingsTab';
 import { panelUrlAfterRestart } from './restart-url';
 import './SettingsPage.css';
 
@@ -52,7 +51,6 @@ const tabSlugs = [
   'subscription',
   'subscription-formats',
   'subscription-balancers',
-  'core-settings',
 ];
 
 function scrollTarget() {
@@ -83,8 +81,17 @@ export default function SettingsPage() {
 
   const [alertVisible, setAlertVisible] = useState(true);
   const location = useLocation();
+  const navigate = useNavigate();
   const slug = location.hash.replace(/^#/, '');
   const activeSlug = tabSlugs.includes(slug) ? slug : 'general';
+
+  // Core Settings moved out of Settings into its own section; old
+  // bookmarks and links to the tab land on the new page, not a dead tab.
+  useEffect(() => {
+    if (slug === 'core-settings') {
+      navigate('/core-settings', { replace: true });
+    }
+  }, [slug, navigate]);
 
   async function onSave() {
     const result = AllSettingSchema.safeParse(allSetting);
@@ -199,8 +206,6 @@ export default function SettingsPage() {
         return <SubscriptionFormatsTab allSetting={allSetting} updateSetting={updateSetting} />;
       case 'subscription-balancers':
         return <SubscriptionBalancersTab allSetting={allSetting} updateSetting={updateSetting} />;
-      case 'core-settings':
-        return <CoreSettingsTab />;
       default:
         return <GeneralTab allSetting={allSetting} updateSetting={updateSetting} />;
     }

@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import type { ComponentType } from 'react';
 import {
   ApiOutlined,
+  AppstoreOutlined,
   BookOutlined,
   ClusterOutlined,
   CrownOutlined,
@@ -25,6 +26,7 @@ const NodesPage = lazy(() => import('@/pages/nodes/NodesPage'));
 const HostsPage = lazy(() => import('@/pages/hosts/HostsPage'));
 const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage'));
 const XrayPage = lazy(() => import('@/pages/xray/XrayPage'));
+const CoreSettingsPage = lazy(() => import('@/pages/core-settings/CoreSettingsPage'));
 const ApiDocsPage = lazy(() => import('@/pages/api-docs/ApiDocsPage'));
 const SponsorsPage = lazy(() => import('@/pages/sponsors/SponsorsPage'));
 const SponsorManagePage = lazy(() => import('@/pages/sponsors/SponsorManagePage'));
@@ -53,6 +55,9 @@ export const PANEL_ROUTES: PanelRoute[] = [
   { path: '/routing', titleKey: 'menu.routing', icon: SwapOutlined, component: XrayPage },
   { path: '/settings', titleKey: 'menu.settings', icon: SettingOutlined, component: SettingsPage },
   { path: '/xray', titleKey: 'menu.xray', icon: ToolOutlined, component: XrayPage },
+  // Core Settings: its own section (the fork's core page carried onto v3) —
+  // engines, protocol attribution, the component registry and the core switch.
+  { path: '/core-settings', titleKey: 'menu.coreSettings', icon: AppstoreOutlined, component: CoreSettingsPage },
   { path: '/api-docs', titleKey: 'menu.apiDocs', icon: ApiOutlined, component: ApiDocsPage },
   { path: '/sponsors', titleKey: 'menu.sponsors', icon: CrownOutlined, component: SponsorsPage },
   // §9: sponsor management — master panel only; the page itself renders a

@@ -53,10 +53,12 @@ function fmtSize(n: number): string {
 }
 
 // CoreSettingsTab (§4): the on-demand component registry + the
-// two-core switch. Components install/remove as background jobs on the
-// server; this tab polls the run state until the job settles. Removal
-// is refused by the API while inbounds depend on the component, and
-// the refusal (with the dependents) is surfaced verbatim.
+// two-core switch, rendered as the lower half of the standalone Core
+// Settings page (it used to be a Settings tab). Components
+// install/remove as background jobs on the server; this block polls
+// the run state until the job settles. Removal is refused by the API
+// while inbounds depend on the component, and the refusal (with the
+// dependents) is surfaced verbatim.
 export default function CoreSettingsTab() {
   const { t } = useTranslation();
   const [components, setComponents] = useState<ComponentOption[]>([]);

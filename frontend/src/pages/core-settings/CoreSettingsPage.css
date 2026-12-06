@@ -1,0 +1,26 @@
+/* Core Settings page: key/value rows inside the engine cards and the
+   log pane in the logs modal. Everything else is stock antd. */
+.core-settings-page .cs-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.core-settings-page .cs-kv-label {
+  opacity: 0.65;
+}
+
+.cs-logs {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: 60vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 0;
+  padding: 12px;
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.08);
+}

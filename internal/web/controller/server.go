@@ -70,6 +70,7 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 	g.GET("/components", a.getComponents)
 	g.GET("/components/runState", a.getComponentRunState)
 	g.GET("/coreStatus", a.getCoreStatus)
+	g.GET("/coreOverview", a.getCoreOverview)
 	g.GET("/fail2banStatus", a.getFail2banStatus)
 	g.GET("/networkInterfaces", a.getNetworkInterfaces)
 
@@ -125,6 +126,10 @@ func (a *ServerController) removeComponent(c *gin.Context) {
 
 func (a *ServerController) getCoreStatus(c *gin.Context) {
 	jsonObj(c, a.componentService.CoreStatus(), nil)
+}
+
+func (a *ServerController) getCoreOverview(c *gin.Context) {
+	jsonObj(c, a.componentService.CoreOverview(), nil)
 }
 
 func (a *ServerController) switchCore(c *gin.Context) {

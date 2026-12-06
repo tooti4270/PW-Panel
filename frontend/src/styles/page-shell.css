@@ -65,6 +65,7 @@
 .settings-page .content-shell,
 .nodes-page .content-shell,
 .groups-page .content-shell,
+.core-settings-page .content-shell,
 .api-docs-page .content-shell {
   background: transparent;
 }
@@ -75,6 +76,7 @@
 .xray-page .content-area,
 .settings-page .content-area,
 .nodes-page .content-area,
+.core-settings-page .content-area,
 .groups-page .content-area {
   padding: 24px;
 }
@@ -83,6 +85,7 @@
   .clients-page .content-area,
   .inbounds-page .content-area,
   .nodes-page .content-area,
+  .core-settings-page .content-area,
   .groups-page .content-area {
     padding: 8px;
   }
