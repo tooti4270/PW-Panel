@@ -45,7 +45,10 @@ func (a *IndexController) openvpnHook(c *gin.Context) {
 		c.String(http.StatusOK, "DENY "+reason)
 	case "connect":
 		connectedAt, _ := strconv.ParseInt(c.PostForm("connectedAt"), 10, 64)
-		nodeId, _ := strconv.Atoi(c.PostForm("nodeId"))
+		payloadNodeId, _ := strconv.Atoi(c.PostForm("nodeId"))
+		// The hook scripts send no node id: derive it from the
+		// inbound's node assignment (Phase 1.5 fix).
+		nodeId := service.OpenVPNHookNodeID(inboundId, payloadNodeId)
 		service.RecordOpenVPNSessionConnect(inboundId, nodeId, username,
 			c.PostForm("virtualIp"), c.PostForm("realIp"), connectedAt)
 		c.String(http.StatusOK, "OK")

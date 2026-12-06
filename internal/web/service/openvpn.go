@@ -87,6 +87,9 @@ const (
 	OvpnReasonExpired        = "اشتراک شما منقضی شده است"
 	OvpnReasonExhausted      = "حجم اشتراک شما به پایان رسیده است"
 	OvpnReasonCap            = "اشتراک شما به حداکثر اتصال همزمان خود رسیده است"
+	// OvpnReasonEmergency is the Phase 2 window gate: inside the
+	// emergency window a connect needs emergency volume remaining.
+	OvpnReasonEmergency = "در ساعات اضطراری نیاز به حجم اضطراری دارید"
 )
 
 type openvpnSettings struct {
@@ -99,6 +102,12 @@ type openvpnSettings struct {
 	// NODE call (e.g. "https://panel.example.com/panel"). Unused for
 	// panel-local inbounds, whose scripts call the loopback listener.
 	HookBaseURL string `json:"hookBaseUrl"`
+	// EmergencyWindowStart / EmergencyWindowEnd are this inbound's
+	// override of the panel-global emergency window ("HH:MM" in the
+	// panel time zone, Phase 2). Both empty = inherit the global
+	// default; see ResolveEmergencyWindow.
+	EmergencyWindowStart string `json:"emergencyWindowStart"`
+	EmergencyWindowEnd   string `json:"emergencyWindowEnd"`
 }
 
 func parseOpenVPNSettings(inbound *model.Inbound) openvpnSettings {
@@ -114,6 +123,12 @@ func parseOpenVPNSettings(inbound *model.Inbound) openvpnSettings {
 			}
 			if b, ok := raw["hookBaseUrl"]; ok {
 				_ = json.Unmarshal(b, &st.HookBaseURL)
+			}
+			if b, ok := raw["emergencyWindowStart"]; ok {
+				_ = json.Unmarshal(b, &st.EmergencyWindowStart)
+			}
+			if b, ok := raw["emergencyWindowEnd"]; ok {
+				_ = json.Unmarshal(b, &st.EmergencyWindowEnd)
 			}
 		}
 	}
@@ -623,6 +638,11 @@ type openVPNAuthFacts struct {
 	Exhausted    bool
 	LiveSessions int
 	DeviceLimit  int // the client's WgDeviceLimit; 0 = unlimited
+	// Phase 2 window gate facts. InWindow is false whenever no
+	// emergency window is resolved, so every Phase 1 decision is
+	// reproduced exactly for the zero value.
+	InWindow           bool
+	EmergencyRemaining int64 // bytes; <= 0 means no emergency volume
 }
 
 // evaluateOpenVPNAuth maps facts to (allow, Persian reason). Order
@@ -640,7 +660,17 @@ func evaluateOpenVPNAuth(f openVPNAuthFacts) (bool, string) {
 	if f.Expired {
 		return false, OvpnReasonExpired
 	}
-	if f.Exhausted {
+	if f.InWindow {
+		// Emergency window (Phase 2): the normal pool does not
+		// operate inside the window, so normal exhaustion is not
+		// judged here — the ONLY volume gate is the emergency pool.
+		// A connect is allowed only with emergency volume remaining;
+		// when it runs out mid-window the remaining balance reads
+		// <= 0 and this same gate refuses the next connect.
+		if f.EmergencyRemaining <= 0 {
+			return false, OvpnReasonEmergency
+		}
+	} else if f.Exhausted {
 		return false, OvpnReasonExhausted
 	}
 	if f.DeviceLimit > 0 && f.LiveSessions >= f.DeviceLimit {
@@ -690,11 +720,34 @@ func DecideOpenVPNAuth(inboundId int, username, password string) (bool, string) 
 		if traffic.Total > 0 && traffic.Up+traffic.Down >= traffic.Total {
 			f.Exhausted = true
 		}
+		f.EmergencyRemaining = traffic.EmergencyRemainingBytes()
+	}
+	// Phase 2: is this inbound inside its emergency window right now?
+	if inbound, ierr := inboundSvc.GetInbound(inboundId); ierr == nil && inbound != nil {
+		w, loc := ResolveEmergencyWindow(inbound)
+		f.InWindow = w.Contains(time.Now(), loc)
 	}
 	if f.DeviceLimit > 0 {
 		f.LiveSessions = CountLiveOpenVPNSessions(username)
 	}
 	return evaluateOpenVPNAuth(f)
+}
+
+// OpenVPNHookNodeID resolves the node a hook event belongs to: the
+// payload's own node id when it carries one, otherwise the inbound's
+// NodeID (Phase 1.5 fix — the rendered hook scripts send no node id,
+// so hook-registered sessions landed with node_id=0 and the registry
+// could not attribute node sessions to their node). 0 stays 0 for
+// panel-local inbounds.
+func OpenVPNHookNodeID(inboundId, payloadNodeId int) int {
+	if payloadNodeId > 0 {
+		return payloadNodeId
+	}
+	var inboundSvc InboundService
+	if ib, err := inboundSvc.GetInbound(inboundId); err == nil && ib != nil && ib.NodeID != nil {
+		return *ib.NodeID
+	}
+	return 0
 }
 
 // VerifyOpenVPNHookSecret checks a hook call's secret against the
@@ -1067,6 +1120,53 @@ func reconcileOpenVPNSessions(inboundId int, seen []mgmtClientStatus) {
 	}
 }
 
+// --- emergency-window time-split (Phase 2 accounting) -------------------------
+
+// ovpnFoldIntervals remembers, per local inbound, when the previous
+// traffic fold happened: a daemon delta is the traffic of the
+// interval [previous fold, now], and the emergency split attributes
+// it by that interval's overlap with the window. The first fold
+// after panel start has no previous stamp, so its interval is the
+// single instant "now" (attributed by Contains).
+var (
+	ovpnFoldMu     sync.Mutex
+	ovpnLastFoldAt = map[int]time.Time{}
+)
+
+// ovpnFoldInterval returns the [start, end] interval the current
+// fold's deltas cover for one inbound and advances the stamp.
+func ovpnFoldInterval(inboundId int) (time.Time, time.Time) {
+	now := time.Now()
+	ovpnFoldMu.Lock()
+	defer ovpnFoldMu.Unlock()
+	start, ok := ovpnLastFoldAt[inboundId]
+	ovpnLastFoldAt[inboundId] = now
+	if !ok {
+		start = now
+	}
+	return start, now
+}
+
+// splitOpenVPNIntervalRecords applies the emergency time-split to one
+// inbound's folded delta records over the interval they cover: the
+// in-window share moves from Up/Down into the transient
+// EmergencyUp/EmergencyDown fields, which addClientTraffic charges
+// against the emergency pool. With no window resolved (or no overlap)
+// the records pass through untouched.
+func splitOpenVPNIntervalRecords(inbound *model.Inbound, records []*xray.ClientTraffic, start, end time.Time) []*xray.ClientTraffic {
+	if len(records) == 0 {
+		return records
+	}
+	w, loc := ResolveEmergencyWindow(inbound)
+	if !w.Set {
+		return records
+	}
+	for _, r := range records {
+		r.Up, r.Down, r.EmergencyUp, r.EmergencyDown = SplitIntervalBytes(r.Up, r.Down, start, end, w, loc)
+	}
+	return records
+}
+
 // CollectOpenVPNTraffic syncs the local daemons, polls each running
 // daemon's management interface to reconcile the session registry,
 // folds per-user byte counters through the shared daemon-baseline
@@ -1102,7 +1202,8 @@ func (s *OpenVPNService) CollectOpenVPNTraffic() []*xray.ClientTraffic {
 		}
 		records, newState := foldDaemonDeltas(ib.Id, counters, loadDaemonBaselines(engineOpenVPN, ib.Id), known)
 		persistDaemonBaselines(engineOpenVPN, ib.Id, newState)
-		out = append(out, records...)
+		foldStart, foldEnd := ovpnFoldInterval(ib.Id)
+		out = append(out, splitOpenVPNIntervalRecords(ib, records, foldStart, foldEnd)...)
 	}
 	ExpireStaleOpenVPNSessions()
 	return out

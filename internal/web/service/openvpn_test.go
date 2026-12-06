@@ -9,6 +9,7 @@ import (
 	"github.com/tooti4270/pw-panel/v3/internal/database"
 	"github.com/tooti4270/pw-panel/v3/internal/database/dbtest"
 	"github.com/tooti4270/pw-panel/v3/internal/database/model"
+	"github.com/tooti4270/pw-panel/v3/internal/xray"
 )
 
 func testOpenVPNInbound() *model.Inbound {
@@ -231,6 +232,180 @@ func TestOpenVPNSessionRegistryLifecycle(t *testing.T) {
 	rows, err := ListOpenVPNSessions(7)
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("registry not empty after expiry: %v %+v", err, rows)
+	}
+}
+
+// --- Phase 2: emergency window gate -------------------------------------------
+
+func TestEvaluateOpenVPNAuthEmergencyGate(t *testing.T) {
+	base := openVPNAuthFacts{Found: true, Attached: true, PasswordOK: true, Enabled: true, InWindow: true}
+	cases := []struct {
+		name   string
+		mutate func(*openVPNAuthFacts)
+		allow  bool
+		reason string
+	}{
+		{"in window with emergency volume", func(f *openVPNAuthFacts) { f.EmergencyRemaining = 1024 }, true, ""},
+		{"in window without emergency volume", func(f *openVPNAuthFacts) { f.EmergencyRemaining = 0 }, false, OvpnReasonEmergency},
+		{"in window, emergency ran out mid-window", func(f *openVPNAuthFacts) { f.EmergencyRemaining = -5 }, false, OvpnReasonEmergency},
+		{"in window: normal exhaustion does not block emergency volume", func(f *openVPNAuthFacts) {
+			f.EmergencyRemaining = 1024
+			f.Exhausted = true
+		}, true, ""},
+		{"in window: cap still applies after the emergency gate", func(f *openVPNAuthFacts) {
+			f.EmergencyRemaining = 1024
+			f.DeviceLimit = 1
+			f.LiveSessions = 1
+		}, false, OvpnReasonCap},
+		{"in window: expired still reports expired", func(f *openVPNAuthFacts) {
+			f.EmergencyRemaining = 1024
+			f.Expired = true
+		}, false, OvpnReasonExpired},
+		{"outside window: emergency balance is irrelevant", func(f *openVPNAuthFacts) {
+			f.InWindow = false
+			f.EmergencyRemaining = 0
+		}, true, ""},
+		{"outside window: normal exhaustion still denies", func(f *openVPNAuthFacts) {
+			f.InWindow = false
+			f.EmergencyRemaining = 1024
+			f.Exhausted = true
+		}, false, OvpnReasonExhausted},
+	}
+	for _, tc := range cases {
+		f := base
+		tc.mutate(&f)
+		allow, reason := evaluateOpenVPNAuth(f)
+		if allow != tc.allow || reason != tc.reason {
+			t.Errorf("%s: got (%v, %q), want (%v, %q)", tc.name, allow, reason, tc.allow, tc.reason)
+		}
+	}
+	if OvpnReasonEmergency != "در ساعات اضطراری نیاز به حجم اضطراری دارید" {
+		t.Errorf("emergency reason drifted: %q", OvpnReasonEmergency)
+	}
+}
+
+// --- Phase 2: window resolution ------------------------------------------------
+
+func TestResolveEmergencyWindowOverrideAndGlobal(t *testing.T) {
+	dbDir := t.TempDir()
+	t.Setenv("XUI_DB_FOLDER", dbDir)
+	dbtest.InitDB(t, filepath.Join(dbDir, "pw-panel.db"))
+
+	var ss SettingService
+	if err := ss.SetOpenVPNEmergencyWindow("09:00", "18:00"); err != nil {
+		t.Fatal(err)
+	}
+	// No override: the global default applies.
+	plain := testOpenVPNInbound()
+	w, _ := ResolveEmergencyWindow(plain)
+	if !w.Set || w.StartMin != 540 || w.EndMin != 1080 {
+		t.Fatalf("global window not resolved: %+v", w)
+	}
+	// Per-inbound override wins over the global default.
+	over := testOpenVPNInbound()
+	over.Settings = `{"proto":"udp","emergencyWindowStart":"22:00","emergencyWindowEnd":"06:00"}`
+	w, _ = ResolveEmergencyWindow(over)
+	if !w.Set || w.StartMin != 22*60 || w.EndMin != 6*60 {
+		t.Fatalf("override window not resolved: %+v", w)
+	}
+	// Clearing the global default unsets the regime for plain inbounds.
+	if err := ss.SetOpenVPNEmergencyWindow("", ""); err != nil {
+		t.Fatal(err)
+	}
+	w, _ = ResolveEmergencyWindow(plain)
+	if w.Set {
+		t.Fatalf("cleared global window still set: %+v", w)
+	}
+	// The override still applies on its own.
+	w, _ = ResolveEmergencyWindow(over)
+	if !w.Set {
+		t.Fatal("override lost after global clear")
+	}
+}
+
+// --- Phase 1.5: hook node_id derivation ----------------------------------------
+
+func TestOpenVPNHookNodeIDDerivation(t *testing.T) {
+	dbDir := t.TempDir()
+	t.Setenv("XUI_DB_FOLDER", dbDir)
+	dbtest.InitDB(t, filepath.Join(dbDir, "pw-panel.db"))
+	db := database.GetDB()
+
+	nodeId := 42
+	nodeInbound := testOpenVPNInbound()
+	nodeInbound.Id = 71
+	nodeInbound.Tag = "ovpn-in-node"
+	nodeInbound.NodeID = &nodeId
+	if err := db.Create(nodeInbound).Error; err != nil {
+		t.Fatal(err)
+	}
+	localInbound := testOpenVPNInbound()
+	localInbound.Id = 72
+	localInbound.Tag = "ovpn-in-local"
+	if err := db.Create(localInbound).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got := OpenVPNHookNodeID(71, 0); got != 42 {
+		t.Errorf("payload without node id: got %d, want the inbound's node 42", got)
+	}
+	if got := OpenVPNHookNodeID(71, 9); got != 9 {
+		t.Errorf("payload node id must win: got %d, want 9", got)
+	}
+	if got := OpenVPNHookNodeID(72, 0); got != 0 {
+		t.Errorf("panel-local inbound: got %d, want 0", got)
+	}
+	// End to end: a hook-shaped connect lands in the registry with
+	// the derived node id.
+	RecordOpenVPNSessionConnect(71, OpenVPNHookNodeID(71, 0), "nodeuser@example.test", "10.80.71.2", "198.51.100.9", time.Now().Unix())
+	rows, err := ListOpenVPNSessions(71)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("registry rows: %v %+v", err, rows)
+	}
+	if rows[0].NodeId != 42 {
+		t.Errorf("registry node_id = %d, want 42", rows[0].NodeId)
+	}
+}
+
+// --- Phase 2: expiry/reset burn --------------------------------------------------
+
+func TestEmergencyBurnOnTrafficReset(t *testing.T) {
+	dbDir := t.TempDir()
+	t.Setenv("XUI_DB_FOLDER", dbDir)
+	dbtest.InitDB(t, filepath.Join(dbDir, "pw-panel.db"))
+	db := database.GetDB()
+
+	email := "burn@example.test"
+	row := &xray.ClientTraffic{
+		Email: email, Enable: true, Up: 500, Down: 700, Total: 10000,
+		EmergencyQuotaBytes: 4096, EmergencyUsedBytes: 1000,
+	}
+	if err := db.Create(row).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got := row.EmergencyRemainingBytes(); got != 3096 {
+		t.Fatalf("remaining before reset = %d, want 3096", got)
+	}
+	// The reset choke point the reset/renew flows share.
+	tx := db.Begin()
+	if _, zerr := zeroClientTraffics(tx, []string{email}, nil); zerr != nil {
+		tx.Rollback()
+		t.Fatal(zerr)
+	}
+	if cerr := tx.Commit().Error; cerr != nil {
+		t.Fatal(cerr)
+	}
+	var after xray.ClientTraffic
+	if err := db.Where("email = ?", email).First(&after).Error; err != nil {
+		t.Fatal(err)
+	}
+	if after.Up != 0 || after.Down != 0 {
+		t.Errorf("normal counters not zeroed: up=%d down=%d", after.Up, after.Down)
+	}
+	if got := after.EmergencyRemainingBytes(); got != 0 {
+		t.Errorf("emergency remaining after reset = %d, want 0 (burned)", got)
+	}
+	if after.EmergencyUsedBytes != after.EmergencyQuotaBytes {
+		t.Errorf("burn shape: used=%d quota=%d, want used == quota", after.EmergencyUsedBytes, after.EmergencyQuotaBytes)
 	}
 }
 
