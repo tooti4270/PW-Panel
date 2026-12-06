@@ -604,11 +604,32 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 		return nil, nil, 0, traffic, err
 	}
 
-	if len(inbounds) == 0 && len(externalLinks) == 0 {
+	seenEmails := make(map[string]struct{})
+	// OpenVPN Phase 4: OpenVPN inbounds are excluded from
+	// loadInboundsBySubId (their artefact rides a dedicated endpoint,
+	// never a link line), so an OpenVPN-only subscription resolved to
+	// no clients at all and its page/info payload 404'd. Fold the
+	// OpenVPN clients in here — identity and traffic only, no link —
+	// so the subscription page renders (with both volume pools)
+	// while the raw body stays link-free.
+	if ovpnInbounds, oerr := openVPNInboundsForSub(subId); oerr == nil {
+		for _, ib := range ovpnInbounds {
+			for _, client := range s.matchingClients(ib, subId) {
+				if client.Enable {
+					hasEnabledClient = true
+				}
+				if _, seen := seenEmails[client.Email]; !seen {
+					emails = append(emails, client.Email)
+					seenEmails[client.Email] = struct{}{}
+				}
+			}
+		}
+	}
+
+	if len(inbounds) == 0 && len(externalLinks) == 0 && len(seenEmails) == 0 {
 		return nil, nil, 0, traffic, nil
 	}
 
-	seenEmails := make(map[string]struct{})
 	for _, inbound := range inbounds {
 		clients := s.matchingWireguardDeviceClients(inbound, subId)
 		if len(clients) == 0 {
@@ -703,26 +724,9 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 		}
 	}
 
-	// OpenVPN Phase 4: OpenVPN inbounds are excluded from
-	// loadInboundsBySubId (their artefact rides a dedicated endpoint,
-	// never a link line), so an OpenVPN-only subscription resolved to
-	// no clients at all and its page/info payload 404'd. Fold the
-	// OpenVPN clients in here — identity and traffic only, no link —
-	// so the subscription page renders (with both volume pools)
-	// while the raw body stays link-free.
-	if ovpnInbounds, oerr := openVPNInboundsForSub(subId); oerr == nil {
-		for _, ib := range ovpnInbounds {
-			for _, client := range s.matchingClients(ib, subId) {
-				if client.Enable {
-					hasEnabledClient = true
-				}
-				if _, seen := seenEmails[client.Email]; !seen {
-					emails = append(emails, client.Email)
-					seenEmails[client.Email] = struct{}{}
-				}
-			}
-		}
-	}
+	// OpenVPN-only subscriptions (folded in above) have no link
+	// lines: an empty, non-nil result keeps the page/info payload
+	// rendering instead of reading as an unknown subscription.
 	if result == nil && len(seenEmails) > 0 {
 		result = []string{}
 	}
