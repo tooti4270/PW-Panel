@@ -537,7 +537,7 @@ func (s *ClientService) AddInboundClient(inboundSvc *InboundService, data *model
 			return false, common.NewError("client email is required")
 		}
 		switch oldInbound.Protocol {
-		case "trojan", "masque":
+		case "trojan", "masque", "openvpn":
 			if client.Password == "" {
 				return false, common.NewError("empty client ID")
 			}
