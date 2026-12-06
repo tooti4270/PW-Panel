@@ -51,7 +51,20 @@ func (a *IndexController) openvpnHook(c *gin.Context) {
 		nodeId := service.OpenVPNHookNodeID(inboundId, payloadNodeId)
 		service.RecordOpenVPNSessionConnect(inboundId, nodeId, username,
 			c.PostForm("virtualIp"), c.PostForm("realIp"), connectedAt)
-		c.String(http.StatusOK, "OK")
+		// Phase 3: the reply carries the panel's current directive
+		// for this session — the control path the node agent acts on
+		// with every refresh (apply/clear the tc class for the
+		// session's virtual IP at SpeedMbps, 0 = unlimited; drop the
+		// session when a disconnect line is present). The rendered
+		// hook scripts ignore the body, and the panel-local lane
+		// applies the same directives internally in its enforcer, so
+		// the extra lines are inert for older agents.
+		d := service.OpenVPNSessionDirectiveFor(inboundId, username)
+		body := "OK speed=" + strconv.Itoa(d.SpeedMbps)
+		if d.Disconnect {
+			body += "\ndisconnect " + d.Reason
+		}
+		c.String(http.StatusOK, body)
 	case "disconnect":
 		service.RecordOpenVPNSessionDisconnect(inboundId, username, c.PostForm("virtualIp"))
 		c.String(http.StatusOK, "OK")

@@ -363,6 +363,13 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 	_, _ = s.cron.AddJob(cadenceMtproto, daemonJob)
 	go daemonJob.Run()
 
+	// Phase 3 OpenVPN window-edge enforcer (panel-local lane): drops
+	// live sessions the emergency window overtook without emergency
+	// volume and reconciles per-session tc speeds, on the same
+	// cadence as the daemon job that refreshes the session registry.
+	ovpnEnforceJob := job.NewOpenVPNEnforceJob()
+	_, _ = s.cron.AddJob(cadenceMtproto, ovpnEnforceJob)
+
 	// Reconcile embedded AmneziaWG interfaces; traffic rides Xray's own stats
 	awgJob := job.NewAmneziaWGJob()
 	_, _ = s.cron.AddJob(cadenceAmneziaWG, awgJob)
