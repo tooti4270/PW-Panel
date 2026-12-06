@@ -203,6 +203,97 @@ func migrateClientEmergencyEnabledFromQuota() error {
 		Update("emergency_enabled", true).Error
 }
 
+// migrateClientSidecarCredentialsFromSettings promotes the §4 sidecar
+// credentials (per-client ShadowTLS password / Snell userkey) from
+// inbound settings JSON into the client records' dedicated columns.
+// Fork-migrated rows kept those credentials only in the settings
+// clients[] (the seeder's records predate the §4 columns), and the
+// render/sub overlays papered over the gap — until any client sync
+// regenerated an inbound's settings from the normalized records and
+// silently erased the only copy, dropping the shadowtls/snell
+// inbounds out of the sing-box render (zero servable users). Running
+// this on every boot makes the records the canonical store and lets
+// a restore from a settings-carrying backup self-heal: only empty
+// columns are filled, never overwritten.
+func migrateClientSidecarCredentialsFromSettings() error {
+	migrator := db.Migrator()
+	if !migrator.HasTable(&model.ClientRecord{}) || !migrator.HasTable(&model.Inbound{}) {
+		return nil
+	}
+	if !migrator.HasColumn(&model.ClientRecord{}, "shadow_tls_password") ||
+		!migrator.HasColumn(&model.ClientRecord{}, "snell_userkey") {
+		return nil
+	}
+	var inbounds []model.Inbound
+	if err := db.Model(&model.Inbound{}).
+		Where("protocol IN ?", []model.Protocol{model.ShadowTLS, model.Snell}).
+		Select("settings").Find(&inbounds).Error; err != nil {
+		return err
+	}
+	type sidecarCreds struct{ shadowTLS, snell string }
+	byEmail := map[string]*sidecarCreds{}
+	for i := range inbounds {
+		var raw struct {
+			Clients []struct {
+				Email             string `json:"email"`
+				ShadowTlsPassword string `json:"shadowTlsPassword"`
+				SnellUserkey      string `json:"snellUserkey"`
+			} `json:"clients"`
+		}
+		if err := json.Unmarshal([]byte(inbounds[i].Settings), &raw); err != nil {
+			continue
+		}
+		for _, c := range raw.Clients {
+			key := strings.ToLower(strings.TrimSpace(c.Email))
+			if key == "" {
+				continue
+			}
+			creds, ok := byEmail[key]
+			if !ok {
+				creds = &sidecarCreds{}
+				byEmail[key] = creds
+			}
+			if creds.shadowTLS == "" {
+				creds.shadowTLS = c.ShadowTlsPassword
+			}
+			if creds.snell == "" {
+				creds.snell = c.SnellUserkey
+			}
+		}
+	}
+	if len(byEmail) == 0 {
+		return nil
+	}
+	var records []model.ClientRecord
+	if err := db.Model(&model.ClientRecord{}).
+		Where("shadow_tls_password = '' OR snell_userkey = ''").
+		Select("id", "email", "shadow_tls_password", "snell_userkey").
+		Find(&records).Error; err != nil {
+		return err
+	}
+	for i := range records {
+		creds, ok := byEmail[strings.ToLower(strings.TrimSpace(records[i].Email))]
+		if !ok {
+			continue
+		}
+		if records[i].ShadowTlsPassword == "" && creds.shadowTLS != "" {
+			if err := db.Model(&model.ClientRecord{}).
+				Where("id = ? AND shadow_tls_password = ''", records[i].Id).
+				Update("shadow_tls_password", creds.shadowTLS).Error; err != nil {
+				return err
+			}
+		}
+		if records[i].SnellUserkey == "" && creds.snell != "" {
+			if err := db.Model(&model.ClientRecord{}).
+				Where("id = ? AND snell_userkey = ''", records[i].Id).
+				Update("snell_userkey", creds.snell).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func initModels() error {
 	if err := dropSnapshotRevisionTriggers(db); err != nil {
 		return err
@@ -211,6 +302,9 @@ func initModels() error {
 		return err
 	}
 	if err := migrateClientEmergencyEnabledFromQuota(); err != nil {
+		return err
+	}
+	if err := migrateClientSidecarCredentialsFromSettings(); err != nil {
 		return err
 	}
 	if err := migrateClientTrafficLastSubFetchColumn(); err != nil {
