@@ -144,12 +144,18 @@ func TestEvaluateOpenVPNAuth(t *testing.T) {
 }
 
 func TestParseOpenVPNStatus(t *testing.T) {
-	// OpenVPN 2.6 status v1: Virtual IPv6 column present.
+	// The management `status` reply as OpenVPN 2.6 actually emits it
+	// (captured on the staging rig, values neutralised): bare CSV
+	// rows under headers, split across CLIENT LIST + ROUTING TABLE.
 	out := "OpenVPN CLIENT LIST\n" +
 		"Updated,2026-12-06 11:00:00\n" +
-		"Common Name,Real Address,Virtual Address,Virtual IPv6 Address,Bytes Received,Bytes Sent,Last Ref,Last Ref (time_t),Username,Client ID,Data Channel Cipher\n" +
-		"CLIENT_LIST,user@example.test,198.51.100.9:51234,10.80.7.2,,12345,67890,2026-12-06 10:59:00,1790000000,user@example.test,1,AES-256-GCM\n" +
+		"Common Name,Real Address,Bytes Received,Bytes Sent,Connected Since\n" +
+		"user@example.test,198.51.100.9:51234,12345,67890,2026-12-06 10:59:00\n" +
 		"ROUTING TABLE\n" +
+		"Virtual Address,Common Name,Real Address,Last Ref\n" +
+		"10.80.7.2,user@example.test,198.51.100.9:51234,2026-12-06 10:59:30\n" +
+		"GLOBAL STATS\n" +
+		"Max bcast/mcast queue length,0\n" +
 		"END\n"
 	got := parseOpenVPNStatus(out)
 	if len(got) != 1 {
@@ -159,14 +165,24 @@ func TestParseOpenVPNStatus(t *testing.T) {
 	if st.Email != "user@example.test" || st.VirtualIP != "10.80.7.2" || st.Up != 12345 || st.Down != 67890 {
 		t.Errorf("bad parse: %+v", st)
 	}
-	if st.ConnectedAt != 1790000000 {
-		t.Errorf("connectedAt: got %d", st.ConnectedAt)
+	wantSince, _ := time.ParseInLocation("2006-01-02 15:04:05", "2026-12-06 10:59:00", time.Local)
+	if st.ConnectedAt != wantSince.Unix() {
+		t.Errorf("connectedAt: got %d, want %d", st.ConnectedAt, wantSince.Unix())
 	}
-	// OpenVPN 2.4 layout: no Virtual IPv6 column.
-	out24 := "CLIENT_LIST,old@example.test,198.51.100.9:51234,10.80.7.3,111,222,2024-01-01 00:00:00,1700000000,old@example.test,1,AES-256-GCM\n"
-	got = parseOpenVPNStatus(out24)
-	if len(got) != 1 || got[0].Up != 111 || got[0].Down != 222 {
-		t.Errorf("2.4 layout parse failed: %+v", got)
+	// Long layout: virtual address + epoch carried on the client row.
+	long := "OpenVPN CLIENT LIST\n" +
+		"Updated,2026-12-06 11:00:00\n" +
+		"Common Name,Real Address,Virtual Address,Bytes Received,Bytes Sent,Connected Since,Connected Since (time_t)\n" +
+		"long@example.test,198.51.100.9:40000,10.80.7.9,111,222,2026-12-06 10:00:00,1790000000\n" +
+		"ROUTING TABLE\n" +
+		"Virtual Address,Common Name,Real Address,Last Ref\n" +
+		"GLOBAL STATS\nEND\n"
+	got = parseOpenVPNStatus(long)
+	if len(got) != 1 || got[0].VirtualIP != "10.80.7.9" || got[0].Up != 111 || got[0].Down != 222 || got[0].ConnectedAt != 1790000000 {
+		t.Errorf("long layout parse failed: %+v", got)
+	}
+	if got := parseOpenVPNStatus(""); len(got) != 0 {
+		t.Errorf("empty status should parse to no clients, got %+v", got)
 	}
 }
 

@@ -379,7 +379,11 @@ func renderOpenVPNFiles(inbound *model.Inbound, dir string, hookURL string, mat 
 	// reconcile the session registry and fold traffic (Phase 3 will
 	// also kill sessions through it).
 	fmt.Fprintf(&conf, "management 127.0.0.1 %d\n", openvpnMgmtPort(inbound.Id))
-	conf.WriteString("keepalive 10 120\n")
+	// keepalive 10 60: the server drops a peer that stays silent for
+	// ~120s, which bounds how long a dead client's ghost session can
+	// occupy a cap slot in the management status (the registry poll
+	// trusts the status while the server still lists the session).
+	conf.WriteString("keepalive 10 60\n")
 	conf.WriteString("persist-key\n")
 	conf.WriteString("persist-tun\n")
 	if st.Proto == "udp" {
@@ -885,44 +889,111 @@ type mgmtClientStatus struct {
 	ConnectedAt int64 // unix seconds
 }
 
-// parseOpenVPNStatus parses the management interface's status (v1,
-// comma-separated) CLIENT_LIST rows. The column layout gained a
-// Virtual IPv6 field in 2.5+, so the byte counters are located by
-// shape rather than by fixed index. Pure.
+// parseOpenVPNStatus parses the management interface's `status`
+// reply. NOTE: the management format is NOT the status-FILE format —
+// rows are bare CSV under header lines, and the data is split across
+// two tables that must be joined on (common name, real address):
+//
+//	OpenVPN CLIENT LIST
+//	Common Name,Real Address,Bytes Received,Bytes Sent,Connected Since
+//	<cn>,<real>,<recv>,<sent>,<since>
+//	ROUTING TABLE
+//	Virtual Address,Common Name,Real Address,Last Ref
+//	<vip>,<cn>,<real>,<last ref>
+//	GLOBAL STATS / END
+//
+// Column positions are resolved from the header lines, so the longer
+// layouts (extra Virtual Address / time_t / Username columns some
+// builds emit) parse too. The connected-since epoch comes from a
+// "Connected Since (time_t)" column when present, else from parsing
+// the formatted date in local time (panel and its local daemons
+// share the host clock and zone). Pure.
 func parseOpenVPNStatus(out string) []mgmtClientStatus {
-	var res []mgmtClientStatus
+	type section struct {
+		cols map[string]int
+		rows [][]string
+	}
+	sections := map[string]*section{}
+	var cur *section
+	var curName string
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimRight(line, "\r")
-		if !strings.HasPrefix(line, "CLIENT_LIST,") {
+		switch line {
+		case "OpenVPN CLIENT LIST":
+			curName = "clients"
+			cur = &section{cols: map[string]int{}}
+			sections[curName] = cur
+			continue
+		case "ROUTING TABLE":
+			curName = "routes"
+			cur = &section{cols: map[string]int{}}
+			sections[curName] = cur
+			continue
+		case "GLOBAL STATS", "END":
+			cur, curName = nil, ""
+			continue
+		}
+		if cur == nil || line == "" || strings.HasPrefix(line, "Updated,") {
 			continue
 		}
 		parts := strings.Split(line, ",")
-		if len(parts) < 8 {
+		if len(cur.cols) == 0 {
+			// Header line: remember the column positions.
+			for i, name := range parts {
+				cur.cols[strings.TrimSpace(name)] = i
+			}
 			continue
 		}
-		st := mgmtClientStatus{Email: parts[1], RealIP: parts[2], VirtualIP: parts[3]}
-		shift := 0
-		// Virtual IPv6 column (empty or an IPv6 literal) sits between
-		// the IPv4 virtual address and the byte counters.
-		if parts[4] == "" || strings.Contains(parts[4], ":") {
-			shift = 1
-		}
-		if len(parts) < 8+shift {
-			continue
-		}
-		st.Up, _ = strconv.ParseInt(parts[4+shift], 10, 64)
-		st.Down, _ = strconv.ParseInt(parts[5+shift], 10, 64)
-		// Connected-since epoch: the smallest plausible epoch field on
-		// the row (the "last ref" epoch beside it is always >= it).
-		var since int64
-		for _, p := range parts[6+shift:] {
-			if v, err := strconv.ParseInt(p, 10, 64); err == nil && v > 1_000_000_000 {
-				if since == 0 || v < since {
-					since = v
-				}
+		cur.rows = append(cur.rows, parts)
+	}
+	_ = curName
+	get := func(s *section, row []string, names ...string) string {
+		for _, n := range names {
+			if i, ok := s.cols[n]; ok && i < len(row) {
+				return row[i]
 			}
 		}
-		st.ConnectedAt = since
+		return ""
+	}
+	// Virtual IPs keyed by common name + real address.
+	vips := map[string]string{}
+	if rt := sections["routes"]; rt != nil {
+		for _, row := range rt.rows {
+			cn := get(rt, row, "Common Name")
+			real := get(rt, row, "Real Address")
+			vip := get(rt, row, "Virtual Address")
+			if cn != "" && vip != "" {
+				vips[cn+"\x00"+real] = vip
+			}
+		}
+	}
+	var res []mgmtClientStatus
+	cl := sections["clients"]
+	if cl == nil {
+		return nil
+	}
+	for _, row := range cl.rows {
+		st := mgmtClientStatus{
+			Email:  get(cl, row, "Common Name"),
+			RealIP: get(cl, row, "Real Address"),
+		}
+		st.VirtualIP = vips[st.Email+"\x00"+st.RealIP]
+		if st.VirtualIP == "" {
+			// Long layouts carry the virtual address on the client row.
+			st.VirtualIP = get(cl, row, "Virtual Address")
+		}
+		st.Up, _ = strconv.ParseInt(get(cl, row, "Bytes Received"), 10, 64)
+		st.Down, _ = strconv.ParseInt(get(cl, row, "Bytes Sent"), 10, 64)
+		if ep := get(cl, row, "Connected Since (time_t)"); ep != "" {
+			st.ConnectedAt, _ = strconv.ParseInt(ep, 10, 64)
+		} else if ds := get(cl, row, "Connected Since"); ds != "" {
+			if t, err := time.ParseInLocation("2006-01-02 15:04:05", ds, time.Local); err == nil {
+				st.ConnectedAt = t.Unix()
+			}
+		}
+		if st.Email == "" {
+			continue
+		}
 		res = append(res, st)
 	}
 	return res
