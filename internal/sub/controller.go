@@ -709,7 +709,9 @@ func (a *SUBController) subOpenVPN(c *gin.Context) {
 		return
 	}
 	client := records[0].ToClient()
-	cfg, err := service.BuildOpenVPNClientConfig(inbound, a.subService.resolveInboundAddress(inbound), *client)
+	_, host, _, _ := a.subService.ResolveRequest(c)
+	subReq := a.subService.ForRequest(host)
+	cfg, err := service.BuildOpenVPNClientConfig(inbound, subReq.resolveInboundAddress(inbound), *client)
 	if err != nil {
 		c.Status(http.StatusInternalServerError)
 		return
