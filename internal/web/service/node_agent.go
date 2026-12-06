@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"gorm.io/gorm"
@@ -582,6 +583,8 @@ func scaleAgentTraffic(multiplier int, inboundTraffics []*xray.Traffic, clientTr
 	for _, t := range clientTraffics {
 		t.Up *= m
 		t.Down *= m
+		t.EmergencyUp *= m
+		t.EmergencyDown *= m
 	}
 }
 
@@ -636,9 +639,42 @@ func foldAgentDaemonCounters(db *gorm.DB, node *model.Node, counters []runtime.A
 		if !known[c.Email] || (up == 0 && down == 0) {
 			continue
 		}
-		out = append(out, &xray.ClientTraffic{Email: c.Email, Up: up, Down: down})
+		rec := &xray.ClientTraffic{Email: c.Email, Up: up, Down: down}
+		if c.Engine == engineOpenVPN {
+			// OpenVPN Phase 2: the delta covers the interval since
+			// this counter's previous fold on this node; split it
+			// between the normal and emergency pools by the
+			// interval's overlap with the resolved window — the same
+			// helper the panel-local lane uses.
+			start, end := agentOvpnFoldInterval(node.Id, c.InboundId, c.Email)
+			w, loc := ResolveEmergencyWindowForInbound(c.InboundId)
+			rec.Up, rec.Down, rec.EmergencyUp, rec.EmergencyDown = SplitIntervalBytes(rec.Up, rec.Down, start, end, w, loc)
+		}
+		out = append(out, rec)
 	}
 	return out
+}
+
+// agentOvpnFoldStamps remembers the previous fold instant per
+// (node, inbound, email) OpenVPN counter for the emergency
+// time-split; the first fold of a counter is a degenerate interval
+// attributed by its end instant.
+var agentOvpnFoldStamps = struct {
+	sync.Mutex
+	m map[string]time.Time
+}{m: map[string]time.Time{}}
+
+func agentOvpnFoldInterval(nodeId, inboundId int, email string) (time.Time, time.Time) {
+	now := time.Now()
+	key := fmt.Sprintf("%d/%d/%s", nodeId, inboundId, email)
+	agentOvpnFoldStamps.Lock()
+	defer agentOvpnFoldStamps.Unlock()
+	start, ok := agentOvpnFoldStamps.m[key]
+	agentOvpnFoldStamps.m[key] = now
+	if !ok {
+		start = now
+	}
+	return start, now
 }
 
 // --- Periodic sync ------------------------------------------------------
@@ -728,7 +764,9 @@ func (s *NodeService) SyncAgentNode(ctx context.Context, node *model.Node) ([]st
 		if len(traffic.DaemonCounters) > 0 {
 			deltas := foldAgentDaemonCounters(db, node, traffic.DaemonCounters)
 			for _, d := range deltas {
-				rawTotal += d.Up + d.Down
+				// The emergency share was split out of Up/Down but is
+				// still volume the node really carried.
+				rawTotal += d.Up + d.Down + d.EmergencyUp + d.EmergencyDown
 			}
 			clientTraffics = append(clientTraffics, deltas...)
 		}

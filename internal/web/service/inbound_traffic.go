@@ -206,13 +206,16 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 	// subsequent lock acquisition, so concurrent writers cannot deadlock.
 	for _, ct := range dbClientTraffics {
 		t, ok := trafficByEmail[ct.Email]
-		if !ok || (t.Up == 0 && t.Down == 0) {
+		if !ok || (t.Up == 0 && t.Down == 0 && t.EmergencyUp == 0 && t.EmergencyDown == 0) {
 			continue
 		}
 		up, down := t.Up, t.Down
 		if weighting {
 			// Coefficient first, threshold multiplier second, on the
 			// stored (already billed) counter — traffic_coefficient.go.
+			// The emergency share is NOT weighted: it was split out of
+			// the raw delta before any coefficient applies, and the
+			// emergency pool is a separate grant with its own cap.
 			up, down = s.weightedDelta(tx, ct.Email, ct.Up+ct.Down, up, down)
 		}
 		if err = tx.Exec(
@@ -225,6 +228,19 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 			up, down, now, ct.Email,
 		).Error; err != nil {
 			return fmt.Errorf("update traffic for %s: %w", ct.Email, err)
+		}
+		if t.EmergencyUp > 0 || t.EmergencyDown > 0 {
+			// OpenVPN emergency-window share (Phase 2): charges the
+			// emergency pool instead of the normal counters above.
+			if err = tx.Exec(
+				fmt.Sprintf(
+					`UPDATE client_traffics SET emergency_used_bytes = %s WHERE email = ?`,
+					database.ClampedAddExpr("emergency_used_bytes"),
+				),
+				t.EmergencyUp+t.EmergencyDown, ct.Email,
+			).Error; err != nil {
+				return fmt.Errorf("update emergency traffic for %s: %w", ct.Email, err)
+			}
 		}
 	}
 
@@ -274,6 +290,8 @@ func canonicalizeClientTraffic(tx *gorm.DB, traffics []*xray.ClientTraffic) ([]*
 		}
 		current.Up += traffic.Up
 		current.Down += traffic.Down
+		current.EmergencyUp += traffic.EmergencyUp
+		current.EmergencyDown += traffic.EmergencyDown
 		current.Enable = current.Enable || traffic.Enable
 	}
 	result := make([]*xray.ClientTraffic, 0, len(byEmail))
@@ -568,6 +586,11 @@ func (s *InboundService) autoRenewClients(tx *gorm.DB, mutationBatch *trafficMut
 			if renewals > 0 {
 				traffic.Down = 0
 				traffic.Up = 0
+				// Emergency-pool burn (Phase 2): renewal closes the
+				// expired subscription period, and the emergency
+				// balance does not survive expiry — forfeit what
+				// remains by raising used to the full quota.
+				traffic.EmergencyUsedBytes = traffic.EmergencyQuotaBytes
 				renewedEmails = append(renewedEmails, email)
 			}
 			if _, restore := lifecycleDisabled[email]; restore {
@@ -884,6 +907,9 @@ func (s *InboundService) resetClientTrafficLocked(id int, clientEmail string) (b
 
 	traffic.Up = 0
 	traffic.Down = 0
+	// Emergency-pool burn (Phase 2): a traffic reset forfeits the
+	// remaining emergency balance, same as zeroClientTraffics.
+	traffic.EmergencyUsedBytes = traffic.EmergencyQuotaBytes
 	traffic.Enable = !handDisabled
 
 	db := database.GetDB()
