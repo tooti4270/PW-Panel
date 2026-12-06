@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tooti4270/pw-panel/v3/internal/config"
 	"github.com/tooti4270/pw-panel/v3/internal/database/model"
 	"github.com/tooti4270/pw-panel/v3/internal/logger"
 	"github.com/tooti4270/pw-panel/v3/internal/util/common"
@@ -61,6 +62,9 @@ type NodeTrafficSyncJob struct {
 	prevClientTotals map[int]map[string]inboundSample
 	// This tick's normalized per-client deltas from every synced node.
 	tickClientSpeed []*xray.ClientTraffic
+	// syncOffLogged latches the one-time info log for the
+	// PWPANEL_NODE_SYNC=off kill-switch (Run is the only writer).
+	syncOffLogged bool
 }
 
 type atomicBool struct {
@@ -87,6 +91,17 @@ func NewNodeTrafficSyncJob() *NodeTrafficSyncJob {
 }
 
 func (j *NodeTrafficSyncJob) Run() {
+	// PWPANEL_NODE_SYNC=off kill-switch (config.NodeSyncDisabled): the
+	// whole sync tick — agent syncs, panel-node reconciles, traffic
+	// folds and global pushes — is skipped. Rig boots over a database
+	// containing a real node row rely on this; see docs/node-sync.md.
+	if config.NodeSyncDisabled() {
+		if !j.syncOffLogged {
+			j.syncOffLogged = true
+			logger.Info("node traffic sync: disabled by PWPANEL_NODE_SYNC=off — no node sync or push activity this boot")
+		}
+		return
+	}
 	if !j.running.TryLock() {
 		return
 	}

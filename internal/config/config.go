@@ -139,6 +139,21 @@ func SponsorMaster() bool {
 	return v == "1" || v == "true"
 }
 
+// NodeSyncDisabled reports whether ALL node sync/push activity is
+// disabled via PWPANEL_NODE_SYNC=off (envCompat pattern: the XUI_
+// spelling works too). This is a rig/boot safety kill-switch: a panel
+// booted with it performs NO node traffic sync, NO config/engines/
+// speed-limit pushes to agent nodes, and NO mutating calls to panel
+// nodes — reads (status probes) still work. It exists so a database
+// containing a REAL node row can be booted for migration/seeding work
+// without the boot pushing anything to the live node; every rig boot
+// over such a database MUST set it. See docs/node-sync.md. Only the
+// exact value "off" (any case) disables sync; unset or any other value
+// leaves sync on.
+func NodeSyncDisabled() bool {
+	return strings.EqualFold(strings.TrimSpace(envCompat("PWPANEL_NODE_SYNC")), "off")
+}
+
 // SponsorFeedURL returns where a distributed (non-master) panel fetches the
 // sponsor feed from: PWPANEL_SPONSOR_FEED_URL when set, else the build-time
 // default above.

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/tooti4270/pw-panel/v3/internal/amneziawg"
+	"github.com/tooti4270/pw-panel/v3/internal/config"
 	"github.com/tooti4270/pw-panel/v3/internal/crypto/nodetoken"
 	"github.com/tooti4270/pw-panel/v3/internal/database/model"
 	"github.com/tooti4270/pw-panel/v3/internal/logger"
@@ -313,6 +314,12 @@ func (r *Remote) baseURL() (string, error) {
 }
 
 func (r *Remote) do(ctx context.Context, method, path string, body any) (*envelope, error) {
+	// PWPANEL_NODE_SYNC=off kill-switch (config.NodeSyncDisabled):
+	// reads stay available, mutating calls to a panel node are refused
+	// before any token/network work. See docs/node-sync.md.
+	if method != http.MethodGet && config.NodeSyncDisabled() {
+		return nil, fmt.Errorf("%w: node %s %s refused", ErrNodeSyncDisabled, method, path)
+	}
 	// mtls nodes authenticate via the client certificate, so a bearer token is
 	// optional for them; every other mode still requires one.
 	if r.node.ApiToken == "" && r.node.TlsVerifyMode != "mtls" {

@@ -16,6 +16,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/tooti4270/pw-panel/v3/internal/config"
 	"github.com/tooti4270/pw-panel/v3/internal/crypto/nodetoken"
 	"github.com/tooti4270/pw-panel/v3/internal/database"
 	"github.com/tooti4270/pw-panel/v3/internal/database/model"
@@ -283,14 +284,30 @@ func (s *XrayService) RenderNodeConfig(_ context.Context, node *model.Node) ([]b
 	}
 	own := make([]*model.Inbound, 0, len(inbounds))
 	for _, inbound := range inbounds {
-		// Sidecar/in-process protocols of a full panel (mtproto,
-		// amneziawg, tuic) cannot run on the agent's bare core, and
+		// §4 parity with the local render (xray.go): sidecar-shaped
+		// inbounds (shadowtls/snell/anytls/naive, gecko Hysteria2, and
+		// vless/vmess/trojan on quic/http transports) are served by the
+		// node's sing-box engine, never its Xray core — the core rejects
+		// those shapes outright (a gecko finalmask makes it refuse the
+		// WHOLE config, every inbound on the node). They reach the agent
+		// only through the engines document (NodeEnginesDocument). The
+		// sidecar set has ONE source of truth — IsSidecarShaped, shared
+		// with the local render; do not fork a second list here.
+		if IsSidecarShaped(inbound) {
+			logger.Warningf("agent node %q: skipping inbound %q (protocol %q is sidecar-shaped; served via the engines document)", node.Name, inbound.Tag, inbound.Protocol)
+			continue
+		}
+		// In-process protocols of a full panel (mtproto, amneziawg)
+		// cannot run on an agent at all (v3 serves them in-panel), and
 		// protocols this panel does not know would make the core reject
 		// the whole config — skip both, like the local render does.
+		// TUIC is NOT in that set: the agent's core is the PW patched
+		// core (§10, build/core), which serves TUIC in-core exactly as
+		// the fork's node bundle did, so TUIC inbounds render here.
 		switch inbound.Protocol {
 		case model.VMESS, model.VLESS, model.Tunnel, model.HTTP, model.Trojan,
 			model.Shadowsocks, model.Mixed, model.WireGuard, model.Hysteria,
-			model.MASQUE, model.Protocol("tun"), model.Protocol("socks"):
+			model.TUIC, model.MASQUE, model.Protocol("tun"), model.Protocol("socks"):
 		default:
 			logger.Warningf("agent node %q: skipping inbound %q (protocol %q not served by the agent core)", node.Name, inbound.Tag, inbound.Protocol)
 			continue
@@ -387,6 +404,16 @@ func (s *XrayService) nodeRenderInbound(inbound *model.Inbound) (*model.Inbound,
 		case model.Hysteria:
 			if c.Auth != "" {
 				entry["auth"] = c.Auth
+			}
+		case model.TUIC:
+			// The patched core's TUIC account shape (infra/conf
+			// TuicClientConfigEntry): id + password, email carried by
+			// the entry itself.
+			if c.ID != "" {
+				entry["id"] = c.ID
+			}
+			if c.Password != "" {
+				entry["password"] = c.Password
 			}
 		case model.MASQUE:
 			if c.Password != "" {
@@ -624,6 +651,13 @@ func foldAgentDaemonCounters(db *gorm.DB, node *model.Node, counters []runtime.A
 // differs. It mirrors the fork panel's ReconcileNodes + ConfirmNodeTraffic
 // discipline. Returns the node's currently-online client emails.
 func (s *NodeService) SyncAgentNode(ctx context.Context, node *model.Node) ([]string, error) {
+	// PWPANEL_NODE_SYNC=off kill-switch (config.NodeSyncDisabled):
+	// no sync tick at all — no probe side effects, no traffic fold,
+	// and above all no config/engines push. Rig boots over a database
+	// containing a real node row rely on this.
+	if config.NodeSyncDisabled() {
+		return nil, nil
+	}
 	mgr := runtime.GetManager()
 	if mgr == nil {
 		return nil, errors.New("agent sync: runtime manager is not configured")
@@ -668,6 +702,10 @@ func (s *NodeService) SyncAgentNode(ctx context.Context, node *model.Node) ([]st
 			tree[node.Guid] = users
 		}
 		inboundSvc.SetNodeOnlineTree(node.Id, tree)
+	} else if errors.Is(oerr, runtime.ErrOnlineUnsupported) {
+		// This agent build has no /node/v1/online (404): the driver
+		// remembered it and logged once — degrade silently, no
+		// warning every sync.
 	} else {
 		logger.Warningf("agent sync: node %d (%s) online fetch failed: %v", node.Id, node.Name, oerr)
 	}
@@ -771,6 +809,9 @@ func (s *NodeService) ResetAgentNodeUsage(id int) error {
 // this §3 hook. An empty-but-valid document is pushed when the node
 // has no limited inbounds: that is how a removed limit is lifted.
 func (s *NodeService) PushAgentSpeedLimits(ctx context.Context, node *model.Node) error {
+	if config.NodeSyncDisabled() {
+		return fmt.Errorf("%w: node sync disabled by PWPANEL_NODE_SYNC=off", runtime.ErrNodeSyncDisabled)
+	}
 	if node == nil || !node.IsAgent() {
 		return fmt.Errorf("%w: speed limits push is agent-node only", runtime.ErrAgentUnsupported)
 	}

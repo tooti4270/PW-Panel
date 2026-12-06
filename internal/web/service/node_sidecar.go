@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/tooti4270/pw-panel/v3/internal/config"
 	"github.com/tooti4270/pw-panel/v3/internal/database"
 	"github.com/tooti4270/pw-panel/v3/internal/database/model"
 	"github.com/tooti4270/pw-panel/v3/internal/logger"
@@ -239,6 +240,9 @@ func (s *NodeService) NodeAuxLimitsDocument(node *model.Node) (*agentAuxLimitsDo
 // an agent without the sing-box engine binary answers the engines push
 // with an error the caller logs — the Xray config path is unaffected.
 func (s *NodeService) pushNodeSidecarEngines(ctx context.Context, node *model.Node) {
+	if config.NodeSyncDisabled() {
+		return // PWPANEL_NODE_SYNC=off kill-switch: no engines push.
+	}
 	if node == nil || !node.IsAgent() {
 		return
 	}

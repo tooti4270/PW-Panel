@@ -14,9 +14,12 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	"github.com/tooti4270/pw-panel/v3/internal/config"
 	"github.com/tooti4270/pw-panel/v3/internal/database/model"
+	"github.com/tooti4270/pw-panel/v3/internal/logger"
 	"github.com/tooti4270/pw-panel/v3/internal/xray"
 )
 
@@ -49,6 +52,33 @@ import (
 // descendants, no snapshot revisions). Callers capability-gate on it the
 // way they already gate features older panels lack.
 var ErrAgentUnsupported = errors.New("operation not supported by agent nodes")
+
+// ErrNodeSyncDisabled marks a node push refused by the
+// PWPANEL_NODE_SYNC=off kill-switch (config.NodeSyncDisabled): while
+// it is set, no mutating call reaches any node — rig boots over a
+// database containing a real node row rely on it. See docs/node-sync.md.
+var ErrNodeSyncDisabled = errors.New("node sync disabled by PWPANEL_NODE_SYNC=off")
+
+// ErrOnlineUnsupported marks an agent build with no /node/v1/online
+// endpoint (it answers 404 — observed on a live agent whose build
+// differs despite reporting the same 1.2.0 version string). The driver
+// detects it once per node, remembers it, and returns this sentinel
+// without calling the endpoint again; callers degrade silently.
+var ErrOnlineUnsupported = errors.New("agent does not support /node/v1/online")
+
+// AgentHTTPError is a non-2xx agent reply, typed so callers can
+// capability-detect on the status code (errors.As) instead of matching
+// the message text. Its Error() string keeps the historical format.
+type AgentHTTPError struct {
+	Method     string
+	Path       string
+	StatusCode int
+	Body       string
+}
+
+func (e *AgentHTTPError) Error() string {
+	return fmt.Sprintf("agent %s %s: HTTP %d: %s", e.Method, e.Path, e.StatusCode, e.Body)
+}
 
 // NodeConfigRenderer renders one agent node's complete Xray config —
 // the document POST /node/v1/apply carries. Implemented by the web
@@ -101,6 +131,9 @@ type AgentDriver struct {
 	node   *model.Node
 	token  string
 	client *http.Client
+	// onlineUnsupported is set once this agent answers 404 on
+	// /node/v1/online; Online then degrades without calling again.
+	onlineUnsupported atomic.Bool
 }
 
 // NewAgentDriver builds a driver for node with the PLAIN token. The
@@ -176,6 +209,11 @@ func (d *AgentDriver) url(path string) string {
 // do performs one agent call and JSON-decodes the reply into out (nil to
 // ignore the body). The agent's error shape is {"error": "..."}.
 func (d *AgentDriver) do(ctx context.Context, method, path string, body []byte, out any) error {
+	// PWPANEL_NODE_SYNC=off kill-switch: reads (status probes) stay
+	// available, but nothing mutating ever leaves this process.
+	if method != http.MethodGet && config.NodeSyncDisabled() {
+		return fmt.Errorf("%w: agent %s %s refused", ErrNodeSyncDisabled, method, path)
+	}
 	var reader io.Reader
 	if body != nil {
 		reader = bytes.NewReader(body)
@@ -198,7 +236,7 @@ func (d *AgentDriver) do(ctx context.Context, method, path string, body []byte, 
 		return err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("agent %s %s: HTTP %d: %s", method, path, resp.StatusCode, strings.TrimSpace(string(respBody)))
+		return &AgentHTTPError{Method: method, Path: path, StatusCode: resp.StatusCode, Body: strings.TrimSpace(string(respBody))}
 	}
 	if out != nil && len(respBody) > 0 {
 		if err := json.Unmarshal(respBody, out); err != nil {
@@ -267,11 +305,28 @@ func (d *AgentDriver) Traffic(ctx context.Context) (*AgentTraffic, error) {
 // Online fetches the emails the agent's core reports as having a live
 // connection right now. It consumes nothing, so polling it can never
 // disturb accounting.
+//
+// Capability detection: an agent build without this endpoint answers
+// 404. The first 404 is remembered for the life of this driver (one
+// info log), and every later call returns ErrOnlineUnsupported
+// immediately — no repeated request, no repeated warning. Any other
+// error keeps the ordinary behaviour (returned as-is, retried next
+// sync).
 func (d *AgentDriver) Online(ctx context.Context) ([]string, error) {
+	if d.onlineUnsupported.Load() {
+		return nil, ErrOnlineUnsupported
+	}
 	var reply struct {
 		Users []string `json:"users"`
 	}
 	if err := d.do(ctx, http.MethodGet, "/node/v1/online", nil, &reply); err != nil {
+		var httpErr *AgentHTTPError
+		if errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound {
+			if d.onlineUnsupported.CompareAndSwap(false, true) {
+				logger.Infof("agent node %q: /node/v1/online unsupported on this agent build (404) — online reporting disabled for this node", d.node.Name)
+			}
+			return nil, ErrOnlineUnsupported
+		}
 		return nil, err
 	}
 	return reply.Users, nil
