@@ -1,7 +1,7 @@
 import { coerceInboundJsonField } from '@/models/dbinbound';
 import type { HostRecord } from '@/schemas/api/host';
 
-import type { StreamHints } from './types';
+import type { ClientCountEntry, DBInboundRecord, StreamHints } from './types';
 
 export function readStreamHints(streamSettings: unknown): StreamHints {
   const stream = coerceInboundJsonField(streamSettings) as { network?: string; security?: string };
@@ -97,6 +97,33 @@ export function isInboundMultiUser(record: { protocol: string }): boolean {
     default:
       return false;
   }
+}
+
+/**
+ * Client counts derived from the inbound's own settings when the panel has
+ * not reported a count entry for it (e.g. right after creation). Shared by
+ * the desktop table and the compact card layout.
+ */
+export function fallbackClientCount(record: DBInboundRecord): ClientCountEntry | null {
+  const settings = coerceInboundJsonField(record.settings) as {
+    clients?: { email?: string; enable?: boolean }[];
+  };
+  const clients = Array.isArray(settings.clients) ? settings.clients : [];
+  if (clients.length === 0) return null;
+  const active = clients
+    .filter((client) => client.email && client.enable !== false)
+    .map((client) => client.email!);
+  const deactive = clients
+    .filter((client) => client.email && client.enable === false)
+    .map((client) => client.email!);
+  return {
+    clients: clients.length,
+    active,
+    deactive,
+    depleted: [],
+    expiring: [],
+    online: [],
+  };
 }
 
 /** Max host remarks shown inline before truncating with "+N". */

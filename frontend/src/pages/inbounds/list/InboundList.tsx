@@ -32,7 +32,19 @@ import { activateOnKey } from '@/utils/a11y';
 
 import { buildRowActionsMenu } from './RowActions';
 import { useInboundColumns } from './useInboundColumns';
-import { buildHostRemarksByInboundId, formatHostRemarksLabel } from './helpers';
+import {
+  InboundClientCountTags,
+  InboundExpiryTag,
+  InboundNodeTag,
+  InboundProtocolTags,
+  InboundSpeedCell,
+  InboundTrafficTag,
+} from './CardCells';
+import {
+  buildHostRemarksByInboundId,
+  fallbackClientCount,
+  formatHostRemarksLabel,
+} from './helpers';
 import InboundStatsModal from './InboundStatsModal';
 import type { DBInboundRecord, GeneralAction, InboundListProps, RowAction } from './types';
 import './InboundList.css';
@@ -56,6 +68,7 @@ export default function InboundList({
   trafficDiff,
   pageSize,
   isMobile,
+  cardDetail,
   subEnable,
   nodesById,
   hasActiveNode,
@@ -361,6 +374,25 @@ export default function InboundList({
                         </Dropdown>
                       </div>
                     </div>
+                    {cardDetail && (
+                      <div className="inbound-card-meta">
+                        <div className="inbound-card-meta-row">
+                          {hasActiveNode && (
+                            <InboundNodeTag record={record} nodesById={nodesById} />
+                          )}
+                          <Tag>{record.port}</Tag>
+                          <InboundProtocolTags record={record} />
+                        </div>
+                        <div className="inbound-card-meta-row">
+                          <InboundClientCountTags
+                            cc={clientCount[record.id] || fallbackClientCount(record)}
+                          />
+                          <InboundTrafficTag record={record} trafficDiff={trafficDiff} />
+                          <InboundSpeedCell speed={inboundSpeed[record.id]} />
+                          <InboundExpiryTag record={record} expireDiff={expireDiff} />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </>

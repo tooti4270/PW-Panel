@@ -80,6 +80,30 @@
   background: color-mix(in srgb, var(--ant-color-primary) 6%, transparent);
 }
 
+/* Full-detail card body (compact band): the desktop table's chips and tags,
+   wrapped onto lines under the card head. Same components as the table, so
+   the card reads as Sanaei's table folded, not a different design. */
+.inbound-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inbound-card-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.inbound-card-meta-row .ant-tag {
+  margin: 0;
+}
+
+.inbound-card-meta-row .protocol-tags {
+  display: inline-flex;
+}
+
 .card-bulk-bar {
   display: flex;
   align-items: center;

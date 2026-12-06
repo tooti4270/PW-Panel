@@ -75,6 +75,13 @@ export interface InboundListProps {
   trafficDiff: number;
   pageSize: number;
   isMobile: boolean;
+  /**
+   * Compact band only (769–1024px, e.g. a phone in "desktop site" mode):
+   * cards carry the desktop table's full field set (node, port, protocol
+   * chips, clients, traffic, speed, expiry). Native mobile (<=768px) keeps
+   * the upstream bare card; real desktops render the table instead.
+   */
+  cardDetail?: boolean;
   subEnable: boolean;
   nodesById: Map<number, NodeRecord>;
   hasActiveNode: boolean;

@@ -85,6 +85,9 @@ export default function InboundsPage() {
   // Compact (card) layout up to 1024px: a phone in "desktop site" mode
   // renders at ~980px, where the fixed-width desktop table cannot fit.
   const { isMobile } = useMediaQuery(COMPACT_LIST_BREAKPOINT_PX);
+  // Native mobile (<=768px) keeps the upstream bare card; only the compact
+  // band above it (desktop-mode phones) gets the full-detail card.
+  const { isMobile: isNativeMobile } = useMediaQuery();
 
   const {
     fetched,
@@ -805,6 +808,7 @@ export default function InboundsPage() {
                       trafficDiff={trafficDiff}
                       pageSize={pageSize}
                       isMobile={isMobile}
+                      cardDetail={isMobile && !isNativeMobile}
                       subEnable={subSettings.enable}
                       nodesById={nodesById}
                       hasActiveNode={showNodeInfo}
