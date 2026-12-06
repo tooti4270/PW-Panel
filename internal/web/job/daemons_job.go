@@ -15,6 +15,7 @@ import (
 type DaemonsJob struct {
 	mieruService       service.MieruService
 	trusttunnelService service.TrustTunnelService
+	openvpnService     service.OpenVPNService
 	inboundService     service.InboundService
 }
 
@@ -28,6 +29,10 @@ func (j *DaemonsJob) Run() {
 	var clientTraffics []*xray.ClientTraffic
 	clientTraffics = append(clientTraffics, j.mieruService.CollectMieruTraffic()...)
 	clientTraffics = append(clientTraffics, j.trusttunnelService.CollectTrustTunnelTraffic()...)
+	// OpenVPN: sync also polls each daemon's management interface,
+	// which reconciles the live-session registry the connection cap
+	// is enforced against (and expires stale sessions).
+	clientTraffics = append(clientTraffics, j.openvpnService.CollectOpenVPNTraffic()...)
 	if len(clientTraffics) > 0 {
 		if _, _, err := j.inboundService.AddXrayTrafficBatch(uuid.NewString(), nil, clientTraffics); err != nil {
 			logger.Warning("daemons job: add traffic failed:", err)

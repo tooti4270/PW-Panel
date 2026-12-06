@@ -210,6 +210,16 @@ func validateSidecarInbound(inbound *model.Inbound) error {
 		return gate(engineMieru)
 	case model.TrustTunnel:
 		return gate(engineTrustTunnel)
+	case model.OpenVPN:
+		// OpenVPN is served by a per-inbound daemon like mieru /
+		// trusttunnel, but its binary is a system package rather than
+		// a Core Settings component: a LOCAL openvpn inbound requires
+		// the openvpn binary on this server.
+		if local && !openvpnBinaryAvailable() {
+			return common.NewError(
+				"the openvpn binary is not installed on this server — install the openvpn package before using the openvpn protocol. | باینری openvpn روی این سرور نصب نیست — قبل از استفاده از پروتکل openvpn، بسته openvpn را نصب کنید.")
+		}
+		return nil
 	}
 	if isNativeSidecarProtocol(inbound.Protocol) {
 		return gate(engineSingbox)

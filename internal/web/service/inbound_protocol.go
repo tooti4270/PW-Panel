@@ -84,6 +84,7 @@ var agentAuxProtocols = map[model.Protocol]bool{
 	model.Naive:       true,
 	model.Mieru:       true,
 	model.TrustTunnel: true,
+	model.OpenVPN:     true,
 }
 
 // checkNodeCanHostProtocol refuses assigning protocol to nodeID unless the

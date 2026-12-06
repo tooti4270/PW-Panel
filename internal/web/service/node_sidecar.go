@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/tooti4270/pw-panel/v3/internal/config"
 	"github.com/tooti4270/pw-panel/v3/internal/database"
@@ -29,6 +30,11 @@ type agentEnginesDoc struct {
 	Singbox     *agentSingboxDoc `json:"singbox,omitempty"`
 	Mieru       *agentDaemonDoc  `json:"mieru,omitempty"`
 	TrustTunnel *agentDaemonDoc  `json:"trusttunnel,omitempty"`
+	// OpenVPN carries the same daemon payload shape (rendered server
+	// config + hook scripts + key material as Files). Agent builds
+	// that predate the openvpn engine ignore the slot; the panel-side
+	// render is complete so a supporting agent needs no panel change.
+	OpenVPN *agentDaemonDoc `json:"openvpn,omitempty"`
 }
 
 type agentSingboxDoc struct {
@@ -196,6 +202,30 @@ func (s *NodeService) NodeEnginesDocument(node *model.Node) (*agentEnginesDoc, [
 		}
 		doc.TrustTunnel.Inbounds = append(doc.TrustTunnel.Inbounds, entry)
 	}
+	doc.OpenVPN = &agentDaemonDoc{Inbounds: []agentDaemonInbound{}}
+	ovpnSet, _, _, err := s.nodeDaemonSet(node, model.OpenVPN)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, ib := range ovpnSet {
+		// Node renders reference basenames (the agent writes the files
+		// into the daemon's workdir); the hook scripts call the panel
+		// URL the inbound's settings carry.
+		st := parseOpenVPNSettings(ib)
+		hookURL := ""
+		if st.HookBaseURL != "" {
+			hookURL = strings.TrimSuffix(st.HookBaseURL, "/") + "/openvpn/hook"
+		}
+		files, rerr := RenderOpenVPNFiles(ib, "", hookURL)
+		if rerr != nil {
+			return nil, nil, rerr
+		}
+		entry := agentDaemonInbound{Id: ib.Id, Files: map[string]string{}}
+		for name, data := range files {
+			entry.Files[name] = string(data)
+		}
+		doc.OpenVPN.Inbounds = append(doc.OpenVPN.Inbounds, entry)
+	}
 	raw, err := json.Marshal(doc)
 	if err != nil {
 		return nil, nil, err
@@ -249,7 +279,8 @@ func (s *NodeService) pushNodeSidecarEngines(ctx context.Context, node *model.No
 	// Capability gate: only push engines to an agent that reports one
 	// of the engines (status engines list, §3 probe → AgentEngines).
 	if !nodeHasEngine(node, engineSingbox) && !nodeHasEngine(node, engineMieru) &&
-		!nodeHasEngine(node, engineTrustTunnel) && !s.nodeHasSidecarRows(node) && !s.nodeHasDaemonRows(node) {
+		!nodeHasEngine(node, engineTrustTunnel) && !nodeHasEngine(node, engineOpenVPN) &&
+		!s.nodeHasSidecarRows(node) && !s.nodeHasDaemonRows(node) {
 		return
 	}
 	driver, err := agentDriverFor(node)
@@ -284,7 +315,7 @@ func (s *NodeService) nodeHasSidecarRows(node *model.Node) bool {
 // nodeHasDaemonRows reports whether the node carries any mieru or
 // trusttunnel inbound (§5 daemon halves of the engines document).
 func (s *NodeService) nodeHasDaemonRows(node *model.Node) bool {
-	for _, p := range []model.Protocol{model.Mieru, model.TrustTunnel} {
+	for _, p := range []model.Protocol{model.Mieru, model.TrustTunnel, model.OpenVPN} {
 		if set, _, _, err := s.nodeDaemonSet(node, p); err == nil && len(set) > 0 {
 			return true
 		}
