@@ -44,6 +44,18 @@ const expireMs = Number(subData.expire || 0) * 1000;
 const clientEmail = [...new Set(linkEmails.filter(Boolean))].join(', ');
 const loadedAt = Date.now();
 
+// Phase 4: the emergency pool block is present only for OpenVPN
+// clients holding emergency quota; absent keys keep the page as-is.
+const emergencyData =
+  Number(subData.emergencyQuotaByte || 0) > 0
+    ? {
+        remained: subData.emergencyRemained || '',
+        windowStart: subData.emergencyWindowStart || '',
+        windowEnd: subData.emergencyWindowEnd || '',
+        timezone: subData.emergencyTimezone || '',
+      }
+    : null;
+
 const heroData = {
   status: resolveSubStatus({ enabled: !!subData.enabled, usedByte, totalByte, expireMs }, loadedAt),
   daysLeft: daysUntil(expireMs, loadedAt),
@@ -57,6 +69,7 @@ const heroData = {
   total: subData.total || '∞',
   remained: subData.remained || '',
   datepicker: subData.datepicker || 'gregorian',
+  emergency: emergencyData,
 };
 
 const apps = buildSubApps({ subUrl, sId, subTitle, subSingboxUrl });

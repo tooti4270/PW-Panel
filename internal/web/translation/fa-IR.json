@@ -107,7 +107,10 @@
     "support": "پشتیبانی",
     "qrTitle": "اسکن. افزودن. اتصال.",
     "qrHint": "با اپلیکیشن کلاینت اسکن کنید. این کد را به کسی ندهید.",
-    "saveQr": "ذخیره QR"
+    "saveQr": "ذخیره QR",
+    "emergencyRemained": "مانده حجم اضطراری",
+    "emergencyWindow": "ساعات اضطراری",
+    "emergencyWindowHours": "{start} تا {end}"
   },
   "menu": {
     "theme": "تم",
@@ -1205,7 +1208,9 @@
       "fieldAdTag": "برچسب تبلیغاتی",
       "fieldGroup": "گروه",
       "changes": "تغییرات",
-      "showResellerClients": "نمایش مشتری‌های نماینده‌ها"
+      "showResellerClients": "نمایش مشتری‌های نماینده‌ها",
+      "emergencyGB": "حجم اضطراری (گیگابایت)",
+      "emergencyGBDesc": "سهمیهٔ جداگانهٔ ساعات اضطراری OpenVPN برای این مشتری. ۰ = بدون حجم اضطراری."
     },
     "groups": {
       "name": "نام",

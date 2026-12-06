@@ -71,6 +71,12 @@ type ClientTemplateContext struct {
 	Expire    int64
 	ExpireMs  int64
 
+	// OpenVPN Phase 4: the emergency pool, for templates that render
+	// it. All zero when the client holds no emergency quota.
+	EmergencyTotal     int64
+	EmergencyUsed      int64
+	EmergencyRemaining int64
+
 	SubURL     string
 	ClashURL   string
 	SingboxURL string

@@ -21,6 +21,14 @@ interface SubHeroProps {
   remained: string;
   datepicker: CalendarKind;
   lang: string;
+  // Phase 4: emergency pool (OpenVPN), present only when the client
+  // holds emergency quota.
+  emergency?: {
+    remained: string;
+    windowStart: string;
+    windowEnd: string;
+    timezone: string;
+  } | null;
 }
 
 const STATUS_TAGS: Record<SubStatus, { color: string; label: string }> = {
@@ -51,6 +59,7 @@ export default function SubHero({
   remained,
   datepicker,
   lang,
+  emergency,
 }: SubHeroProps) {
   const { t } = useTranslation();
   const { token } = theme.useToken();
@@ -84,6 +93,32 @@ export default function SubHero({
       label: t('lastOnline'),
       value: lastOnlineMs > 0 ? formatDate(lastOnlineMs) : '-',
     },
+    ...(emergency
+      ? [
+          {
+            key: 'emergencyRemained',
+            label: t('subscription.emergencyRemained'),
+            value: <bdi>{emergency.remained}</bdi>,
+          },
+          ...(emergency.windowStart && emergency.windowEnd
+            ? [
+                {
+                  key: 'emergencyWindow',
+                  label: t('subscription.emergencyWindow'),
+                  value: (
+                    <bdi>
+                      {t('subscription.emergencyWindowHours', {
+                        start: emergency.windowStart,
+                        end: emergency.windowEnd,
+                      })}
+                      {emergency.timezone ? ` (${emergency.timezone})` : ''}
+                    </bdi>
+                  ),
+                },
+              ]
+            : []),
+        ]
+      : []),
   ];
 
   return (

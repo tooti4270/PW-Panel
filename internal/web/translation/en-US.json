@@ -107,7 +107,10 @@
     "support": "Support",
     "qrTitle": "Scan. Import. Connect.",
     "qrHint": "Scan with your client app. Keep this code private.",
-    "saveQr": "Save QR"
+    "saveQr": "Save QR",
+    "emergencyRemained": "Emergency remaining",
+    "emergencyWindow": "Emergency hours",
+    "emergencyWindowHours": "{start} – {end}"
   },
   "menu": {
     "theme": "Theme",
@@ -1205,7 +1208,9 @@
       "fieldAdTag": "Ad tag",
       "fieldGroup": "Group",
       "changes": "Changes",
-      "showResellerClients": "Show reseller clients"
+      "showResellerClients": "Show reseller clients",
+      "emergencyGB": "Emergency Traffic (GB)",
+      "emergencyGBDesc": "Separate OpenVPN emergency-hours quota for this client. 0 = no emergency volume."
     },
     "groups": {
       "name": "Name",

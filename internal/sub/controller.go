@@ -569,6 +569,9 @@ func (a *SUBController) buildSubPageData(c *gin.Context) (PageData, bool) {
 	}
 	page.SubSingboxUrl = subSingboxURL
 	page.SubAnnounce = metadata.Announce
+	// Phase 4: dual-pool display (nil for non-OpenVPN / no-quota
+	// clients — the page and info payload stay byte-identical).
+	page.Emergency = subReq.emergencyDisplay(subId, traffic)
 	return page, true
 }
 
@@ -899,7 +902,7 @@ func (a *SUBController) subPageContext(page PageData) map[string]any {
 	subUpdates, _ := a.settingService.GetSubUpdates()
 	updateHours, _ := strconv.Atoi(subUpdates)
 
-	return map[string]any{
+	ctx := map[string]any{
 		"sId":           page.SId,
 		"enabled":       page.Enabled,
 		"isOnline":      page.IsOnline,
@@ -927,6 +930,19 @@ func (a *SUBController) subPageContext(page PageData) map[string]any {
 		"datepicker":    datepicker,
 		"announce":      page.SubAnnounce,
 	}
+	// Phase 4: the emergency block rides the same view model (page
+	// SPA, custom themes and ?format=info all read it). Absent —
+	// not zeroed — when the client has no emergency pool to show.
+	if e := page.Emergency; e != nil {
+		ctx["emergencyQuotaByte"] = e.QuotaBytes
+		ctx["emergencyUsedByte"] = e.UsedBytes
+		ctx["emergencyRemainingByte"] = e.RemainingBytes
+		ctx["emergencyRemained"] = e.Remained
+		ctx["emergencyWindowStart"] = e.WindowStart
+		ctx["emergencyWindowEnd"] = e.WindowEnd
+		ctx["emergencyTimezone"] = e.Timezone
+	}
+	return ctx
 }
 
 func (a *SUBController) enforceHwid(c *gin.Context, format hwidResponseFormat) bool {

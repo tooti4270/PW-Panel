@@ -406,6 +406,9 @@ export default function ClientsPage() {
   const [editingTunnelAllowedIPs, setEditingTunnelAllowedIPs] = useState<Record<number, string>>(
     {},
   );
+  // Phase 4: undefined until a hydrate actually loaded the quota, so
+  // the edit form never sends (and can never wipe) an unknown value.
+  const [editingEmergencyQuota, setEditingEmergencyQuota] = useState<number | undefined>(undefined);
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoClient, setInfoClient] = useState<ClientRecord | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
@@ -706,6 +709,7 @@ export default function ClientsPage() {
     setEditingAttachedIds([]);
     setEditingExternalLinks([]);
     setEditingTunnelAllowedIPs({});
+    setEditingEmergencyQuota(undefined);
     setFormOpen(true);
   }
 
@@ -723,6 +727,7 @@ export default function ClientsPage() {
       setEditingAttachedIds([...ids]);
       setEditingExternalLinks(Array.isArray(full?.externalLinks) ? [...full.externalLinks] : []);
       setEditingTunnelAllowedIPs(full?.tunnelAllowedIPs ?? {});
+      setEditingEmergencyQuota(full ? (full.emergencyQuotaBytes ?? 0) : undefined);
       setFormOpen(true);
     },
     [hydrate],
@@ -1962,6 +1967,7 @@ export default function ClientsPage() {
             client={editingClient}
             attachedIds={editingAttachedIds}
             attachedExternalLinks={editingExternalLinks}
+            emergencyQuotaBytes={editingEmergencyQuota}
             tunnelAllowedIPs={editingTunnelAllowedIPs}
             inbounds={inbounds}
             tgBotEnable={tgBotEnable}

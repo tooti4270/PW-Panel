@@ -50,6 +50,10 @@ func (s *SubService) templateContext(subId, host, email, remark string, traffic 
 		Remaining: remaining,
 		Expire:    traffic.ExpiryTime / 1000,
 		ExpireMs:  traffic.ExpiryTime,
+
+		EmergencyTotal:     traffic.EmergencyQuotaBytes,
+		EmergencyUsed:      traffic.EmergencyUsedBytes,
+		EmergencyRemaining: traffic.EmergencyRemainingBytes(),
 	}
 	if p := s.urlPaths; p != nil {
 		subURL, jsonURL, clashURL := s.BuildURLs(p.sub, p.json, p.clash, subId)

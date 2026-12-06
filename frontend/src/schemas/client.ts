@@ -217,6 +217,9 @@ export const ClientHydrateSchema = z.object({
   inboundIds: nullableNumberArray,
   externalLinks: ExternalLinkListSchema.optional(),
   tunnelAllowedIPs: z.record(z.number().int(), z.string()).optional(),
+  // Phase 4: emergency-pool figures from the client's traffic row.
+  emergencyQuotaBytes: z.number().optional(),
+  emergencyUsedBytes: z.number().optional(),
 });
 
 export const BulkAdjustResultSchema = z.object({

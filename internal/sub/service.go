@@ -703,6 +703,30 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 		}
 	}
 
+	// OpenVPN Phase 4: OpenVPN inbounds are excluded from
+	// loadInboundsBySubId (their artefact rides a dedicated endpoint,
+	// never a link line), so an OpenVPN-only subscription resolved to
+	// no clients at all and its page/info payload 404'd. Fold the
+	// OpenVPN clients in here — identity and traffic only, no link —
+	// so the subscription page renders (with both volume pools)
+	// while the raw body stays link-free.
+	if ovpnInbounds, oerr := openVPNInboundsForSub(subId); oerr == nil {
+		for _, ib := range ovpnInbounds {
+			for _, client := range s.matchingClients(ib, subId) {
+				if client.Enable {
+					hasEnabledClient = true
+				}
+				if _, seen := seenEmails[client.Email]; !seen {
+					emails = append(emails, client.Email)
+					seenEmails[client.Email] = struct{}{}
+				}
+			}
+		}
+	}
+	if result == nil && len(seenEmails) > 0 {
+		result = []string{}
+	}
+
 	uniqueEmails := make([]string, 0, len(seenEmails))
 	for e := range seenEmails {
 		uniqueEmails = append(uniqueEmails, e)
@@ -828,11 +852,17 @@ func (s *SubService) AggregateTrafficByEmails(emails []string) (xray.ClientTraff
 			agg.Total = total
 			agg.ExpiryTime = subscriptionExpiryFromClient(now, expiry)
 			agg.ResetDay = resetDay
+			// Phase 4: the emergency pool folds with the rest of the
+			// row (traffic rows are email-keyed, one per client).
+			agg.EmergencyQuotaBytes = ct.EmergencyQuotaBytes
+			agg.EmergencyUsedBytes = ct.EmergencyUsedBytes
 			first = false
 			continue
 		}
 		agg.Up += ct.Up
 		agg.Down += ct.Down
+		agg.EmergencyQuotaBytes += ct.EmergencyQuotaBytes
+		agg.EmergencyUsedBytes += ct.EmergencyUsedBytes
 		if resetDay != agg.ResetDay {
 			agg.ResetDay = 0
 		}
@@ -3536,6 +3566,9 @@ type PageData struct {
 	Result        []string
 	Emails        []string
 	LinkRemarks   []string
+	// Phase 4: emergency-pool display block; nil unless the client
+	// holds emergency quota on an OpenVPN inbound.
+	Emergency *EmergencyDisplay
 }
 
 // ResolveRequest extracts scheme, host, and header information from an HTTP request.

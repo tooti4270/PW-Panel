@@ -107,6 +107,9 @@ interface ClientFormModalProps {
   inbounds: InboundOption[];
   attachedExternalLinks?: ExternalLink[];
   attachedIds?: number[];
+  // Phase 4: the client's current emergency-pool quota (bytes) from
+  // the hydrate payload; the form edits it in GB like totalGB.
+  emergencyQuotaBytes?: number;
   tunnelAllowedIPs?: Record<number, string>;
   tgBotEnable?: boolean;
   groups?: string[];
@@ -122,6 +125,7 @@ type Values = ClientFormValues & {
   expiryDate: number;
   limitHwid: number;
   wgDeviceLimit: number;
+  emergencyGB: number;
   externalLinks: ExternalLinkRow[];
   clientHostRuleIds: number[];
   wgPrivateKey: string;
@@ -146,6 +150,7 @@ const EMPTY: Values = {
   clientHostRuleIds: [],
   reverseTag: '',
   totalGB: 0,
+  emergencyGB: 0,
   expiryDate: 0,
   delayedStart: false,
   delayedDays: 0,
@@ -243,6 +248,7 @@ export default function ClientFormModal({
   inbounds,
   attachedExternalLinks = [],
   attachedIds = [],
+  emergencyQuotaBytes,
   tunnelAllowedIPs = {},
   tgBotEnable = false,
   groups = [],
@@ -365,6 +371,7 @@ export default function ClientFormModal({
           ),
         ],
         totalGB: bytesToGB(client.totalGB || 0),
+        emergencyGB: bytesToGB(emergencyQuotaBytes || 0),
         reset: Number(client.reset) || 0,
         resetDay: Number(client.resetDay) || 0,
         resetWeekday: Number(client.resetWeekday) || 0,
@@ -789,6 +796,13 @@ export default function ClientFormModal({
       enable: !!values.enable,
     };
     if (showWireguard) clientPayload.wgDeviceLimit = values.wgDeviceLimit;
+    // Phase 4: emergency-pool quota (bytes) for OpenVPN clients; the
+    // server sets it on the traffic row when the key is present. On
+    // edit it is sent only when the current quota was actually
+    // loaded (hydrate), so a failed hydrate can never wipe a grant.
+    if (!isEdit || emergencyQuotaBytes !== undefined) {
+      clientPayload.emergencyQuotaBytes = gbToBytes(Number(values.emergencyGB) || 0);
+    }
     // Sent even when empty, so clearing the tag never rests on how the server
     // reads an omitted key.
     const reverseTagValue = showReverseTag ? (values.reverseTag || '').trim() : '';
@@ -983,6 +997,16 @@ export default function ClientFormModal({
                             name="totalGB"
                             label={t('pages.clients.totalGB')}
                             tooltip={t('pages.clients.totalGBDesc')}
+                            transform={{ output: (v) => Number(v) || 0 }}
+                          >
+                            <InputNumber min={0} step={1} style={{ width: '100%' }} />
+                          </FormField>
+                        </Col>
+                        <Col xs={24} md={12}>
+                          <FormField
+                            name="emergencyGB"
+                            label={t('pages.clients.emergencyGB')}
+                            tooltip={t('pages.clients.emergencyGBDesc')}
                             transform={{ output: (v) => Number(v) || 0 }}
                           >
                             <InputNumber min={0} step={1} style={{ width: '100%' }} />
