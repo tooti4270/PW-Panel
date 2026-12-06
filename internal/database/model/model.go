@@ -53,6 +53,14 @@ const (
 	// set — PLAN Q3 recommendation, sing-box speaks both natively).
 	AnyTLS Protocol = "anytls"
 	Naive  Protocol = "naive"
+	// OpenVPN is a per-inbound daemon lane like mieru/trusttunnel: the
+	// panel renders a complete server config + hook scripts per inbound
+	// and supervises one openvpn process (locally, or on an agent node
+	// via the engines document). Username/password auth only — the
+	// panel client email is the OpenVPN username and the client's panel
+	// password is the OpenVPN password. The simultaneous-connection cap
+	// is the client's existing WgDeviceLimit (0 = unlimited).
+	OpenVPN Protocol = "openvpn"
 )
 
 // User represents a user account in the PW-Panel panel.
@@ -2001,6 +2009,26 @@ func (n *Node) IsAgent() bool { return n != nil && n.Kind == "agent" }
 // the panel folds each fetch against the last value it persisted here.
 // Rows appear only once an agent actually reports daemon counters —
 // the core client/inbound traffic path does not use this table.
+// OpenVPNSession is one live OpenVPN session in the panel-side
+// registry. Rows are written by the connect/disconnect hook events and
+// reconciled by the periodic management-interface poll: a session the
+// poll no longer sees (or whose LastSeen ages past the registry
+// timeout) is deleted, so a client that died without a disconnect hook
+// can never wedge the simultaneous-connection cap shut. The unique key
+// is (inbound, common name, virtual IP): duplicate-cn lets one client
+// hold several sessions on one inbound, told apart by virtual IP.
+type OpenVPNSession struct {
+	Id         int    `json:"id" gorm:"primaryKey;autoIncrement"`
+	InboundId  int    `json:"inboundId" gorm:"column:inbound_id;uniqueIndex:idx_ovpn_session,priority:1;index"`
+	NodeId     int    `json:"nodeId" gorm:"column:node_id;default:0"` // 0 = panel-local daemon
+	Email      string `json:"email" gorm:"column:email;uniqueIndex:idx_ovpn_session,priority:2;index"`
+	CommonName string `json:"commonName" gorm:"column:common_name"`
+	VirtualIP  string `json:"virtualIp" gorm:"column:virtual_ip;uniqueIndex:idx_ovpn_session,priority:3"`
+	RealIP     string `json:"realIp" gorm:"column:real_ip"`
+	ConnectedAt int64 `json:"connectedAt" gorm:"column:connected_at"` // unix seconds
+	LastSeen   int64  `json:"lastSeen" gorm:"column:last_seen"`       // unix seconds
+}
+
 type NodeDaemonBaseline struct {
 	Id        int    `json:"id" gorm:"primaryKey;autoIncrement"`
 	NodeId    int    `json:"nodeId" gorm:"column:node_id;uniqueIndex:idx_node_daemon_baseline,priority:1"`
