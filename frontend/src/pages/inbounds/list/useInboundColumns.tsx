@@ -398,6 +398,16 @@ export function useInboundColumns({
         sorter: (a, b) => a.up + a.down - (b.up + b.down),
         render: (_, record) => (
           <Popover
+            // Bug fix only (no design change): the popup renders inside the
+            // table's horizontal scroll container, so it scrolls with its
+            // trigger and is clipped by the card. At body level it stayed
+            // behind at stale coordinates — outside the card — after the
+            // table was scrolled back.
+            getPopupContainer={(trigger) =>
+              trigger.closest<HTMLElement>('.ant-table-content') ??
+              trigger.parentElement ??
+              document.body
+            }
             content={
               <table cellPadding={2}>
                 <tbody>

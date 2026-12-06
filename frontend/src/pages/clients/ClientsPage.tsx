@@ -56,7 +56,7 @@ import { activateOnKey } from '@/utils/a11y';
 
 import { useTheme } from '@/hooks/useTheme';
 import { formatInboundLabel } from '@/lib/inbounds/label';
-import { COMPACT_LIST_BREAKPOINT_PX, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useClients } from '@/hooks/useClients';
 import { useNodesQuery } from '@/api/queries/useNodesQuery';
@@ -323,9 +323,7 @@ export default function ClientsPage() {
   const { t } = useTranslation();
   const { isDark, isUltra, antdThemeConfig } = useTheme();
   const { datepicker } = useDatepicker();
-  // Compact (card) layout up to 1024px: a phone in "desktop site" mode
-  // renders at ~980px, where the fixed-width desktop table cannot fit.
-  const { isMobile } = useMediaQuery(COMPACT_LIST_BREAKPOINT_PX);
+  const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
   useEffect(() => {

@@ -230,11 +230,6 @@ export default function AppSidebar() {
         label: t('pages.settings.subBalancers.menu'),
       });
     }
-    children.push({
-      key: '/settings#core-settings',
-      icon: <ClusterOutlined aria-hidden />,
-      label: t('pages.settings.coreSettings.menu', { defaultValue: 'Core Settings' }),
-    });
     return children;
   }, [t, showSubFormats, showSubBalancers]);
 

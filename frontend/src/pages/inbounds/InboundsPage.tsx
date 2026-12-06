@@ -35,7 +35,7 @@ import { inboundFromDb } from '@/lib/xray/inbound-from-db';
 import { Protocols } from '@/schemas/primitives';
 import { coerceInboundJsonField, type DBInbound } from '@/models/dbinbound';
 import { useTheme } from '@/hooks/useTheme';
-import { COMPACT_LIST_BREAKPOINT_PX, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useNodesQuery } from '@/api/queries/useNodesQuery';
 import { useHostsQuery } from '@/api/queries/useHostsQuery';
@@ -82,9 +82,7 @@ interface ClientMatchTarget {
 export default function InboundsPage() {
   const { t } = useTranslation();
   const { isDark, isUltra, antdThemeConfig } = useTheme();
-  // Compact (card) layout up to 1024px: a phone in "desktop site" mode
-  // renders at ~980px, where the fixed-width desktop table cannot fit.
-  const { isMobile } = useMediaQuery(COMPACT_LIST_BREAKPOINT_PX);
+  const { isMobile } = useMediaQuery();
 
   const {
     fetched,
