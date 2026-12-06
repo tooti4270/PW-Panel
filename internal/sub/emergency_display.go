@@ -6,9 +6,9 @@ package sub
 // The dual-pool block appears ONLY for a client that (a) is attached
 // to at least one OpenVPN inbound and (b) actually holds emergency
 // quota; every other subscription renders exactly as before. The
-// window hours are the resolved window (Phase 2's
-// service.ResolveEmergencyWindow: per-inbound override, else the
-// panel-global default) of the client's first OpenVPN inbound,
+// window hours are the client's OWN effective window
+// (service.ResolveEmergencyWindowForClient: the panel force window
+// while the force switch is on, else the client's own window),
 // evaluated in the panel time zone.
 
 import (
@@ -72,8 +72,8 @@ func (s *SubService) emergencyDisplay(subId string, traffic xray.ClientTraffic) 
 		RemainingBytes: traffic.EmergencyRemainingBytes(),
 	}
 	disp.Remained = common.FormatTraffic(disp.RemainingBytes)
-	// The first OpenVPN inbound's resolved window is the display window.
-	w, loc := service.ResolveEmergencyWindow(inbounds[0])
+	// The client's own effective window is the display window.
+	w, loc := service.ResolveEmergencyWindowForClient(traffic.Email)
 	if w.Set {
 		disp.WindowStart = formatWindowMinutes(w.StartMin)
 		disp.WindowEnd = formatWindowMinutes(w.EndMin)

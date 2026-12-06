@@ -167,6 +167,14 @@ export class AllSetting {
 
   timeLocation = 'Local';
 
+  // OpenVPN emergency: the panel-global force window ("HH:MM"). When the
+  // force switch is on, this window is mandatory for all clients and
+  // overrides per-client windows; it is also the default suggestion for a
+  // new client's own window.
+  openvpnEmergencyForceEnabled = false;
+  openvpnEmergencyWindowStart = '';
+  openvpnEmergencyWindowEnd = '';
+
   ldapEnable = false;
   ldapHost = '';
   ldapPort = 389;

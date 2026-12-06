@@ -284,42 +284,80 @@ func TestEvaluateOpenVPNAuthEmergencyGate(t *testing.T) {
 	}
 }
 
-// --- Phase 2: window resolution ------------------------------------------------
+// --- Emergency rework: per-client window resolution ---------------------------
 
-func TestResolveEmergencyWindowOverrideAndGlobal(t *testing.T) {
+func TestResolveEmergencyWindowPerClientAndForce(t *testing.T) {
 	dbDir := t.TempDir()
 	t.Setenv("XUI_DB_FOLDER", dbDir)
 	dbtest.InitDB(t, filepath.Join(dbDir, "pw-panel.db"))
+	db := database.GetDB()
+
+	seed := func(email string, enabled bool, start, end string) {
+		rec := &model.ClientRecord{
+			Email: email, Enable: true,
+			EmergencyEnabled: enabled, EmergencyWindowStart: start, EmergencyWindowEnd: end,
+		}
+		if err := db.Create(rec).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed("own@example.test", true, "22:00", "06:00")
+	seed("off@example.test", false, "22:00", "06:00")
 
 	var ss SettingService
+	// Force off: the client's own window rules when its switch is on.
+	w, _ := ResolveEmergencyWindowForClient("own@example.test")
+	if !w.Set || w.StartMin != 22*60 || w.EndMin != 6*60 {
+		t.Fatalf("client window not resolved: %+v", w)
+	}
+	// Switch off: no regime even with bounds stored.
+	if w, _ := ResolveEmergencyWindowForClient("off@example.test"); w.Set {
+		t.Fatalf("disabled client resolved a window: %+v", w)
+	}
+	// Unknown client: no regime.
+	if w, _ := ResolveEmergencyWindowForClient("ghost@example.test"); w.Set {
+		t.Fatalf("unknown client resolved a window: %+v", w)
+	}
+	// The stored global window alone (force still off) changes nothing.
 	if err := ss.SetOpenVPNEmergencyWindow("09:00", "18:00"); err != nil {
 		t.Fatal(err)
 	}
-	// No override: the global default applies.
-	plain := testOpenVPNInbound()
-	w, _ := ResolveEmergencyWindow(plain)
-	if !w.Set || w.StartMin != 540 || w.EndMin != 1080 {
-		t.Fatalf("global window not resolved: %+v", w)
+	if w, _ := ResolveEmergencyWindowForClient("off@example.test"); w.Set {
+		t.Fatalf("global window leaked into per-client resolution: %+v", w)
 	}
-	// Per-inbound override wins over the global default.
-	over := testOpenVPNInbound()
-	over.Settings = `{"proto":"udp","emergencyWindowStart":"22:00","emergencyWindowEnd":"06:00"}`
-	w, _ = ResolveEmergencyWindow(over)
-	if !w.Set || w.StartMin != 22*60 || w.EndMin != 6*60 {
-		t.Fatalf("override window not resolved: %+v", w)
+	// Force ON: the global window is mandatory for everyone — it
+	// overrides the client's own window and reaches switch-off and
+	// unknown clients alike.
+	if err := ss.SetOpenVPNForceEnabled(true); err != nil {
+		t.Fatal(err)
 	}
-	// Clearing the global default unsets the regime for plain inbounds.
+	for _, email := range []string{"own@example.test", "off@example.test", "ghost@example.test"} {
+		w, _ := ResolveEmergencyWindowForClient(email)
+		if !w.Set || w.StartMin != 540 || w.EndMin != 1080 {
+			t.Fatalf("force window not resolved for %s: %+v", email, w)
+		}
+	}
+	// Force ON with the global window cleared: no regime.
 	if err := ss.SetOpenVPNEmergencyWindow("", ""); err != nil {
 		t.Fatal(err)
 	}
-	w, _ = ResolveEmergencyWindow(plain)
-	if w.Set {
-		t.Fatalf("cleared global window still set: %+v", w)
+	if w, _ := ResolveEmergencyWindowForClient("own@example.test"); w.Set {
+		t.Fatalf("force with cleared window still set: %+v", w)
 	}
-	// The override still applies on its own.
-	w, _ = ResolveEmergencyWindow(over)
-	if !w.Set {
-		t.Fatal("override lost after global clear")
+}
+
+func TestOpenVPNDeviceLimitFor(t *testing.T) {
+	if got := OpenVPNDeviceLimitFor(nil); got != 0 {
+		t.Errorf("nil client limit = %d, want 0", got)
+	}
+	if got := OpenVPNDeviceLimitFor(&model.Client{}); got != 0 {
+		t.Errorf("zero client limit = %d, want 0", got)
+	}
+	if got := OpenVPNDeviceLimitFor(&model.Client{WgDeviceLimit: 2}); got != 2 {
+		t.Errorf("fallback limit = %d, want 2 (WgDeviceLimit)", got)
+	}
+	if got := OpenVPNDeviceLimitFor(&model.Client{WgDeviceLimit: 2, OpenVPNDeviceLimit: 5}); got != 5 {
+		t.Errorf("per-client limit = %d, want 5 (OpenVPNDeviceLimit wins)", got)
 	}
 }
 
@@ -366,15 +404,15 @@ func TestOpenVPNHookNodeIDDerivation(t *testing.T) {
 	}
 }
 
-// --- Phase 2: expiry/reset burn --------------------------------------------------
+// --- Emergency rework: the pool NEVER burns ------------------------------------
 
-func TestEmergencyBurnOnTrafficReset(t *testing.T) {
+func TestEmergencySurvivesTrafficReset(t *testing.T) {
 	dbDir := t.TempDir()
 	t.Setenv("XUI_DB_FOLDER", dbDir)
 	dbtest.InitDB(t, filepath.Join(dbDir, "pw-panel.db"))
 	db := database.GetDB()
 
-	email := "burn@example.test"
+	email := "keep@example.test"
 	row := &xray.ClientTraffic{
 		Email: email, Enable: true, Up: 500, Down: 700, Total: 10000,
 		EmergencyQuotaBytes: 4096, EmergencyUsedBytes: 1000,
@@ -401,11 +439,55 @@ func TestEmergencyBurnOnTrafficReset(t *testing.T) {
 	if after.Up != 0 || after.Down != 0 {
 		t.Errorf("normal counters not zeroed: up=%d down=%d", after.Up, after.Down)
 	}
-	if got := after.EmergencyRemainingBytes(); got != 0 {
-		t.Errorf("emergency remaining after reset = %d, want 0 (burned)", got)
+	// Ali's final spec: the emergency balance survives a reset
+	// untouched — quota and used both unchanged, remaining intact.
+	if after.EmergencyQuotaBytes != 4096 || after.EmergencyUsedBytes != 1000 {
+		t.Errorf("emergency pool changed by reset: quota=%d used=%d, want 4096/1000",
+			after.EmergencyQuotaBytes, after.EmergencyUsedBytes)
 	}
-	if after.EmergencyUsedBytes != after.EmergencyQuotaBytes {
-		t.Errorf("burn shape: used=%d quota=%d, want used == quota", after.EmergencyUsedBytes, after.EmergencyQuotaBytes)
+	if got := after.EmergencyRemainingBytes(); got != 3096 {
+		t.Errorf("emergency remaining after reset = %d, want 3096 (never burns)", got)
+	}
+}
+
+func TestEmergencySurvivesAutoRenewal(t *testing.T) {
+	setupBulkDB(t)
+	svc := &InboundService{}
+	db := database.GetDB()
+
+	past := time.Now().Add(-48 * time.Hour).UnixMilli()
+	clients := []model.Client{
+		{Email: "renew-keep@x", ID: "44444444-4444-4444-4444-444444444444", Enable: false, Reset: 30, ExpiryTime: past},
+	}
+	ib := mkInbound(t, 30193, model.VLESS, clientsSettings(t, clients))
+	if err := svc.clientService.SyncInbound(nil, ib.Id, clients); err != nil {
+		t.Fatalf("SyncInbound: %v", err)
+	}
+	if err := db.Create(&xray.ClientTraffic{
+		InboundId: ib.Id, Email: "renew-keep@x", Enable: false, Reset: 30, ExpiryTime: past,
+		Up: 500, Down: 700, EmergencyQuotaBytes: 4096, EmergencyUsedBytes: 1000,
+	}).Error; err != nil {
+		t.Fatalf("seed traffic: %v", err)
+	}
+	if _, count, err := svc.autoRenewClients(db, newTrafficMutationBatch()); err != nil {
+		t.Fatalf("autoRenewClients: %v", err)
+	} else if count != 1 {
+		t.Fatalf("renewed count = %d, want 1", count)
+	}
+	var after xray.ClientTraffic
+	if err := db.Where("email = ?", "renew-keep@x").First(&after).Error; err != nil {
+		t.Fatal(err)
+	}
+	if after.ExpiryTime <= past {
+		t.Fatal("client was not renewed")
+	}
+	if after.Up != 0 || after.Down != 0 {
+		t.Errorf("normal counters not zeroed by renewal: up=%d down=%d", after.Up, after.Down)
+	}
+	// Ali's final spec: renewal never burns the emergency pool.
+	if after.EmergencyQuotaBytes != 4096 || after.EmergencyUsedBytes != 1000 {
+		t.Errorf("emergency pool changed by renewal: quota=%d used=%d, want 4096/1000 (never burns)",
+			after.EmergencyQuotaBytes, after.EmergencyUsedBytes)
 	}
 }
 

@@ -77,6 +77,15 @@ func applyClientRecordMerge(row *model.ClientRecord, incoming *model.ClientRecor
 		row.ForwardedPorts = incoming.ForwardedPorts
 	}
 	row.SubID = incoming.SubID
+	// OpenVPN emergency rework: applied unconditionally like Enable —
+	// the client form is the one writer that matters and clearing the
+	// switch / window / cap must take effect; the values ride the
+	// inbound settings JSON the panel itself writes, so a rebuild
+	// from panel-written settings carries them faithfully.
+	row.EmergencyEnabled = incoming.EmergencyEnabled
+	row.EmergencyWindowStart = incoming.EmergencyWindowStart
+	row.EmergencyWindowEnd = incoming.EmergencyWindowEnd
+	row.OpenVPNDeviceLimit = incoming.OpenVPNDeviceLimit
 	row.LimitIP = incoming.LimitIP
 	row.TotalGB = incoming.TotalGB
 	row.ExpiryTime = incoming.ExpiryTime

@@ -319,14 +319,11 @@ func zeroClientTraffics(tx *gorm.DB, emails, keepOff []string) (int64, error) {
 		return 0, err
 	}
 	var affected int64
-	// Emergency-pool burn (OpenVPN Phase 2, Ali's decision 2): the
-	// emergency balance does NOT survive a reset/renewal — the flows
-	// that zero the normal counters through here also forfeit the
-	// remaining emergency volume by raising used to the full quota,
-	// so EmergencyRemainingBytes reads 0 afterwards. The quota itself
-	// stays recorded (an operator re-grant is a fresh quota write).
-	reset := map[string]any{"enable": true, "up": 0, "down": 0,
-		"emergency_used_bytes": gorm.Expr("emergency_quota_bytes")}
+	// Emergency pool (OpenVPN, Ali's FINAL spec 2026-12-06): the
+	// emergency balance is NEVER burned — it survives every
+	// reset/renewal through here untouched and depletes only by
+	// in-window usage. Only the normal counters zero.
+	reset := map[string]any{"enable": true, "up": 0, "down": 0}
 	if emails == nil {
 		res := tx.Model(&xray.ClientTraffic{}).Where("1 = 1").Updates(reset)
 		if res.Error != nil {

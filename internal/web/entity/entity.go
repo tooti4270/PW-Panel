@@ -113,12 +113,17 @@ type AllSetting struct {
 	NodeDownThreshold     int `json:"nodeDownThreshold" form:"nodeDownThreshold" validate:"gte=1,lte=100"`
 
 	TimeLocation    string `json:"timeLocation" form:"timeLocation"`
-	// OpenVPN emergency window (Phase 2): panel-global default daily
-	// window "HH:MM" in the panel time zone (TimeLocation). Both
-	// empty = no emergency regime. An OpenVPN inbound may override
-	// the pair in its own settings.
+	// OpenVPN emergency window (Phase 2; reworked 2026-12-06): the
+	// panel-global daily window "HH:MM" in the panel time zone
+	// (TimeLocation). It is the FORCE window — mandatory for every
+	// client while OpenvpnEmergencyForceEnabled is on — and the
+	// default suggestion for a new client's own window. Both empty =
+	// unset. Per-client windows live on the client record.
 	OpenvpnEmergencyWindowStart string `json:"openvpnEmergencyWindowStart" form:"openvpnEmergencyWindowStart"`
 	OpenvpnEmergencyWindowEnd   string `json:"openvpnEmergencyWindowEnd" form:"openvpnEmergencyWindowEnd"`
+	// OpenVPN emergency force switch (rework): when true, the global
+	// window above overrides every per-client emergency window.
+	OpenvpnEmergencyForceEnabled bool `json:"openvpnEmergencyForceEnabled" form:"openvpnEmergencyForceEnabled"`
 	// OpenVPN per-window speeds (Phase 3): panel-global defaults in
 	// megabits per second; 0 = unlimited. An OpenVPN inbound may
 	// override either value in its own settings.

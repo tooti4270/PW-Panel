@@ -7,6 +7,7 @@ package controller
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -399,6 +400,19 @@ func (b *BotController) createClient(c *gin.Context) {
 		Email: req.Email, TotalGB: totalBytes, ExpiryTime: expiry, Enable: true,
 		Comment: req.Comment, Flow: req.Flow, TemplateId: req.TemplateId,
 		EmergencyQuotaBytes: emergencyBytes,
+	}
+	if emergencyBytes > 0 {
+		// Emergency rework bridge: a plan sold WITH emergency volume
+		// switches the client's emergency feature ON, with the stored
+		// global window as its starting window (the migration
+		// posture: existing global values are the default suggestion).
+		// An admin can retime or disable it per client in the panel.
+		cl.EmergencyEnabled = true
+		var settingSvc service.SettingService
+		if w, werr := settingSvc.GetOpenVPNEmergencyWindow(); werr == nil && w.Set {
+			cl.EmergencyWindowStart = fmt.Sprintf("%02d:%02d", w.StartMin/60, w.StartMin%60)
+			cl.EmergencyWindowEnd = fmt.Sprintf("%02d:%02d", w.EndMin/60, w.EndMin%60)
+		}
 	}
 	if req.LimitIP != nil {
 		cl.LimitIP = *req.LimitIP

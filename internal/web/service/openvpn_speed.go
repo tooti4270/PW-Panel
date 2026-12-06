@@ -87,12 +87,13 @@ func ResolveOpenVPNSpeedsForInbound(inboundId int) (normalMbps, emergencyMbps in
 	return ResolveOpenVPNSpeeds(nil)
 }
 
-// ApplicableOpenVPNSpeed returns the rate that applies to a session
-// of this inbound at instant now: the emergency rate inside the
-// resolved emergency window, the normal rate outside it.
-func ApplicableOpenVPNSpeed(inbound *model.Inbound, now time.Time) int {
+// ApplicableOpenVPNSpeed returns the rate that applies to one
+// client's session on this inbound at instant now: the emergency
+// rate while the client is inside its effective emergency window
+// (per-client resolution, rework), the normal rate otherwise.
+func ApplicableOpenVPNSpeed(inbound *model.Inbound, email string, now time.Time) int {
 	normal, emergency := ResolveOpenVPNSpeeds(inbound)
-	w, loc := ResolveEmergencyWindow(inbound)
+	w, loc := ResolveEmergencyWindowForClient(email)
 	if w.Contains(now, loc) {
 		return emergency
 	}

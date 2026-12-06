@@ -647,7 +647,7 @@ func foldAgentDaemonCounters(db *gorm.DB, node *model.Node, counters []runtime.A
 			// interval's overlap with the resolved window — the same
 			// helper the panel-local lane uses.
 			start, end := agentOvpnFoldInterval(node.Id, c.InboundId, c.Email)
-			w, loc := ResolveEmergencyWindowForInbound(c.InboundId)
+			w, loc := ResolveEmergencyWindowForClient(c.Email)
 			rec.Up, rec.Down, rec.EmergencyUp, rec.EmergencyDown = SplitIntervalBytes(rec.Up, rec.Down, start, end, w, loc)
 		}
 		out = append(out, rec)

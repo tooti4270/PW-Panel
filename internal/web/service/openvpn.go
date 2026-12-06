@@ -102,10 +102,12 @@ type openvpnSettings struct {
 	// NODE call (e.g. "https://panel.example.com/panel"). Unused for
 	// panel-local inbounds, whose scripts call the loopback listener.
 	HookBaseURL string `json:"hookBaseUrl"`
-	// EmergencyWindowStart / EmergencyWindowEnd are this inbound's
-	// override of the panel-global emergency window ("HH:MM" in the
-	// panel time zone, Phase 2). Both empty = inherit the global
-	// default; see ResolveEmergencyWindow.
+	// EmergencyWindowStart / EmergencyWindowEnd were this inbound's
+	// override of the panel-global emergency window (Phase 2). The
+	// 2026-12-06 rework moved the window onto the CLIENT (plus the
+	// panel force switch); these fields are still parsed so stored
+	// settings keep loading, but nothing resolves a window from them
+	// any more — see ResolveEmergencyWindowForClient.
 	EmergencyWindowStart string `json:"emergencyWindowStart"`
 	EmergencyWindowEnd   string `json:"emergencyWindowEnd"`
 	// SpeedNormalMbps / SpeedEmergencyMbps are this inbound's
@@ -649,7 +651,7 @@ type openVPNAuthFacts struct {
 	Expired      bool
 	Exhausted    bool
 	LiveSessions int
-	DeviceLimit  int // the client's WgDeviceLimit; 0 = unlimited
+	DeviceLimit  int // resolved cap (OpenVPNDeviceLimitFor); 0 = unlimited
 	// Phase 2 window gate facts. InWindow is false whenever no
 	// emergency window is resolved, so every Phase 1 decision is
 	// reproduced exactly for the zero value.
@@ -691,6 +693,20 @@ func evaluateOpenVPNAuth(f openVPNAuthFacts) (bool, string) {
 	return true, ""
 }
 
+// OpenVPNDeviceLimitFor resolves the simultaneous-connection cap
+// that governs one client's OpenVPN sessions: the client's own
+// OpenVPNDeviceLimit when set (> 0), otherwise the client's existing
+// WgDeviceLimit (0 = unlimited), exactly the Phase 1 fallback.
+func OpenVPNDeviceLimitFor(client *model.Client) int {
+	if client == nil {
+		return 0
+	}
+	if client.OpenVPNDeviceLimit > 0 {
+		return client.OpenVPNDeviceLimit
+	}
+	return client.WgDeviceLimit
+}
+
 // DecideOpenVPNAuth is the panel-side auth decision the hook endpoint
 // serves: it resolves the client, verifies the panel password, the
 // account state (enabled / expiry / traffic quota, read from the same
@@ -717,7 +733,10 @@ func DecideOpenVPNAuth(inboundId int, username, password string) (bool, string) 
 	}
 	f.PasswordOK = client.Password != "" && client.Password == password
 	f.Enabled = client.Enable
-	f.DeviceLimit = client.WgDeviceLimit
+	// Per-client OpenVPN cap (rework): the client's own
+	// OpenVPNDeviceLimit governs when set; otherwise the existing
+	// WgDeviceLimit fallback applies, exactly as Phase 1 shipped.
+	f.DeviceLimit = OpenVPNDeviceLimitFor(client)
 	now := time.Now().UnixMilli()
 	if client.ExpiryTime > 0 && client.ExpiryTime < now {
 		f.Expired = true
@@ -734,11 +753,11 @@ func DecideOpenVPNAuth(inboundId int, username, password string) (bool, string) 
 		}
 		f.EmergencyRemaining = traffic.EmergencyRemainingBytes()
 	}
-	// Phase 2: is this inbound inside its emergency window right now?
-	if inbound, ierr := inboundSvc.GetInbound(inboundId); ierr == nil && inbound != nil {
-		w, loc := ResolveEmergencyWindow(inbound)
-		f.InWindow = w.Contains(time.Now(), loc)
-	}
+	// Emergency window (rework): is THIS CLIENT inside its effective
+	// emergency window right now (the force window while the panel
+	// force switch is on, else the client's own window)?
+	w, loc := ResolveEmergencyWindowForClient(username)
+	f.InWindow = w.Contains(time.Now(), loc)
 	if f.DeviceLimit > 0 {
 		f.LiveSessions = CountLiveOpenVPNSessions(username)
 	}
@@ -1163,17 +1182,15 @@ func ovpnFoldInterval(inboundId int) (time.Time, time.Time) {
 // inbound's folded delta records over the interval they cover: the
 // in-window share moves from Up/Down into the transient
 // EmergencyUp/EmergencyDown fields, which addClientTraffic charges
-// against the emergency pool. With no window resolved (or no overlap)
-// the records pass through untouched.
+// against the emergency pool. The window is resolved PER CLIENT
+// (rework): a record whose client has no effective window (or no
+// overlap with it) passes through untouched.
 func splitOpenVPNIntervalRecords(inbound *model.Inbound, records []*xray.ClientTraffic, start, end time.Time) []*xray.ClientTraffic {
-	if len(records) == 0 {
-		return records
-	}
-	w, loc := ResolveEmergencyWindow(inbound)
-	if !w.Set {
-		return records
-	}
 	for _, r := range records {
+		w, loc := ResolveEmergencyWindowForClient(r.Email)
+		if !w.Set {
+			continue
+		}
 		r.Up, r.Down, r.EmergencyUp, r.EmergencyDown = SplitIntervalBytes(r.Up, r.Down, start, end, w, loc)
 	}
 	return records

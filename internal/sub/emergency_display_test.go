@@ -21,7 +21,8 @@ func seedEmergencySub(t *testing.T, subId, email string, protocol model.Protocol
 	if err := db.Create(ib).Error; err != nil {
 		t.Fatalf("seed inbound: %v", err)
 	}
-	rec := &model.ClientRecord{Email: email, SubID: subId, Enable: true}
+	rec := &model.ClientRecord{Email: email, SubID: subId, Enable: true,
+		EmergencyEnabled: true, EmergencyWindowStart: "09:00", EmergencyWindowEnd: "18:00"}
 	if err := db.Create(rec).Error; err != nil {
 		t.Fatalf("seed client: %v", err)
 	}
@@ -33,13 +34,9 @@ func seedEmergencySub(t *testing.T, subId, email string, protocol model.Protocol
 
 func TestEmergencyDisplayOpenVPNClient(t *testing.T) {
 	initSubDB(t)
-	var ss service.SettingService
-	if err := ss.SetOpenVPNEmergencyWindow("09:00", "18:00"); err != nil {
-		t.Fatal(err)
-	}
 	seedEmergencySub(t, "emg-sub", "emg@x", model.OpenVPN)
 	s := &SubService{}
-	traffic := xray.ClientTraffic{EmergencyQuotaBytes: 2 << 30, EmergencyUsedBytes: 1 << 29}
+	traffic := xray.ClientTraffic{Email: "emg@x", EmergencyQuotaBytes: 2 << 30, EmergencyUsedBytes: 1 << 29}
 	disp := s.emergencyDisplay("emg-sub", traffic)
 	if disp == nil {
 		t.Fatal("display must appear for an OpenVPN client with emergency quota")
@@ -47,8 +44,9 @@ func TestEmergencyDisplayOpenVPNClient(t *testing.T) {
 	if disp.QuotaBytes != 2<<30 || disp.UsedBytes != 1<<29 || disp.RemainingBytes != (2<<30)-(1<<29) {
 		t.Fatalf("pool figures wrong: %+v", disp)
 	}
+	// The displayed hours are the CLIENT's own window (rework).
 	if disp.WindowStart != "09:00" || disp.WindowEnd != "18:00" {
-		t.Fatalf("window = %q-%q, want 09:00-18:00", disp.WindowStart, disp.WindowEnd)
+		t.Fatalf("window = %q-%q, want the client's own 09:00-18:00", disp.WindowStart, disp.WindowEnd)
 	}
 	if disp.Timezone == "" {
 		t.Fatal("timezone must be named")
@@ -58,6 +56,19 @@ func TestEmergencyDisplayOpenVPNClient(t *testing.T) {
 	ctx := (&SUBController{}).subPageContext(page)
 	if ctx["emergencyQuotaByte"] != int64(2<<30) || ctx["emergencyWindowStart"] != "09:00" {
 		t.Fatalf("context missing emergency block: %v", ctx["emergencyQuotaByte"])
+	}
+	// Force switch on: the panel force window replaces the client's
+	// own hours on the page too.
+	var ss service.SettingService
+	if err := ss.SetOpenVPNEmergencyWindow("22:00", "06:00"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ss.SetOpenVPNForceEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	disp = s.emergencyDisplay("emg-sub", traffic)
+	if disp == nil || disp.WindowStart != "22:00" || disp.WindowEnd != "06:00" {
+		t.Fatalf("force window not displayed: %+v", disp)
 	}
 }
 

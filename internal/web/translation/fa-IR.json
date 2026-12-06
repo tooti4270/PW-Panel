@@ -1211,7 +1211,13 @@
       "changes": "تغییرات",
       "showResellerClients": "نمایش مشتری‌های نماینده‌ها",
       "emergencyGB": "حجم اضطراری (گیگابایت)",
-      "emergencyGBDesc": "سهمیهٔ جداگانهٔ ساعات اضطراری OpenVPN برای این مشتری. ۰ = بدون حجم اضطراری."
+      "emergencyGBDesc": "سهمیهٔ جداگانهٔ ساعات اضطراری OpenVPN برای این مشتری. ۰ = بدون حجم اضطراری.",
+      "tabEmergency": "اضطراری",
+      "emergencyEnabled": "اضطراری OpenVPN",
+      "emergencyWindowStart": "شروع بازهٔ اضطراری",
+      "emergencyWindowEnd": "پایان بازهٔ اضطراری",
+      "openvpnDeviceLimit": "سقف دستگاه OpenVPN",
+      "openvpnDeviceLimitDesc": "حداکثر دستگاه‌های همزمان OpenVPN برای این مشتری. ۰ = خودکار (از سقف دستگاه مشتری استفاده می‌شود)."
     },
     "groups": {
       "name": "نام",
@@ -1753,6 +1759,10 @@
       "restartXrayOnClientDisable": "ری‌استارت Xray پس از غیرفعال‌سازی کلاینت",
       "restartXrayOnClientDisableDesc": "وقتی کاربری به‌صورت دستی غیرفعال یا حذف می‌شود، Xray ری‌استارت شود تا اتصال‌های فعالش بسته شوند. غیرفعال شدن خودکار به‌خاطر اتمام زمان یا محدودیت ترافیک را سوئیچ بعدی کنترل می‌کند.",
       "restartXrayOnClientDepleted": "ری‌استارت Xray پس از اتمام سهمیه یا انقضای کاربر",
+      "openvpnEmergencyForce": "اجبار بازهٔ اضطراری OpenVPN",
+      "openvpnEmergencyForceDesc": "وقتی این سوییچ اجباری روشن باشد، بازهٔ زیر برای همهٔ مشتری‌ها اجباری است و بازه‌های اضطراری اختصاصی هر مشتری را نادیده می‌گیرد.",
+      "openvpnEmergencyWindowStart": "شروع بازهٔ اضطراری OpenVPN",
+      "openvpnEmergencyWindowEnd": "پایان بازهٔ اضطراری OpenVPN",
       "nodeTrafficFetchTimeout": "مهلت دریافت ترافیک نود (ثانیه)",
       "fragment": "فرگمنت",
       "fragmentDesc": "فعال کردن فرگمنت برای بسته‌ی نخست تی‌ال‌اس",

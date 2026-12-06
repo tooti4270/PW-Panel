@@ -50,6 +50,7 @@ import type {
   ExternalLinkInput,
 } from '@/hooks/useClients';
 import { useFail2banStatusQuery, getLimitIpNotice } from '@/api/queries/useFail2banStatusQuery';
+import { useAllSettings } from '@/api/queries/useAllSettings';
 import ClientRenewalFields from './ClientRenewalFields';
 import { ClientFormSchema, ClientCreateFormSchema, type ClientFormValues } from '@/schemas/client';
 import './ClientFormModal.css';
@@ -126,6 +127,10 @@ type Values = ClientFormValues & {
   limitHwid: number;
   wgDeviceLimit: number;
   emergencyGB: number;
+  emergencyEnabled: boolean;
+  emergencyWindowStart: string;
+  emergencyWindowEnd: string;
+  openvpnDeviceLimit: number;
   externalLinks: ExternalLinkRow[];
   clientHostRuleIds: number[];
   wgPrivateKey: string;
@@ -151,6 +156,10 @@ const EMPTY: Values = {
   reverseTag: '',
   totalGB: 0,
   emergencyGB: 0,
+  emergencyEnabled: false,
+  emergencyWindowStart: '',
+  emergencyWindowEnd: '',
+  openvpnDeviceLimit: 0,
   expiryDate: 0,
   delayedStart: false,
   delayedDays: 0,
@@ -280,6 +289,12 @@ export default function ClientFormModal({
   const auth = useWatch({ control: methods.control, name: 'auth' });
   const wgPrivateKey = useWatch({ control: methods.control, name: 'wgPrivateKey' });
   const limitIp = useWatch({ control: methods.control, name: 'limitIp' });
+  const emergencyEnabled = useWatch({ control: methods.control, name: 'emergencyEnabled' });
+  // Panel-global emergency window (same settings store the settings page
+  // edits via useAllSettings): used only as a suggestion — when the
+  // emergency switch is turned on with both window fields still empty,
+  // they are prefilled from these values.
+  const { allSetting } = useAllSettings();
 
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
@@ -372,6 +387,10 @@ export default function ClientFormModal({
         ],
         totalGB: bytesToGB(client.totalGB || 0),
         emergencyGB: bytesToGB(emergencyQuotaBytes || 0),
+        emergencyEnabled: !!client.emergencyEnabled,
+        emergencyWindowStart: client.emergencyWindowStart || '',
+        emergencyWindowEnd: client.emergencyWindowEnd || '',
+        openvpnDeviceLimit: client.openvpnDeviceLimit || 0,
         reset: Number(client.reset) || 0,
         resetDay: Number(client.resetDay) || 0,
         resetWeekday: Number(client.resetWeekday) || 0,
@@ -474,6 +493,26 @@ export default function ClientFormModal({
     }
     return '';
   }, [inboundIds, inbounds]);
+
+  function onEmergencyToggle(v: boolean) {
+    methods.setValue('emergencyEnabled', v);
+    if (v) {
+      // Suggest the panel-global window when the client has none of its own.
+      const start = methods.getValues('emergencyWindowStart');
+      const end = methods.getValues('emergencyWindowEnd');
+      if (!start && !end) {
+        if (allSetting.openvpnEmergencyWindowStart) {
+          methods.setValue('emergencyWindowStart', allSetting.openvpnEmergencyWindowStart);
+        }
+        if (allSetting.openvpnEmergencyWindowEnd) {
+          methods.setValue('emergencyWindowEnd', allSetting.openvpnEmergencyWindowEnd);
+        }
+      }
+      setActiveTab('emergency');
+    } else if (activeTab === 'emergency') {
+      setActiveTab('basic');
+    }
+  }
 
   function regeneratePassword() {
     methods.setValue(
@@ -757,6 +796,10 @@ export default function ClientFormModal({
       comment: values.comment,
       enable: values.enable,
       inboundIds: values.inboundIds,
+      emergencyEnabled: values.emergencyEnabled,
+      emergencyWindowStart: values.emergencyWindowStart,
+      emergencyWindowEnd: values.emergencyWindowEnd,
+      openvpnDeviceLimit: values.openvpnDeviceLimit,
     });
     if (!validated.success) {
       const issue = validated.error.issues[0];
@@ -803,6 +846,13 @@ export default function ClientFormModal({
     if (!isEdit || emergencyQuotaBytes !== undefined) {
       clientPayload.emergencyQuotaBytes = gbToBytes(Number(values.emergencyGB) || 0);
     }
+    // Per-client OpenVPN emergency model: always sent (even when the
+    // switch is off or the fields are cleared) so the stored values are
+    // overwritten rather than preserved by omission.
+    clientPayload.emergencyEnabled = !!values.emergencyEnabled;
+    clientPayload.emergencyWindowStart = (values.emergencyWindowStart || '').trim();
+    clientPayload.emergencyWindowEnd = (values.emergencyWindowEnd || '').trim();
+    clientPayload.openvpnDeviceLimit = Number(values.openvpnDeviceLimit) || 0;
     // Sent even when empty, so clearing the tag never rests on how the server
     // reads an omitted key.
     const reverseTagValue = showReverseTag ? (values.reverseTag || '').trim() : '';
@@ -997,16 +1047,6 @@ export default function ClientFormModal({
                             name="totalGB"
                             label={t('pages.clients.totalGB')}
                             tooltip={t('pages.clients.totalGBDesc')}
-                            transform={{ output: (v) => Number(v) || 0 }}
-                          >
-                            <InputNumber min={0} step={1} style={{ width: '100%' }} />
-                          </FormField>
-                        </Col>
-                        <Col xs={24} md={12}>
-                          <FormField
-                            name="emergencyGB"
-                            label={t('pages.clients.emergencyGB')}
-                            tooltip={t('pages.clients.emergencyGBDesc')}
                             transform={{ output: (v) => Number(v) || 0 }}
                           >
                             <InputNumber min={0} step={1} style={{ width: '100%' }} />
@@ -1303,9 +1343,73 @@ export default function ClientFormModal({
                         />
                         <span style={{ marginLeft: 8 }}>{t('enable')}</span>
                       </Form.Item>
+
+                      <Form.Item>
+                        <Switch
+                          aria-label={t('pages.clients.emergencyEnabled')}
+                          checked={!!emergencyEnabled}
+                          onChange={onEmergencyToggle}
+                        />
+                        <span style={{ marginLeft: 8 }}>{t('pages.clients.emergencyEnabled')}</span>
+                      </Form.Item>
                     </>
                   ),
                 },
+                ...(emergencyEnabled
+                  ? [
+                      {
+                        key: 'emergency',
+                        label: t('pages.clients.tabEmergency'),
+                        children: (
+                          <>
+                            <Row gutter={16}>
+                              <Col xs={24} md={12}>
+                                <FormField
+                                  name="emergencyGB"
+                                  label={t('pages.clients.emergencyGB')}
+                                  tooltip={t('pages.clients.emergencyGBDesc')}
+                                  transform={{ output: (v) => Number(v) || 0 }}
+                                >
+                                  <InputNumber min={0} step={1} style={{ width: '100%' }} />
+                                </FormField>
+                              </Col>
+                              <Col xs={24} md={12}>
+                                <FormField
+                                  name="openvpnDeviceLimit"
+                                  label={t('pages.clients.openvpnDeviceLimit')}
+                                  tooltip={t('pages.clients.openvpnDeviceLimitDesc')}
+                                  transform={{ output: (v) => Number(v) || 0 }}
+                                >
+                                  <InputNumber min={0} precision={0} style={{ width: '100%' }} />
+                                </FormField>
+                              </Col>
+                              <Col xs={24} md={12}>
+                                <FormField
+                                  name="emergencyWindowStart"
+                                  label={t('pages.clients.emergencyWindowStart')}
+                                  transform={{ output: (v) => v ?? '' }}
+                                >
+                                  <Input placeholder="HH:MM" style={{ width: '100%' }} />
+                                </FormField>
+                              </Col>
+                              <Col xs={24} md={12}>
+                                <FormField
+                                  name="emergencyWindowEnd"
+                                  label={t('pages.clients.emergencyWindowEnd')}
+                                  transform={{ output: (v) => v ?? '' }}
+                                >
+                                  <Input placeholder="HH:MM" style={{ width: '100%' }} />
+                                </FormField>
+                              </Col>
+                            </Row>
+                            <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+                              {t('pages.clients.openvpnDeviceLimitDesc')}
+                            </Typography.Paragraph>
+                          </>
+                        ),
+                      },
+                    ]
+                  : []),
                 {
                   key: 'config',
                   label: t('pages.clients.tabCredentials'),

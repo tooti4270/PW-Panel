@@ -5,7 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tooti4270/pw-panel/v3/internal/database"
 	"github.com/tooti4270/pw-panel/v3/internal/database/dbtest"
+	"github.com/tooti4270/pw-panel/v3/internal/database/model"
 )
 
 // --- Phase 3: speed resolution -------------------------------------------------
@@ -57,20 +59,26 @@ func TestApplicableOpenVPNSpeedFollowsWindow(t *testing.T) {
 	if err := ss.SetOpenVPNSpeeds(8, 2); err != nil {
 		t.Fatal(err)
 	}
+	// Per-client window (rework): the client carries its own window.
+	rec := &model.ClientRecord{
+		Email: "speedy@example.test", Enable: true,
+		EmergencyEnabled: true, EmergencyWindowStart: "09:00", EmergencyWindowEnd: "18:00",
+	}
+	if err := database.GetDB().Create(rec).Error; err != nil {
+		t.Fatal(err)
+	}
 	ib := testOpenVPNInbound()
-	ib.Settings = `{"proto":"udp","emergencyWindowStart":"09:00","emergencyWindowEnd":"18:00"}`
 	loc := panelLocation()
 	inside := time.Date(2026, 12, 6, 12, 0, 0, 0, loc)
 	outside := time.Date(2026, 12, 6, 20, 0, 0, 0, loc)
-	if got := ApplicableOpenVPNSpeed(ib, inside); got != 2 {
+	if got := ApplicableOpenVPNSpeed(ib, rec.Email, inside); got != 2 {
 		t.Fatalf("in-window speed = %d, want emergency 2", got)
 	}
-	if got := ApplicableOpenVPNSpeed(ib, outside); got != 8 {
+	if got := ApplicableOpenVPNSpeed(ib, rec.Email, outside); got != 8 {
 		t.Fatalf("outside-window speed = %d, want normal 8", got)
 	}
-	// No window resolved: always the normal rate.
-	plain := testOpenVPNInbound()
-	if got := ApplicableOpenVPNSpeed(plain, inside); got != 8 {
+	// No window resolved for this client: always the normal rate.
+	if got := ApplicableOpenVPNSpeed(ib, "windowless@example.test", inside); got != 8 {
 		t.Fatalf("windowless speed = %d, want normal 8", got)
 	}
 }

@@ -103,10 +103,18 @@ var defaultValueMap = map[string]string{
 	"subExpiredTemplate":          DefaultSubExpiredTemplate,
 	"subTrafficDepletedTemplate":  DefaultSubTrafficDepletedTemplate,
 	"timeLocation":                "Local",
-	// OpenVPN emergency window, panel-global default (Phase 2):
-	// "HH:MM" bounds in the panel time zone; both empty = unset.
+	// OpenVPN emergency window (Phase 2; reworked 2026-12-06): the
+	// panel-global "HH:MM" bounds in the panel time zone are now the
+	// FORCE window — mandatory for every client while
+	// openvpnEmergencyForceEnabled is on — and the default suggestion
+	// the client form offers for a new client's own window. Both
+	// empty = unset.
 	"openvpnEmergencyWindowStart": "",
 	"openvpnEmergencyWindowEnd":   "",
+	// OpenVPN emergency force switch (rework): "true" makes the
+	// global window above mandatory for ALL clients, overriding every
+	// per-client window.
+	"openvpnEmergencyForceEnabled": "false",
 	// OpenVPN per-window speeds, panel-global defaults (Phase 3):
 	// megabits per second, 0 = unlimited.
 	"openvpnSpeedNormalMbps":    "0",

@@ -169,11 +169,42 @@ func migrateClientKeepAliveRangeColumn() error {
 	return migrator.AddColumn(&model.ClientRecord{}, "KeepAliveRange")
 }
 
+// migrateClientEmergencyEnabledFromQuota is the one-off backfill of
+// the OpenVPN emergency rework (2026-12-06): it runs only on the boot
+// that first adds clients.emergency_enabled, and switches the
+// per-client emergency flag ON for every client already holding
+// emergency quota, so a granted pool keeps working under the
+// per-client model. Later boots see the column and skip — an admin
+// turning the switch off afterwards is never overridden.
+func migrateClientEmergencyEnabledFromQuota() error {
+	migrator := db.Migrator()
+	if !migrator.HasTable(&model.ClientRecord{}) || migrator.HasColumn(&model.ClientRecord{}, "emergency_enabled") {
+		return nil
+	}
+	if err := migrator.AddColumn(&model.ClientRecord{}, "EmergencyEnabled"); err != nil {
+		return err
+	}
+	var emails []string
+	if err := db.Model(&xray.ClientTraffic{}).
+		Where("emergency_quota_bytes > 0").Pluck("email", &emails).Error; err != nil {
+		return err
+	}
+	if len(emails) == 0 {
+		return nil
+	}
+	return db.Model(&model.ClientRecord{}).
+		Where("email IN ?", emails).
+		Update("emergency_enabled", true).Error
+}
+
 func initModels() error {
 	if err := dropSnapshotRevisionTriggers(db); err != nil {
 		return err
 	}
 	if err := migrateClientKeepAliveRangeColumn(); err != nil {
+		return err
+	}
+	if err := migrateClientEmergencyEnabledFromQuota(); err != nil {
 		return err
 	}
 	if err := migrateClientTrafficLastSubFetchColumn(); err != nil {

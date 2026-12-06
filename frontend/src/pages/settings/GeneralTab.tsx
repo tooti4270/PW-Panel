@@ -378,6 +378,39 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
 
               <SettingListItem
                 paddings="small"
+                title={t('pages.settings.openvpnEmergencyForce')}
+                description={t('pages.settings.openvpnEmergencyForceDesc')}
+              >
+                <Switch
+                  checked={allSetting.openvpnEmergencyForceEnabled}
+                  onChange={(v) => updateSetting({ openvpnEmergencyForceEnabled: v })}
+                />
+              </SettingListItem>
+
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.openvpnEmergencyWindowStart')}
+              >
+                <Input
+                  value={allSetting.openvpnEmergencyWindowStart}
+                  placeholder="HH:MM"
+                  onChange={(e) => updateSetting({ openvpnEmergencyWindowStart: e.target.value })}
+                />
+              </SettingListItem>
+
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.openvpnEmergencyWindowEnd')}
+              >
+                <Input
+                  value={allSetting.openvpnEmergencyWindowEnd}
+                  placeholder="HH:MM"
+                  onChange={(e) => updateSetting({ openvpnEmergencyWindowEnd: e.target.value })}
+                />
+              </SettingListItem>
+
+              <SettingListItem
+                paddings="small"
                 title={t('pages.settings.pageSize')}
                 badge={<DefaultSettingTag settingKey="pageSize" value={allSetting.pageSize} />}
                 description={t('pages.settings.pageSizeDesc')}

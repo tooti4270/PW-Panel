@@ -91,10 +91,15 @@ func evaluateSessionDirective(inWindow bool, emergencyQuota, emergencyRemaining 
 }
 
 // SessionDirective resolves the live directive for one session of
-// one inbound from the current window, speeds and the client's
-// traffic row.
+// one inbound from the session CLIENT's current effective window,
+// the inbound's speeds and the client's traffic row. Because the
+// directive is re-evaluated from the current instant on every
+// enforcer tick / hook refresh, a session that connected BEFORE its
+// client's window started is judged in-window the moment the window
+// opens — there is no grandfathering (Ali's hard requirement,
+// 2026-12-06).
 func SessionDirective(inbound *model.Inbound, email string) OpenVPNSessionDirective {
-	w, loc := ResolveEmergencyWindow(inbound)
+	w, loc := ResolveEmergencyWindowForClient(email)
 	normal, emergency := ResolveOpenVPNSpeeds(inbound)
 	var quota, remaining int64
 	var inboundSvc InboundService

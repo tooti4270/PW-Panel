@@ -5,16 +5,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tooti4270/pw-panel/v3/internal/database/model"
 	"github.com/tooti4270/pw-panel/v3/internal/logger"
 )
 
-// OpenVPN emergency window (Phase 2) — the ONE shared place that
-// knows when the emergency regime is active. The connect gate
-// (DecideOpenVPNAuth), the time-split accounting in both daemon
-// lanes, and Phase 3's boundary enforcer / speed logic all resolve
-// the window through ResolveEmergencyWindow and evaluate it through
-// the helpers below, so the semantics can never drift apart.
+// OpenVPN emergency window (Phase 2; per-client rework 2026-12-06)
+// — the ONE shared place that knows when the emergency regime is
+// active for a given client. The connect gate (DecideOpenVPNAuth),
+// the time-split accounting in both daemon lanes, and Phase 3's
+// boundary enforcer / speed logic all resolve the window through
+// ResolveEmergencyWindowForClient and evaluate it through the
+// helpers below, so the semantics can never drift apart.
 //
 // The window is a daily time-of-day range ("HH:MM" start/end)
 // evaluated in the PANEL's time zone — SettingService.GetTimeLocation,
@@ -25,11 +25,19 @@ import (
 // difference from sponsors: an UNSET window (either bound empty or
 // unparseable) means NO emergency regime at all, never "always on".
 //
-// Definition levels (Ali's decision 1): a panel-global default in the
-// settings store (openvpnEmergencyWindowStart/End), overridable per
-// OpenVPN inbound in the inbound's own settings JSON
-// (emergencyWindowStart/emergencyWindowEnd). An empty override
-// inherits the global default.
+// Definition levels (Ali's FINAL spec, 2026-12-06, superseding the
+// Phase 2 defaults): the window lives on the CLIENT. Each client
+// record carries an emergency switch plus its own window bounds
+// (clients.emergency_enabled / emergency_window_start /
+// emergency_window_end); a client whose switch is off has NO
+// emergency regime at all. Above that sits ONE panel-level force
+// switch (openvpnEmergencyForceEnabled): while it is on, the
+// panel-global window (openvpnEmergencyWindowStart/End) is mandatory
+// for every client and overrides all per-client windows. The old
+// per-inbound override in the inbound settings JSON is no longer
+// consulted — the window is neither the panel's nor the inbound's.
+// The stored global bounds double as the default suggestion the
+// client form offers for a new client's window.
 
 // EmergencyWindow is a resolved daily window in minutes of day.
 type EmergencyWindow struct {
@@ -170,8 +178,9 @@ func SplitIntervalBytes(up, down int64, start, end time.Time, w EmergencyWindow,
 
 // --- resolution ---------------------------------------------------------------
 
-// GetOpenVPNEmergencyWindow reads the panel-global default window
-// from the settings store.
+// GetOpenVPNEmergencyWindow reads the panel-global window from the
+// settings store — the force window while the force switch is on,
+// and the client form's default suggestion otherwise.
 func (s *SettingService) GetOpenVPNEmergencyWindow() (EmergencyWindow, error) {
 	start, err := s.getString("openvpnEmergencyWindowStart")
 	if err != nil {
@@ -184,8 +193,8 @@ func (s *SettingService) GetOpenVPNEmergencyWindow() (EmergencyWindow, error) {
 	return emergencyWindowFromBounds(start, end), nil
 }
 
-// SetOpenVPNEmergencyWindow stores the panel-global default window.
-// Both bounds empty clears the regime; a half-set or malformed pair
+// SetOpenVPNEmergencyWindow stores the panel-global window.
+// Both bounds empty clears it; a half-set or malformed pair
 // is stored as-is and resolves to unset (resolution is forgiving,
 // the same posture as the sponsor windows).
 func (s *SettingService) SetOpenVPNEmergencyWindow(start, end string) error {
@@ -193,6 +202,17 @@ func (s *SettingService) SetOpenVPNEmergencyWindow(start, end string) error {
 		return err
 	}
 	return s.setString("openvpnEmergencyWindowEnd", strings.TrimSpace(end))
+}
+
+// GetOpenVPNForceEnabled reads the panel-level emergency force
+// switch: while on, the global window is mandatory for ALL clients.
+func (s *SettingService) GetOpenVPNForceEnabled() (bool, error) {
+	return s.getBool("openvpnEmergencyForceEnabled")
+}
+
+// SetOpenVPNForceEnabled stores the force switch.
+func (s *SettingService) SetOpenVPNForceEnabled(on bool) error {
+	return s.setBool("openvpnEmergencyForceEnabled", on)
 }
 
 // panelLocation is the panel time zone every window evaluation uses.
@@ -206,40 +226,33 @@ func panelLocation() *time.Location {
 	return loc
 }
 
-// ResolveEmergencyWindow resolves THE effective window for one
-// OpenVPN inbound: the inbound's own override when both bounds are
-// present in its settings, otherwise the panel-global default. The
+// ResolveEmergencyWindowForClient resolves THE effective emergency
+// window for one client (Ali's final spec): the panel force window
+// while the force switch is on — mandatory for every client —
+// otherwise the client's own window when its emergency switch is on,
+// otherwise NO window (the client has no emergency regime). The
 // returned location is the panel time zone the window is evaluated
 // in. This is the single resolution entry point for the gate, the
-// accounting split and (Phase 3) the enforcer.
-func ResolveEmergencyWindow(inbound *model.Inbound) (EmergencyWindow, *time.Location) {
+// accounting split and the enforcer, so the semantics can never
+// drift apart.
+func ResolveEmergencyWindowForClient(email string) (EmergencyWindow, *time.Location) {
 	loc := panelLocation()
-	if inbound != nil {
-		st := parseOpenVPNSettings(inbound)
-		if strings.TrimSpace(st.EmergencyWindowStart) != "" || strings.TrimSpace(st.EmergencyWindowEnd) != "" {
-			// An override was attempted: it wins even when malformed
-			// (a malformed override resolves to unset rather than
-			// silently inheriting a global window the operator did
-			// not intend for this inbound).
-			return emergencyWindowFromBounds(st.EmergencyWindowStart, st.EmergencyWindowEnd), loc
+	var ss SettingService
+	if force, err := ss.GetOpenVPNForceEnabled(); err != nil {
+		logger.Warning("openvpn window: could not read the force switch, treating as off:", err)
+	} else if force {
+		w, werr := ss.GetOpenVPNEmergencyWindow()
+		if werr != nil {
+			logger.Warning("openvpn window: could not read the force window, treating as unset:", werr)
+			return EmergencyWindow{}, loc
+		}
+		return w, loc
+	}
+	if strings.TrimSpace(email) != "" {
+		var clientSvc ClientService
+		if rec, err := clientSvc.GetRecordByEmail(nil, email); err == nil && rec != nil && rec.EmergencyEnabled {
+			return emergencyWindowFromBounds(rec.EmergencyWindowStart, rec.EmergencyWindowEnd), loc
 		}
 	}
-	var ss SettingService
-	w, err := ss.GetOpenVPNEmergencyWindow()
-	if err != nil {
-		logger.Warning("openvpn window: could not read the global window, treating as unset:", err)
-		return EmergencyWindow{}, loc
-	}
-	return w, loc
-}
-
-// ResolveEmergencyWindowForInbound resolves the window for an
-// inbound id (the node lane and the hook know only the id). A missing
-// inbound resolves to the global default.
-func ResolveEmergencyWindowForInbound(inboundId int) (EmergencyWindow, *time.Location) {
-	var inboundSvc InboundService
-	if ib, err := inboundSvc.GetInbound(inboundId); err == nil && ib != nil {
-		return ResolveEmergencyWindow(ib)
-	}
-	return ResolveEmergencyWindow(nil)
+	return EmergencyWindow{}, loc
 }

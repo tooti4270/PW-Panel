@@ -53,6 +53,13 @@ export const ClientRecordSchema = z
     reverse: z.object({ tag: z.string().optional() }).loose().nullable().optional(),
     wireguardDevices: z.array(z.unknown()).nullable().optional(),
     wgDeviceLimit: z.number().int().optional(),
+    // OpenVPN emergency (per-client model): the emergency tab switch, the
+    // client's own daily emergency window ("HH:MM", empty = unset) and its
+    // OpenVPN device limit (0 = unset, falls back to the client device limit).
+    emergencyEnabled: z.boolean().optional(),
+    emergencyWindowStart: z.string().optional(),
+    emergencyWindowEnd: z.string().optional(),
+    openvpnDeviceLimit: z.number().int().optional(),
     privateKey: z.string().optional(),
     publicKey: z.string().optional(),
     allowedIPs: z.string().optional(),
@@ -359,6 +366,11 @@ export const ClientFormSchema = z.object({
   comment: z.string(),
   enable: z.boolean(),
   inboundIds: z.array(z.number()),
+  // OpenVPN emergency (per-client model), optional like emergencyQuotaBytes.
+  emergencyEnabled: z.boolean().optional(),
+  emergencyWindowStart: z.string().optional(),
+  emergencyWindowEnd: z.string().optional(),
+  openvpnDeviceLimit: z.number().int().min(0).optional(),
 });
 
 export const ClientCreateFormSchema = ClientFormSchema.extend({

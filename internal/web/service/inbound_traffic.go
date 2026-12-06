@@ -586,11 +586,9 @@ func (s *InboundService) autoRenewClients(tx *gorm.DB, mutationBatch *trafficMut
 			if renewals > 0 {
 				traffic.Down = 0
 				traffic.Up = 0
-				// Emergency-pool burn (Phase 2): renewal closes the
-				// expired subscription period, and the emergency
-				// balance does not survive expiry — forfeit what
-				// remains by raising used to the full quota.
-				traffic.EmergencyUsedBytes = traffic.EmergencyQuotaBytes
+				// Emergency pool (Ali's FINAL spec 2026-12-06): a
+				// renewal does NOT touch the emergency balance — it
+				// persists across periods and depletes only by usage.
 				renewedEmails = append(renewedEmails, email)
 			}
 			if _, restore := lifecycleDisabled[email]; restore {
@@ -907,9 +905,8 @@ func (s *InboundService) resetClientTrafficLocked(id int, clientEmail string) (b
 
 	traffic.Up = 0
 	traffic.Down = 0
-	// Emergency-pool burn (Phase 2): a traffic reset forfeits the
-	// remaining emergency balance, same as zeroClientTraffics.
-	traffic.EmergencyUsedBytes = traffic.EmergencyQuotaBytes
+	// Emergency pool (Ali's FINAL spec 2026-12-06): a traffic reset
+	// leaves the emergency balance untouched — it never burns.
 	traffic.Enable = !handDisabled
 
 	db := database.GetDB()

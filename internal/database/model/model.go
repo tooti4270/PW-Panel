@@ -59,7 +59,8 @@ const (
 	// via the engines document). Username/password auth only — the
 	// panel client email is the OpenVPN username and the client's panel
 	// password is the OpenVPN password. The simultaneous-connection cap
-	// is the client's existing WgDeviceLimit (0 = unlimited).
+	// is the client's own OpenVPNDeviceLimit when set, else its existing
+	// WgDeviceLimit (0 = unlimited).
 	OpenVPN Protocol = "openvpn"
 )
 
@@ -1172,6 +1173,19 @@ type Client struct {
 	// is the initial quota; on an update it is the desired absolute
 	// quota (the reseller charge seam prices only the positive delta).
 	EmergencyQuotaBytes int64 `json:"emergencyQuotaBytes,omitempty" gorm:"-"`
+	// OpenVPN emergency rework (Ali's final spec, 2026-12-06): the
+	// emergency regime lives on the CLIENT, not on the panel or the
+	// inbound. EmergencyEnabled is the client-form switch;
+	// EmergencyWindowStart/End are the client's own daily window
+	// ("HH:MM", panel time zone); OpenVPNDeviceLimit is the client's
+	// own simultaneous-connection cap for OpenVPN (0 = unset — the
+	// auth gate falls back to WgDeviceLimit). Like
+	// EmergencyQuotaBytes these are payload carriers; the persisted
+	// values live on ClientRecord.
+	EmergencyEnabled     bool   `json:"emergencyEnabled,omitempty" gorm:"-"`
+	EmergencyWindowStart string `json:"emergencyWindowStart,omitempty" gorm:"-"`
+	EmergencyWindowEnd   string `json:"emergencyWindowEnd,omitempty" gorm:"-"`
+	OpenVPNDeviceLimit   int    `json:"openvpnDeviceLimit,omitempty" gorm:"-"`
 	Email          string `json:"email"` // Client email identifier
 	LimitIP             int              `json:"limitIp"`                          // IP limit for this client
 	TotalGB             int64            `json:"totalGB" form:"totalGB"`           // Total traffic limit in GB
@@ -1221,6 +1235,13 @@ type ClientRecord struct {
 	SnellUserkey      string `json:"snellUserkey" gorm:"column:snell_userkey;default:''"`
 	SpeedLimitDown    int    `json:"speedLimitDown" gorm:"column:speed_limit_down;default:0"`
 	SpeedLimitUp      int    `json:"speedLimitUp" gorm:"column:speed_limit_up;default:0"`
+	// OpenVPN emergency rework: the per-client emergency switch, the
+	// client's own daily emergency window ("HH:MM" bounds) and the
+	// per-client OpenVPN connection cap (see Client).
+	EmergencyEnabled     bool   `json:"emergencyEnabled" gorm:"column:emergency_enabled;default:0"`
+	EmergencyWindowStart string `json:"emergencyWindowStart" gorm:"column:emergency_window_start;default:''"`
+	EmergencyWindowEnd   string `json:"emergencyWindowEnd" gorm:"column:emergency_window_end;default:''"`
+	OpenVPNDeviceLimit   int    `json:"openvpnDeviceLimit" gorm:"column:openvpn_device_limit;default:0"`
 	// §6 host salt: a stable per-client random string minted once by the
 	// subscription service and substituted for "*" in host address
 	// templates (see internal/sub/host_salt.go). Never rotated once set.
@@ -1583,6 +1604,11 @@ func (c *Client) ToRecord() *ClientRecord {
 		SnellUserkey:      c.SnellUserkey,
 		SpeedLimitDown:    c.SpeedLimitDown,
 		SpeedLimitUp:      c.SpeedLimitUp,
+
+		EmergencyEnabled:     c.EmergencyEnabled,
+		EmergencyWindowStart: c.EmergencyWindowStart,
+		EmergencyWindowEnd:   c.EmergencyWindowEnd,
+		OpenVPNDeviceLimit:   c.OpenVPNDeviceLimit,
 	}
 	if c.Reverse != nil {
 		if b, err := json.Marshal(c.Reverse); err == nil {
@@ -1649,6 +1675,11 @@ func (r *ClientRecord) ToClient() *Client {
 		SnellUserkey:      r.SnellUserkey,
 		SpeedLimitDown:    r.SpeedLimitDown,
 		SpeedLimitUp:      r.SpeedLimitUp,
+
+		EmergencyEnabled:     r.EmergencyEnabled,
+		EmergencyWindowStart: r.EmergencyWindowStart,
+		EmergencyWindowEnd:   r.EmergencyWindowEnd,
+		OpenVPNDeviceLimit:   r.OpenVPNDeviceLimit,
 	}
 	if r.Reverse != "" {
 		var rev ClientReverse
@@ -1927,6 +1958,28 @@ func MergeClientRecord(existing *ClientRecord, incoming *ClientRecord) []ClientM
 	}
 	if incoming.WgDeviceLimit > 0 && (incomingNewer || existing.WgDeviceLimit == 0) {
 		existing.WgDeviceLimit = incoming.WgDeviceLimit
+	}
+	// OpenVPN emergency rework fields follow the same snapshot
+	// discipline: a newer snapshot wins outright; an older one only
+	// fills values the stored record does not have yet.
+	if incomingNewer {
+		existing.EmergencyEnabled = incoming.EmergencyEnabled
+		existing.EmergencyWindowStart = incoming.EmergencyWindowStart
+		existing.EmergencyWindowEnd = incoming.EmergencyWindowEnd
+		existing.OpenVPNDeviceLimit = incoming.OpenVPNDeviceLimit
+	} else {
+		if incoming.EmergencyEnabled {
+			existing.EmergencyEnabled = true
+		}
+		if existing.EmergencyWindowStart == "" && incoming.EmergencyWindowStart != "" {
+			existing.EmergencyWindowStart = incoming.EmergencyWindowStart
+		}
+		if existing.EmergencyWindowEnd == "" && incoming.EmergencyWindowEnd != "" {
+			existing.EmergencyWindowEnd = incoming.EmergencyWindowEnd
+		}
+		if incoming.OpenVPNDeviceLimit > 0 && existing.OpenVPNDeviceLimit == 0 {
+			existing.OpenVPNDeviceLimit = incoming.OpenVPNDeviceLimit
+		}
 	}
 	if existing.PrivateKey != incoming.PrivateKey && incoming.PrivateKey != "" {
 		if incomingNewer || existing.PrivateKey == "" {
