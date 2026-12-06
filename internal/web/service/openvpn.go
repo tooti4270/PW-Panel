@@ -372,7 +372,7 @@ func renderOpenVPNFiles(inbound *model.Inbound, dir string, hookURL string, mat 
 	conf.WriteString("verify-client-cert none\n")
 	conf.WriteString("username-as-common-name\n")
 	conf.WriteString("script-security 2\n")
-	fmt.Fprintf(&conf, "auth-user-pass-verify %s via-env\n", join("auth.sh"))
+	fmt.Fprintf(&conf, "auth-user-pass-verify %s via-file\n", join("auth.sh"))
 	fmt.Fprintf(&conf, "client-connect %s\n", join("connect.sh"))
 	fmt.Fprintf(&conf, "client-disconnect %s\n", join("disconnect.sh"))
 	// Management interface on loopback only: the panel polls it to
@@ -419,8 +419,14 @@ DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 `
 
 const ovpnAuthScript = ovpnHookPreamble + `
-# auth-user-pass-verify (via-env): $username / $password are the
-# OpenVPN credentials. The panel answers ALLOW or "DENY <reason>".
+# auth-user-pass-verify (via-file): $1 names a temp file whose first
+# line is the username and second line the password. via-file is
+# used because via-env delivers an EMPTY $password on OpenVPN 2.6
+# (proven on the staging rig: username arrived, password did not,
+# and every login failed as bad credentials). The panel answers
+# ALLOW or "DENY <reason>".
+username=$(sed -n '1p' "$1")
+password=$(sed -n '2p' "$1")
 resp=$(curl -sk --max-time 10 -X POST "$PANEL_HOOK_URL" \
   --data-urlencode "event=auth" \
   --data-urlencode "inboundId=$OVPN_INBOUND_ID" \

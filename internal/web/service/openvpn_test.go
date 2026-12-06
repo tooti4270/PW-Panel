@@ -37,7 +37,7 @@ func TestRenderOpenVPNFiles(t *testing.T) {
 	for _, want := range []string{
 		"port 1194", "proto udp", "dev tun", "duplicate-cn",
 		"verify-client-cert none", "username-as-common-name",
-		"auth-user-pass-verify /srv/ovpn/auth.sh via-env",
+		"auth-user-pass-verify /srv/ovpn/auth.sh via-file",
 		"client-connect /srv/ovpn/connect.sh",
 		"client-disconnect /srv/ovpn/disconnect.sh",
 		"management 127.0.0.1 39107",
@@ -74,7 +74,7 @@ func TestRenderOpenVPNFiles(t *testing.T) {
 	if strings.Contains(string(nodeFiles["server.conf"]), "/srv/ovpn") {
 		t.Error("node render leaked the local workdir into server.conf")
 	}
-	if !strings.Contains(string(nodeFiles["server.conf"]), "auth-user-pass-verify auth.sh via-env") {
+	if !strings.Contains(string(nodeFiles["server.conf"]), "auth-user-pass-verify auth.sh via-file") {
 		t.Error("node render should reference auth.sh by basename")
 	}
 }
