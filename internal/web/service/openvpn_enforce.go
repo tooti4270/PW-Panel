@@ -20,7 +20,12 @@ import (
 // emergency volume (Ali's decision 4), and a session whose emergency
 // pool runs dry mid-window must be dropped too. Sessions crossing
 // the window END are never touched — the time-split accounting
-// simply attributes their traffic to the normal pool again.
+// simply attributes their traffic to the normal pool again —
+// EXCEPT a client whose normal pool is empty by configuration
+// (emergency switch on, normal total 0: OpenVPNNormalPoolEmpty):
+// it has nothing to cross over TO, so the window's end edge cuts
+// its session exactly like the start edge cuts a volume-less
+// client's (Ali's live phone test, 2026-12-06).
 //
 // ONE decision function serves both daemon lanes:
 //
@@ -71,10 +76,18 @@ type OpenVPNSessionDirective struct {
 // QUOTA: a client who never had emergency volume gets the
 // window-start reason («در ساعات اضطراری نیاز به حجم اضطراری
 // دارید», the Phase 2 gate's text); a client whose granted pool is
-// spent gets the exhausted reason.
-func evaluateSessionDirective(inWindow bool, emergencyQuota, emergencyRemaining int64, speedNormal, speedEmergency int) OpenVPNSessionDirective {
+// spent gets the exhausted reason. A third case sits outside the
+// window: normalEmpty (OpenVPNNormalPoolEmpty — emergency switch
+// on, normal total 0) means the session's client has no normal
+// pool to be running on at all, so it is dropped with the plain
+// exhausted reason whenever it is found outside its window.
+func evaluateSessionDirective(inWindow bool, emergencyQuota, emergencyRemaining int64, normalEmpty bool, speedNormal, speedEmergency int) OpenVPNSessionDirective {
 	d := OpenVPNSessionDirective{SpeedMbps: speedNormal}
 	if !inWindow {
+		if normalEmpty {
+			d.Disconnect = true
+			d.Reason = OvpnReasonExhausted
+		}
 		return d
 	}
 	d.SpeedMbps = speedEmergency
@@ -102,12 +115,20 @@ func SessionDirective(inbound *model.Inbound, email string) OpenVPNSessionDirect
 	w, loc := ResolveEmergencyWindowForClient(email)
 	normal, emergency := ResolveOpenVPNSpeeds(inbound)
 	var quota, remaining int64
+	var normalEmpty bool
 	var inboundSvc InboundService
 	if traffic, err := inboundSvc.GetClientTrafficByEmail(email); err == nil && traffic != nil {
 		quota = traffic.EmergencyQuotaBytes
 		remaining = traffic.EmergencyRemainingBytes()
+		// The window-end cut for a configured-empty normal pool
+		// judges through the SAME predicate as the connect gate
+		// (OpenVPNNormalPoolEmpty), fed by the client's switch.
+		var clientSvc ClientService
+		if rec, err := clientSvc.GetRecordByEmail(nil, email); err == nil && rec != nil {
+			normalEmpty = OpenVPNNormalPoolEmpty(rec.EmergencyEnabled, traffic.Total)
+		}
 	}
-	return evaluateSessionDirective(w.Contains(time.Now(), loc), quota, remaining, normal, emergency)
+	return evaluateSessionDirective(w.Contains(time.Now(), loc), quota, remaining, normalEmpty, normal, emergency)
 }
 
 // OpenVPNSessionDirectiveFor is SessionDirective for a caller that

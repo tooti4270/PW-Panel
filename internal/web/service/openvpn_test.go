@@ -346,6 +346,32 @@ func TestResolveEmergencyWindowPerClientAndForce(t *testing.T) {
 	}
 }
 
+// --- Ali's live-test fix (2026-12-06): total 0 inside the emergency regime ---
+
+// The panel-wide convention reads a traffic total of 0 as
+// UNLIMITED; the emergency regime must read it as an empty normal
+// pool — but ONLY for clients whose emergency switch is on.
+func TestOpenVPNNormalPoolEmpty(t *testing.T) {
+	cases := []struct {
+		name             string
+		emergencyEnabled bool
+		total            int64
+		want             bool
+	}{
+		{"switch on, total 0: empty", true, 0, true},
+		{"switch on, negative total: empty", true, -1, true},
+		{"switch on, real quota: not empty", true, 1024, false},
+		{"switch off, total 0: panel-wide unlimited stands", false, 0, false},
+		{"switch off, real quota: not empty", false, 1024, false},
+	}
+	for _, tc := range cases {
+		if got := OpenVPNNormalPoolEmpty(tc.emergencyEnabled, tc.total); got != tc.want {
+			t.Errorf("%s: OpenVPNNormalPoolEmpty(%v, %d) = %v, want %v",
+				tc.name, tc.emergencyEnabled, tc.total, got, tc.want)
+		}
+	}
+}
+
 func TestOpenVPNDeviceLimitFor(t *testing.T) {
 	if got := OpenVPNDeviceLimitFor(nil); got != 0 {
 		t.Errorf("nil client limit = %d, want 0", got)

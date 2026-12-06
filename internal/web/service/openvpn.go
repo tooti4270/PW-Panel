@@ -693,6 +693,24 @@ func evaluateOpenVPNAuth(f openVPNAuthFacts) (bool, string) {
 	return true, ""
 }
 
+// OpenVPNNormalPoolEmpty reports whether the client's NORMAL pool
+// is empty BY CONFIGURATION for the OpenVPN emergency regime: the
+// client's emergency switch is on and its normal traffic total
+// is 0. The panel-wide convention reads a total of 0 as UNLIMITED;
+// inside Ali's emergency model that reading is wrong — a client
+// who was given no normal volume has none, so outside its
+// emergency window it has nothing to connect with (his live phone
+// test, 2026-12-06: a total-0 emergency client connected happily
+// after its window ended, at full "unlimited" speed). Clients
+// whose emergency switch is OFF keep the panel-wide convention
+// untouched, and a positive total keeps the usual usage-based
+// exhaustion judged in DecideOpenVPNAuth. The connect gate and
+// the window-edge enforcer both judge through this one predicate
+// so the two can never drift apart.
+func OpenVPNNormalPoolEmpty(emergencyEnabled bool, total int64) bool {
+	return emergencyEnabled && total <= 0
+}
+
 // OpenVPNDeviceLimitFor resolves the simultaneous-connection cap
 // that governs one client's OpenVPN sessions: the client's own
 // OpenVPNDeviceLimit when set (> 0), otherwise the client's existing
@@ -749,6 +767,14 @@ func DecideOpenVPNAuth(inboundId int, username, password string) (bool, string) 
 			f.Expired = true
 		}
 		if traffic.Total > 0 && traffic.Up+traffic.Down >= traffic.Total {
+			f.Exhausted = true
+		}
+		// Emergency regime (Ali's live-test fix, 2026-12-06): for a
+		// client whose emergency switch is on, a normal total of 0
+		// is an EMPTY normal pool, not the panel-wide "unlimited" —
+		// outside its window the gate refuses it below; inside the
+		// window the emergency pool alone governs, as before.
+		if OpenVPNNormalPoolEmpty(record.EmergencyEnabled, traffic.Total) {
 			f.Exhausted = true
 		}
 		f.EmergencyRemaining = traffic.EmergencyRemainingBytes()

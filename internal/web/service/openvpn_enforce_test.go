@@ -9,23 +9,27 @@ import (
 
 func TestEvaluateSessionDirective(t *testing.T) {
 	cases := []struct {
-		name       string
-		inWindow   bool
-		quota      int64
-		remaining  int64
-		wantSpeed  int
-		wantDrop   bool
-		wantReason string
+		name        string
+		inWindow    bool
+		quota       int64
+		remaining   int64
+		normalEmpty bool
+		wantSpeed   int
+		wantDrop    bool
+		wantReason  string
 	}{
-		{"outside window: normal speed, never dropped", false, 0, 0, 8, false, ""},
-		{"outside window with volume: normal speed", false, 100, 50, 8, false, ""},
-		{"in window with volume: emergency speed, survives", true, 100, 50, 2, false, ""},
-		{"in window, never had volume: dropped with the gate reason", true, 0, 0, 2, true, OvpnReasonEmergency},
-		{"in window, pool spent mid-window: dropped with the exhausted reason", true, 100, 0, 2, true, OvpnReasonEmergencyExhausted},
-		{"in window, negative remaining counts as spent", true, 100, -5, 2, true, OvpnReasonEmergencyExhausted},
+		{"outside window: normal speed, never dropped", false, 0, 0, false, 8, false, ""},
+		{"outside window with volume: normal speed", false, 100, 50, false, 8, false, ""},
+		{"outside window, normal pool empty by configuration: dropped with the exhausted reason", false, 100, 50, true, 8, true, OvpnReasonExhausted},
+		{"outside window, normal empty and no emergency volume: still the exhausted reason", false, 0, 0, true, 8, true, OvpnReasonExhausted},
+		{"in window with volume: emergency speed, survives", true, 100, 50, false, 2, false, ""},
+		{"in window, normal empty but emergency volume present: survives on the emergency pool", true, 100, 50, true, 2, false, ""},
+		{"in window, never had volume: dropped with the gate reason", true, 0, 0, false, 2, true, OvpnReasonEmergency},
+		{"in window, pool spent mid-window: dropped with the exhausted reason", true, 100, 0, false, 2, true, OvpnReasonEmergencyExhausted},
+		{"in window, negative remaining counts as spent", true, 100, -5, false, 2, true, OvpnReasonEmergencyExhausted},
 	}
 	for _, tc := range cases {
-		d := evaluateSessionDirective(tc.inWindow, tc.quota, tc.remaining, 8, 2)
+		d := evaluateSessionDirective(tc.inWindow, tc.quota, tc.remaining, tc.normalEmpty, 8, 2)
 		if d.SpeedMbps != tc.wantSpeed || d.Disconnect != tc.wantDrop || d.Reason != tc.wantReason {
 			t.Errorf("%s: directive = %+v, want speed=%d drop=%v reason=%q",
 				tc.name, d, tc.wantSpeed, tc.wantDrop, tc.wantReason)
