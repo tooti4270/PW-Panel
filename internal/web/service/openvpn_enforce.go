@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,11 +35,22 @@ import (
 //     agent's management poll re-sends them continuously), and the
 //     agent applies tc / the kill on the node.
 //
-// The disconnect is mandatory; delivering the Persian reason to the
-// client app on an edge kill is best-effort — the management
-// interface's plain `kill` carries no text, so KillOpenVPNSession
-// first tries the reason-carrying form and reports honestly whether
-// the reason went out with the kill.
+// The disconnect is mandatory. Delivering the Persian reason to
+// the client app on an edge kill turned out to be IMPOSSIBLE over
+// the management interface (proven on the staging rig against
+// OpenVPN 2.6.19): `client-kill <cid> <M>` accepts only a single
+// control keyword as M — free text is truncated to its first word,
+// which the client logs as an unknown control message and ignores.
+// So the edge kill uses `client-kill <cid> HALT`, which makes the
+// client exit immediately and cleanly (its log shows
+// "SIGTERM[soft,server-pushed-halt] received, process exiting"),
+// with plain `kill <cn>` as the fallback for builds without a
+// resolvable client id. The Persian reason still reaches the user
+// on the client's next connect attempt inside the window, through
+// the Phase 2 gate's AUTH_FAILED reason. KillOpenVPNSession's
+// second return value therefore reports reason delivery honestly:
+// it is false for every established-session kill on this OpenVPN
+// version, never a fabricated success.
 
 // OvpnReasonEmergencyExhausted is the mid-window edge reason: the
 // client HAD emergency volume and it ran out while connected.
@@ -138,25 +150,61 @@ var openvpnMgmtCommandRunner = func(inboundId int, command string) (string, erro
 		}
 		sb.WriteString(line)
 		trimmed := strings.TrimRight(line, "\r\n")
-		if strings.HasPrefix(trimmed, "SUCCESS") || strings.HasPrefix(trimmed, "ERROR") {
+		if trimmed == "END" || strings.HasPrefix(trimmed, "SUCCESS") || strings.HasPrefix(trimmed, "ERROR") {
 			break
 		}
 	}
 	return sb.String(), nil
 }
 
+// parseOpenVPNStatus3ClientIDs parses the management interface's
+// `status 3` reply (tab-separated, with a HEADER row naming the
+// columns) into common name -> client id — the CID `client-kill`
+// addresses. Pure.
+func parseOpenVPNStatus3ClientIDs(out string) map[string]int {
+	res := map[string]int{}
+	var cols map[string]int
+	for _, line := range strings.Split(out, "\n") {
+		parts := strings.Split(strings.TrimRight(line, "\r"), "\t")
+		if len(parts) < 2 {
+			continue
+		}
+		switch {
+		case parts[0] == "HEADER" && parts[1] == "CLIENT_LIST":
+			// The HEADER line carries an extra leading marker, so
+			// its names are indexed from parts[1:] to align with
+			// the data rows (which start at the common name).
+			cols = map[string]int{}
+			for i, name := range parts[1:] {
+				cols[name] = i
+			}
+		case parts[0] == "CLIENT_LIST" && cols != nil:
+			ci, ok1 := cols["Client ID"]
+			ni, ok2 := cols["Common Name"]
+			if ok1 && ok2 && ci < len(parts) && ni < len(parts) {
+				if id, err := strconv.Atoi(parts[ci]); err == nil {
+					res[parts[ni]] = id
+				}
+			}
+		}
+	}
+	return res
+}
+
 // KillOpenVPNSession drops one live session through the daemon's
-// management interface. When a reason is given it first attempts the
-// reason-carrying kill form (`client-kill <cn> <reason>`, understood
-// by OpenVPN builds whose management interface accepts it) and falls
-// back to the plain `kill <cn>` every build accepts. The second
-// return value reports whether the reason was accepted with the
-// kill — false means the client app shows only its generic
-// disconnect, never a fabricated message.
+// management interface: it resolves the session's client id from
+// `status 3` and sends `client-kill <cid> HALT` (immediate, clean
+// client exit), falling back to the plain `kill <cn>` every build
+// accepts. The reason is accepted for logging/symmetry with the
+// gate reasons but CANNOT be delivered to an established session —
+// see the family comment above; reasonDelivered is always false
+// here and reports exactly that.
 func KillOpenVPNSession(inboundId int, commonName, reason string) (killed bool, reasonDelivered bool) {
-	if reason != "" {
-		if out, err := openvpnMgmtCommandRunner(inboundId, "client-kill "+commonName+" "+reason); err == nil && strings.Contains(out, "SUCCESS") {
-			return true, true
+	if out, err := openvpnMgmtCommandRunner(inboundId, "status 3"); err == nil {
+		if cid, ok := parseOpenVPNStatus3ClientIDs(out)[commonName]; ok {
+			if out2, err := openvpnMgmtCommandRunner(inboundId, fmt.Sprintf("client-kill %d HALT", cid)); err == nil && strings.Contains(out2, "SUCCESS") {
+				return true, false
+			}
 		}
 	}
 	out, err := openvpnMgmtCommandRunner(inboundId, "kill "+commonName)

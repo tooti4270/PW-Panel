@@ -38,33 +38,55 @@ func TestEvaluateSessionDirective(t *testing.T) {
 
 // --- Phase 3: management kill -----------------------------------------------------
 
+// Recorded `status 3` reply (OpenVPN 2.6.19 shape): tab-separated,
+// HEADER names the columns, Client ID is NOT the Peer ID column.
+const testStatus3 = "HEADER\tCLIENT_LIST\tCommon Name\tReal Address\tVirtual Address\tVirtual IPv6 Address\tBytes Received\tBytes Sent\tConnected Since\tConnected Since (time_t)\tUsername\tClient ID\tPeer ID\tData Channel Cipher\n" +
+	"CLIENT_LIST\tuser@test\t203.0.113.7:51234\t10.80.7.2\t\t1475\t3209\t2026-12-06 09:59:00\t1796558340\tuser@test\t3\t0\tAES-256-GCM\n" +
+	"HEADER\tROUTING_TABLE\tVirtual Address\tCommon Name\tReal Address\tLast Ref\tLast Ref (time_t)\n" +
+	"ROUTING_TABLE\t10.80.7.2\tuser@test\t203.0.113.7:51234\t2026-12-06 10:00:00\t1796558400\n" +
+	"GLOBAL_STATS\tMax bcast/mcast queue length\t0\n" +
+	"END\n"
+
+func TestParseOpenVPNStatus3ClientIDs(t *testing.T) {
+	ids := parseOpenVPNStatus3ClientIDs(testStatus3)
+	if ids["user@test"] != 3 {
+		t.Fatalf("client ids = %v, want user@test -> 3 (the Client ID column, not Peer ID)", ids)
+	}
+}
+
 func TestKillOpenVPNSessionReasonForms(t *testing.T) {
 	var sent []string
 	old := openvpnMgmtCommandRunner
 	defer func() { openvpnMgmtCommandRunner = old }()
 
-	// A build that accepts the reason-carrying form: one command,
-	// reason reported delivered.
+	// The HALT path: status 3 resolves the CID, client-kill HALT
+	// drops the session. The Persian reason can NOT ride an
+	// established-session kill (see the family comment), so
+	// delivery must report false — never a fabricated success.
 	openvpnMgmtCommandRunner = func(inboundId int, command string) (string, error) {
 		sent = append(sent, command)
-		return "SUCCESS: client-kill issued", nil
+		if command == "status 3" {
+			return testStatus3, nil
+		}
+		return "SUCCESS: client-kill command succeeded", nil
 	}
 	killed, delivered := KillOpenVPNSession(7, "user@test", OvpnReasonEmergency)
-	if !killed || !delivered {
-		t.Fatalf("reason-form kill = killed %v delivered %v", killed, delivered)
+	if !killed || delivered {
+		t.Fatalf("HALT kill = killed %v delivered %v, want killed only", killed, delivered)
 	}
-	if len(sent) != 1 || !strings.HasPrefix(sent[0], "client-kill user@test ") || !strings.Contains(sent[0], OvpnReasonEmergency) {
+	if len(sent) != 2 || sent[1] != "client-kill 3 HALT" {
 		t.Fatalf("commands = %v", sent)
 	}
 
-	// A build that refuses the reason form (unknown command): the
-	// plain kill must follow, and the reason honestly reported as
-	// NOT delivered.
+	// client-kill refused (stale CID): the plain kill follows.
 	sent = nil
 	openvpnMgmtCommandRunner = func(inboundId int, command string) (string, error) {
 		sent = append(sent, command)
-		if strings.HasPrefix(command, "client-kill") {
-			return "ERROR: unknown command", nil
+		switch {
+		case command == "status 3":
+			return testStatus3, nil
+		case strings.HasPrefix(command, "client-kill"):
+			return "ERROR: client-kill command failed", nil
 		}
 		return "SUCCESS: kill = 1", nil
 	}
@@ -72,23 +94,25 @@ func TestKillOpenVPNSessionReasonForms(t *testing.T) {
 	if !killed || delivered {
 		t.Fatalf("fallback kill = killed %v delivered %v, want killed only", killed, delivered)
 	}
-	if len(sent) != 2 || sent[1] != "kill user@test" {
+	if len(sent) != 3 || sent[2] != "kill user@test" {
 		t.Fatalf("commands = %v", sent)
 	}
 
-	// No reason requested: straight to the plain kill.
+	// Unknown client (no status row): straight to the plain kill,
+	// whose refusal reports failure.
 	sent = nil
-	killed, delivered = KillOpenVPNSession(7, "user@test", "")
-	if !killed || delivered || len(sent) != 1 || sent[0] != "kill user@test" {
-		t.Fatalf("plain kill = %v %v %v", killed, delivered, sent)
-	}
-
-	// A refused plain kill reports failure.
 	openvpnMgmtCommandRunner = func(inboundId int, command string) (string, error) {
+		sent = append(sent, command)
+		if command == "status 3" {
+			return testStatus3, nil
+		}
 		return "ERROR: no such client", nil
 	}
 	killed, _ = KillOpenVPNSession(7, "ghost@test", "")
 	if killed {
 		t.Fatal("refused kill reported as killed")
+	}
+	if len(sent) != 2 || sent[1] != "kill ghost@test" {
+		t.Fatalf("commands = %v", sent)
 	}
 }

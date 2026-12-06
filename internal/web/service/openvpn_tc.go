@@ -177,7 +177,7 @@ func ovpnTCMinor(vip string) (int, bool) {
 // is idempotent, so a class whose filter was lost externally heals).
 func planOvpnTC(iface string, cur ovpnTCState, desired map[string]int) [][]string {
 	var cmds [][]string
-	want := map[int]int{}    // minor -> kbit
+	want := map[int]int{}      // minor -> kbit
 	wantIP := map[int]string{} // minor -> vip
 	for vip, mbps := range desired {
 		if mbps <= 0 {
