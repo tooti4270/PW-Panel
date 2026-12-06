@@ -30,8 +30,13 @@ func NewBotController(g *gin.RouterGroup) *BotController {
 	g.GET("/balance", b.balance)
 	g.POST("/clients", b.createClient)
 	g.POST("/clients/:email/topup", b.topup)
+	g.POST("/clients/:email/emergency-addon", b.emergencyAddon)
 	g.GET("/clients/:email", b.clientStatus)
 	g.GET("/usage", b.usage)
+	// Phase 4 admin operation: an admin key (no reseller wallet)
+	// grants emergency volume to ANY client, house money — the
+	// management-bot counterpart of the reseller add-on below.
+	g.POST("/admin/clients/:email/emergency", b.adminEmergencyGrant)
 	return b
 }
 
@@ -241,6 +246,12 @@ type botClientStatus struct {
 	LastOnline       int64  `json:"lastOnline"`
 	Comment          string `json:"comment"`
 	LimitIP          int    `json:"limitIp"`
+	// OpenVPN Phase 4: the emergency pool (bytes), read from the
+	// client's traffic row. All zero for clients without emergency
+	// volume — the fields are additive for existing bot consumers.
+	EmergencyQuotaBytes     int64 `json:"emergencyQuotaBytes"`
+	EmergencyUsedBytes      int64 `json:"emergencyUsedBytes"`
+	EmergencyRemainingBytes int64 `json:"emergencyRemainingBytes"`
 }
 
 func (b *BotController) statusData(email string) (*botClientStatus, error) {
@@ -254,10 +265,17 @@ func (b *BotController) statusData(email string) (*botClientStatus, error) {
 		inboundId = ledger.InboundId
 	}
 	var used, allTime, lastOnline int64
+	var emergencyQuota, emergencyUsed int64
 	if t, terr := b.inboundService.GetClientTrafficByEmail(email); terr == nil && t != nil {
 		used = t.Up + t.Down
 		allTime = used // v3 deviation: no separate AllTime column; cumulative Up+Down IS the lifetime counter (see docs)
 		lastOnline = t.LastOnline
+		emergencyQuota = t.EmergencyQuotaBytes
+		emergencyUsed = t.EmergencyUsedBytes
+	}
+	emergencyRemaining := emergencyQuota - emergencyUsed
+	if emergencyRemaining < 0 {
+		emergencyRemaining = 0
 	}
 	remaining := int64(0)
 	if rec.TotalGB > used {
@@ -274,6 +292,8 @@ func (b *BotController) statusData(email string) (*botClientStatus, error) {
 		TotalBytes: rec.TotalGB, UsedBytes: used, RemainingBytes: remaining, AllTimeBytes: allTime,
 		ExpiryTime: rec.ExpiryTime, SubId: rec.SubID, SubscriptionLink: b.subscriptionLink(rec.Email, rec.SubID),
 		Online: online, LastOnline: lastOnline, Comment: rec.Comment, LimitIP: rec.LimitIP,
+		EmergencyQuotaBytes: emergencyQuota, EmergencyUsedBytes: emergencyUsed,
+		EmergencyRemainingBytes: emergencyRemaining,
 	}, nil
 }
 
@@ -315,6 +335,14 @@ type botCreateReq struct {
 	SpeedLimitDown *int    `json:"speedLimitDown"`
 	SpeedLimitUp   *int    `json:"speedLimitUp"`
 	Flow           string  `json:"flow"`
+	// OpenVPN Phase 4: the plan's emergency volume, sold alongside
+	// the normal volume ("X GB normal + Y GB emergency"). Bytes win
+	// over GB, exactly like totalBytes/totalGB. Charged through the
+	// same Quote as the normal volume and granted on the client's
+	// traffic row. With a templateId, the template's emergencyBytes
+	// replaces these (template shape wins, as for totalGB).
+	EmergencyGB    float64 `json:"emergencyGB"`
+	EmergencyBytes int64   `json:"emergencyBytes"`
 }
 
 func (b *BotController) createClient(c *gin.Context) {
@@ -336,7 +364,11 @@ func (b *BotController) createClient(c *gin.Context) {
 	if totalBytes == 0 && req.TotalGB != 0 {
 		totalBytes = int64(req.TotalGB * botGB)
 	}
-	if totalBytes < 0 || req.ExpireDays < 0 || req.ExpiryTime < 0 {
+	emergencyBytes := req.EmergencyBytes
+	if emergencyBytes == 0 && req.EmergencyGB != 0 {
+		emergencyBytes = int64(req.EmergencyGB * botGB)
+	}
+	if totalBytes < 0 || emergencyBytes < 0 || req.ExpireDays < 0 || req.ExpiryTime < 0 {
 		botFail(c, 400, "VALIDATION", "amounts must not be negative")
 		return
 	}
@@ -366,6 +398,7 @@ func (b *BotController) createClient(c *gin.Context) {
 	cl := model.Client{
 		Email: req.Email, TotalGB: totalBytes, ExpiryTime: expiry, Enable: true,
 		Comment: req.Comment, Flow: req.Flow, TemplateId: req.TemplateId,
+		EmergencyQuotaBytes: emergencyBytes,
 	}
 	if req.LimitIP != nil {
 		cl.LimitIP = *req.LimitIP
@@ -480,6 +513,159 @@ func (b *BotController) topup(c *gin.Context) {
 	}
 	if needRestart {
 		b.xrayService.SetToNeedRestart()
+	}
+	notifyClientsChanged()
+	st, err := b.statusData(email)
+	if err != nil {
+		botErr(c, err)
+		return
+	}
+	botOK(c, 200, st)
+}
+
+// --- emergency add-on (Phase 4) ---
+
+type botEmergencyAddonReq struct {
+	AddGB          float64 `json:"addGB"`
+	AddBytes       int64   `json:"addBytes"`
+	IdempotencyKey string  `json:"idempotencyKey"`
+}
+
+// emergencyAddon buys additional emergency volume for one of the
+// caller's own clients. It mirrors topup exactly — ownership first,
+// the wallet charged through the Quote/ChargeTicket seam, the charge
+// rolled back when the grant fails — with one addition: a caller
+// supplied idempotencyKey makes a duplicate submission (a retried
+// Telegram callback, a resent request) answer with the current
+// status instead of granting or charging twice. The key is recorded
+// in the reseller ledger (ResellerTransaction "emergency_addon"), so
+// duplicate detection uses the API's own audit store.
+func (b *BotController) emergencyAddon(c *gin.Context) {
+	user := b.botCaller(c)
+	if user == nil {
+		return
+	}
+	email := c.Param("email")
+	owns, err := resellerSvc.OwnsClientEmail(email, user.Id)
+	if err != nil {
+		botErr(c, err)
+		return
+	}
+	if !owns {
+		botFail(c, 404, "NOT_FOUND", "not found")
+		return
+	}
+	var req botEmergencyAddonReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		botFail(c, 400, "VALIDATION", "request body must be valid JSON")
+		return
+	}
+	addBytes := req.AddBytes
+	if addBytes == 0 && req.AddGB != 0 {
+		addBytes = int64(req.AddGB * botGB)
+	}
+	if addBytes < 0 {
+		botFail(c, 400, "VALIDATION", "an add-on cannot deduct")
+		return
+	}
+	if addBytes == 0 {
+		botFail(c, 400, "VALIDATION", "addGB (or addBytes) is required")
+		return
+	}
+	req.IdempotencyKey = strings.TrimSpace(req.IdempotencyKey)
+	if req.IdempotencyKey != "" {
+		granted, gerr := resellerSvc.EmergencyAddonGranted(user.Id, email, req.IdempotencyKey)
+		if gerr != nil {
+			botErr(c, gerr)
+			return
+		}
+		if granted {
+			// Duplicate submission: no grant, no charge — the
+			// current status is the answer, exactly as the first
+			// call returned it.
+			st, serr := b.statusData(email)
+			if serr != nil {
+				botErr(c, serr)
+				return
+			}
+			botOK(c, 200, st)
+			return
+		}
+	}
+	ticket, terr := resellerSvc.PrepareEmergencyAddon(user, email, addBytes)
+	if terr != nil {
+		botErr(c, terr)
+		return
+	}
+	if _, gerr := service.AddEmergencyQuota(email, addBytes); gerr != nil {
+		_ = resellerSvc.Rollback(ticket)
+		botErr(c, gerr)
+		return
+	}
+	if rerr := resellerSvc.RecordEmergencyAddon(user.Id, email, addBytes, req.IdempotencyKey); rerr != nil {
+		// The grant landed and was paid for; the audit row is
+		// best-effort from here (a missing row only weakens future
+		// duplicate detection for this key, it never double-grants
+		// on its own).
+		logger.Warning("bot api: emergency add-on granted but not recorded: ", rerr)
+	}
+	notifyClientsChanged()
+	st, err := b.statusData(email)
+	if err != nil {
+		botErr(c, err)
+		return
+	}
+	botOK(c, 200, st)
+}
+
+// --- admin emergency grant (Phase 4) ---
+
+type botAdminEmergencyReq struct {
+	AddGB    float64 `json:"addGB"`
+	AddBytes int64   `json:"addBytes"`
+}
+
+// adminEmergencyGrant is the management-side counterpart of the
+// add-on: an ADMIN actor (a personal key whose owner is not a
+// reseller and holds the client-edit permission) adds emergency
+// volume to ANY client. House money — no wallet, no ticket — exactly
+// like an admin raising TotalGB in the panel. A reseller key gets
+// FORBIDDEN: resellers buy through the add-on above.
+func (b *BotController) adminEmergencyGrant(c *gin.Context) {
+	user := actorOf(c)
+	if user == nil {
+		botFail(c, 401, "UNAUTHORIZED", "a valid personal API key is required")
+		return
+	}
+	if user.IsReseller || !user.Can(model.PermEditClient) {
+		botFail(c, 403, "FORBIDDEN", "this operation requires an admin account")
+		return
+	}
+	email := c.Param("email")
+	if _, err := b.clientService.GetRecordByEmail(nil, email); err != nil {
+		botFail(c, 404, "NOT_FOUND", "not found")
+		return
+	}
+	var req botAdminEmergencyReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		botFail(c, 400, "VALIDATION", "request body must be valid JSON")
+		return
+	}
+	addBytes := req.AddBytes
+	if addBytes == 0 && req.AddGB != 0 {
+		addBytes = int64(req.AddGB * botGB)
+	}
+	if addBytes < 0 {
+		botFail(c, 400, "VALIDATION", "a grant cannot deduct")
+		return
+	}
+	if addBytes == 0 {
+		botFail(c, 400, "VALIDATION", "addGB (or addBytes) is required")
+		return
+	}
+	if _, err := service.AddEmergencyQuota(email, addBytes); err != nil {
+		botErr(c, err)
+		return
 	}
 	notifyClientsChanged()
 	st, err := b.statusData(email)

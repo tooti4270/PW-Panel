@@ -134,6 +134,8 @@ Request body (JSON):
 | `expireDays` | int | Lifetime in days from now. |
 | `expiryTime` | int | Absolute expiry, **unix milliseconds** (the panel's convention); wins over `expireDays`. Omit both for no expiry — but note a reseller with a days-per-GB rule gets the derived expiry regardless, exactly as in the panel. |
 | `templateId` | int | Optional account template. The template's volume/duration replace `totalGB`/`expireDays`, as in the panel. Template-only resellers must send one. |
+| `emergencyGB` | number | **OpenVPN plans (Phase 4).** Emergency-pool volume in gigabytes, sold alongside the normal volume ("X GB normal + Y GB emergency"). Charged through the same wallet Quote as the normal volume (combined charge, silo coefficient included) and granted on the client's emergency pool. |
+| `emergencyBytes` | int | The same emergency volume in raw bytes; wins over `emergencyGB` when both are sent. With a `templateId`, the template's `emergencyBytes` replaces both, exactly as its volume replaces `totalGB`. |
 | `comment` | string | Optional note stored on the account. |
 | `limitIp` | int | Optional IP limit (the panel's `limitIp` field); subject to the reseller's IP cap. |
 | `speedLimitDown` / `speedLimitUp` | int | Optional per-account speed overrides in KB/s; subject to the reseller's speed cap. |
@@ -206,6 +208,38 @@ curl -X POST https://panel.example.com/panel/api/bot/v1/clients/customer-42/topu
 Response: `200` with the account's new status object (same shape as
 `GET /clients/:email` below).
 
+### POST /clients/:email/emergency-addon
+
+Buy additional **emergency volume** for one of the caller's own
+accounts (OpenVPN Phase 4) — the emergency counterpart of a topup,
+through the same Quote/ChargeTicket seam: the wallet is charged
+exactly the add-on bytes (silo coefficient included), min-add rules
+apply, and a refusal charges nothing. The grant increases the
+account's `emergencyQuotaBytes` by exactly the bought amount.
+
+Request body (JSON):
+
+| Field | Type | Notes |
+|---|---|---|
+| `addGB` | number | Emergency traffic to add, in gigabytes (fractions allowed). |
+| `addBytes` | int | The same in raw bytes; wins over `addGB`. |
+| `idempotencyKey` | string | Optional caller key making the purchase duplicate-safe: a repeat submission with the same key for the same account answers `200` with the current status and neither grants nor charges again. The key is recorded in the reseller ledger. Without a key, a repeated request is a second purchase (the same posture as a repeated topup). |
+
+Response: `200` with the account's new status object (same shape as
+`GET /clients/:email` below), its `emergencyQuotaBytes` increased by
+the add-on amount.
+
+### POST /admin/clients/:email/emergency
+
+The management-side grant: an **admin** personal key (owner is not a
+reseller and holds the client-edit permission) adds emergency volume
+to **any** account, house money — no wallet is charged, exactly like
+an admin raising a quota in the panel. A reseller key gets
+`403 FORBIDDEN` (resellers buy through the add-on above).
+
+Request body: `addGB` / `addBytes`, same conventions as the add-on.
+Response: `200` with the account's status object.
+
 ### GET /clients/:email
 
 One account's status. Owner-scoped: an account the caller did not create is
@@ -242,6 +276,13 @@ curl https://panel.example.com/panel/api/bot/v1/clients/customer-42 \
 `usedBytes` is up+down since the last traffic reset; `allTimeBytes` is the
 lifetime figure the wallet's refund arithmetic uses. `online` reflects the
 core's current online list; `lastOnline` is unix milliseconds (0 = never).
+
+Every client status object (create response, topup, add-on, admin
+grant, this GET) also carries the **emergency pool** in bytes —
+`emergencyQuotaBytes`, `emergencyUsedBytes`,
+`emergencyRemainingBytes` — read from the client's traffic row. All
+three are `0` for accounts with no emergency volume; the fields are
+purely additive for existing consumers.
 
 ### GET /usage
 
