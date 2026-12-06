@@ -113,6 +113,12 @@ type AllSetting struct {
 	NodeDownThreshold     int `json:"nodeDownThreshold" form:"nodeDownThreshold" validate:"gte=1,lte=100"`
 
 	TimeLocation    string `json:"timeLocation" form:"timeLocation"`
+	// OpenVPN emergency window (Phase 2): panel-global default daily
+	// window "HH:MM" in the panel time zone (TimeLocation). Both
+	// empty = no emergency regime. An OpenVPN inbound may override
+	// the pair in its own settings.
+	OpenvpnEmergencyWindowStart string `json:"openvpnEmergencyWindowStart" form:"openvpnEmergencyWindowStart"`
+	OpenvpnEmergencyWindowEnd   string `json:"openvpnEmergencyWindowEnd" form:"openvpnEmergencyWindowEnd"`
 	TwoFactorEnable bool   `json:"twoFactorEnable" form:"twoFactorEnable"`
 	TwoFactorToken  string `json:"twoFactorToken" form:"twoFactorToken"`
 

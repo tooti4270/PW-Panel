@@ -28,4 +28,34 @@ type ClientTraffic struct {
 	ResetCount   int   `json:"resetCount" form:"resetCount" gorm:"default:0" example:"0"`
 	LastOnline   int64 `json:"lastOnline" form:"lastOnline" gorm:"default:0" example:"1735680000000"`
 	LastSubFetch int64 `json:"lastSubFetch" form:"lastSubFetch" gorm:"default:0" example:"1735680000000"`
+	// Emergency pool (OpenVPN Phase 2): a second, independent volume
+	// pool that only OpenVPN-attached usage can draw from, and only
+	// inside the emergency window (see service.EmergencyWindow). For
+	// every other protocol the pair stays zero and nothing reads it.
+	// EmergencyQuotaBytes is the granted emergency volume;
+	// EmergencyUsedBytes is what the window-time accounting has
+	// charged against it. The remaining balance does NOT survive
+	// subscription expiry/reset/renewal — those flows burn it (the
+	// used counter is raised to the quota), see zeroClientTraffics.
+	EmergencyQuotaBytes int64 `json:"emergencyQuotaBytes" form:"emergencyQuotaBytes" gorm:"default:0" example:"1073741824"`
+	EmergencyUsedBytes  int64 `json:"emergencyUsedBytes" form:"emergencyUsedBytes" gorm:"default:0" example:"0"`
+	// EmergencyUp / EmergencyDown are TRANSIENT fold inputs, never
+	// stored on this row: a daemon traffic delta's emergency-window
+	// share, produced by the OpenVPN lanes' time-split and consumed
+	// by addClientTraffic, which adds their sum to EmergencyUsedBytes
+	// instead of the normal Up/Down counters.
+	EmergencyUp   int64 `json:"-" gorm:"-"`
+	EmergencyDown int64 `json:"-" gorm:"-"`
+}
+
+// EmergencyRemainingBytes is the spendable emergency balance: quota
+// minus used, floored at zero (a burned or over-drawn pool reads 0).
+func (t *ClientTraffic) EmergencyRemainingBytes() int64 {
+	if t == nil {
+		return 0
+	}
+	if r := t.EmergencyQuotaBytes - t.EmergencyUsedBytes; r > 0 {
+		return r
+	}
+	return 0
 }

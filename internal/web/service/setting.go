@@ -103,6 +103,10 @@ var defaultValueMap = map[string]string{
 	"subExpiredTemplate":          DefaultSubExpiredTemplate,
 	"subTrafficDepletedTemplate":  DefaultSubTrafficDepletedTemplate,
 	"timeLocation":                "Local",
+	// OpenVPN emergency window, panel-global default (Phase 2):
+	// "HH:MM" bounds in the panel time zone; both empty = unset.
+	"openvpnEmergencyWindowStart": "",
+	"openvpnEmergencyWindowEnd":   "",
 	"tgBotEnable":                 "false",
 	"tgBotToken":                  "",
 	"tgBotProxy":                  "",
