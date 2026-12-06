@@ -41,7 +41,10 @@ func TestBuildRuntimeInboundForAPI_InjectsFallbacks(t *testing.T) {
 		t.Fatalf("runtime settings not valid json: %v", err)
 	}
 	fallbacks, ok := settings["fallbacks"].([]any)
-	if !ok || len(fallbacks) != 1 {
+	// §10: beside the operator's fallback, the runtime settings carry
+	// the ingress-decoy catch-all LAST (the seeded fallback is
+	// path-scoped, so unmatched traffic still needs the default).
+	if !ok || len(fallbacks) != 2 {
 		t.Fatalf("runtime settings must carry the fallback, got: %s", runtimeIb.Settings)
 	}
 	if !strings.Contains(runtimeIb.Settings, `"dest"`) || !strings.Contains(runtimeIb.Settings, "8081") {
