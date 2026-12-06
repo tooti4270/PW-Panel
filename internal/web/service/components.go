@@ -388,11 +388,15 @@ func ComponentDependents(name string) []*model.Inbound {
 
 // --- install / remove runs ----------------------------------------------------
 
-// ComponentStep is one step of a component install/remove run.
+// ComponentStep is one step of a component install/remove run. Warn
+// and Log carry the fork console's extra row states; component runs
+// do not produce them, but the shared console type stays one shape.
 type ComponentStep struct {
 	Name string `json:"name"`
 	OK   bool   `json:"ok"`
+	Warn bool   `json:"warn,omitempty"`
 	Msg  string `json:"msg"`
+	Log  string `json:"log,omitempty"`
 }
 
 var componentRun struct {
