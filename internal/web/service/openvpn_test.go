@@ -36,6 +36,7 @@ func TestRenderOpenVPNFiles(t *testing.T) {
 	conf := string(files["server.conf"])
 	for _, want := range []string{
 		"port 1194", "proto udp", "dev tun", "duplicate-cn",
+		"verify-client-cert none", "username-as-common-name",
 		"auth-user-pass-verify /srv/ovpn/auth.sh via-env",
 		"client-connect /srv/ovpn/connect.sh",
 		"client-disconnect /srv/ovpn/disconnect.sh",

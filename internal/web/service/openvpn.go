@@ -362,6 +362,15 @@ func renderOpenVPNFiles(inbound *model.Inbound, dir string, hookURL string, mat 
 	// sessions — the CAP (enforced at auth time by the panel) is what
 	// limits them, not the certificate name.
 	conf.WriteString("duplicate-cn\n")
+	// Username/password is the ONLY client credential: no client
+	// certificates exist in this lane. verify-client-cert none is
+	// the OpenVPN >= 2.5 spelling (client-cert-not-required is gone
+	// in 2.6); without it the TLS handshake stalls waiting for a
+	// client cert that never comes. username-as-common-name makes
+	// the authenticated username the session's common name, which is
+	// what the hooks and the management status key sessions by.
+	conf.WriteString("verify-client-cert none\n")
+	conf.WriteString("username-as-common-name\n")
 	conf.WriteString("script-security 2\n")
 	fmt.Fprintf(&conf, "auth-user-pass-verify %s via-env\n", join("auth.sh"))
 	fmt.Fprintf(&conf, "client-connect %s\n", join("connect.sh"))
@@ -923,15 +932,12 @@ var openvpnMgmtStatusRunner = func(inboundId int) ([]mgmtClientStatus, error) {
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
 	r := bufio.NewReader(conn)
-	// Greeting line(s) start with ">INFO:".
-	for {
-		line, err := r.ReadString('\n')
-		if err != nil {
-			return nil, err
-		}
-		if !strings.HasPrefix(line, ">") {
-			break
-		}
+	// Exactly one greeting line (">INFO:...") precedes the command
+	// channel; nothing else arrives until a command is sent, so read
+	// one line only — waiting for a non-">" line here would block
+	// until the deadline on every poll.
+	if _, err := r.ReadString('\n'); err != nil {
+		return nil, err
 	}
 	if _, err := fmt.Fprintf(conn, "status\n"); err != nil {
 		return nil, err
