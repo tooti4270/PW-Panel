@@ -801,7 +801,11 @@ func (s *ClientService) UpdateInboundClient(inboundSvc *InboundService, data *mo
 
 	newClientId := ""
 	switch oldInbound.Protocol {
-	case "trojan", "masque":
+	case "trojan", "masque", "openvpn":
+		// OpenVPN's credential is the panel password (Phase 1), so —
+		// like trojan/masque — the password is the client identity
+		// here. Without this case every OpenVPN client edit failed
+		// with "empty client ID" (its ID field is always empty).
 		newClientId = clients[0].Password
 	case "shadowsocks":
 		newClientId = clients[0].Email
