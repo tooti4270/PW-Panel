@@ -68,6 +68,9 @@ func newHostGroup(h *model.Host, groupId string) *entity.HostGroup {
 		RandomCount:            h.RandomCount,
 		RotationMode:           h.RotationMode,
 		RotationTTLMinutes:     h.RotationTTLMinutes,
+		ClashTemplate:          h.ClashTemplate,
+		SingboxTemplate:        h.SingboxTemplate,
+		JsonTemplate:           h.JsonTemplate,
 	}
 }
 
@@ -181,6 +184,9 @@ func buildHostRows(groupId string, req *entity.HostGroup) []*model.Host {
 				RandomCount:            clampRandomCount(req.RandomCount),
 				RotationMode:           req.RotationMode,
 				RotationTTLMinutes:     req.RotationTTLMinutes,
+				ClashTemplate:          req.ClashTemplate,
+				SingboxTemplate:        req.SingboxTemplate,
+				JsonTemplate:           req.JsonTemplate,
 			})
 		}
 	}

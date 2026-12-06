@@ -84,6 +84,17 @@ export const InboundDbFieldsSchema = z.object({
   subSortIndex: z.number().int().default(1),
   excludeFromSub: z.boolean().default(false),
   disableFlow: z.boolean().default(false),
+  // §10 traffic weighting + inbound speed-limit defaults (DB columns,
+  // not xray config). Coefficient 0.01–100, default 1 = no weighting.
+  coefficient: z.number().min(0).max(100).default(1),
+  trafficMultiplierEnable: z.boolean().default(false),
+  trafficMultiplierAfter: z.number().int().min(0).default(0),
+  trafficMultiplier: z.number().min(0).default(0),
+  speedLimitEnable: z.boolean().default(false),
+  speedLimitSeparate: z.boolean().default(false),
+  speedLimitDown: z.number().int().min(0).default(0),
+  speedLimitUp: z.number().int().min(0).default(0),
+  speedLimitAfter: z.number().int().min(0).default(0),
 });
 export type InboundDbFields = z.infer<typeof InboundDbFieldsSchema>;
 

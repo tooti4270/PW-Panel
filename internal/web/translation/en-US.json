@@ -136,7 +136,8 @@
     "admins": "Admins",
     "resellers": "Resellers",
     "inboundGroups": "Inbound Groups",
-    "sponsorsManage": "Manage Sponsors"
+    "sponsorsManage": "Manage Sponsors",
+    "guide": "Guide"
   },
   "pages": {
     "login": {
@@ -850,6 +851,42 @@
           "switchFailed": "Could not switch: the target failed the check or the real REALITY test",
           "switched": "Switched to {target}"
         }
+      },
+      "extras": {
+        "title": "Traffic weighting, speed limit & exit",
+        "preset": "Preset",
+        "presetPlaceholder": "Pre-fill the form from a preset…",
+        "presetApplied": "Preset applied — review and press Create",
+        "presetInvalid": "That preset could not be read",
+        "coefficient": "Traffic coefficient",
+        "coefficientHelp": "Every byte on this inbound counts this many times (0.01–100). Applied first, before the threshold multiplier; the node multiplier and reseller silo coefficients compose on top, each exactly once.",
+        "thresholdEnable": "Threshold multiplier",
+        "thresholdAfter": "Multiply after (bytes)",
+        "thresholdMultiplier": "Multiplier past the threshold",
+        "speedEnable": "Speed limit (inbound default)",
+        "speedDown": "Download limit (KB/s)",
+        "speedSeparate": "Separate upload limit",
+        "speedUp": "Upload limit (KB/s)",
+        "speedAfter": "Limit after (bytes used)",
+        "exitVia": "Exit via",
+        "exitViaHelp": "Route everything on this inbound out through one outbound of the Xray template. Applied immediately; empty = default routing.",
+        "exitViaDefault": "Default routing",
+        "bindingSaved": "Exit-via binding saved — Xray will restart"
+      },
+      "sidecar": {
+        "handshakeServer": "Handshake server (camouflage origin)",
+        "handshakePort": "Handshake port",
+        "handshakePassword": "Handshake password (v3)",
+        "detourMethod": "Detour Shadowsocks method",
+        "detourPassword": "Detour server password",
+        "psk": "PSK (shared secret)",
+        "obfsMode": "Obfs mode",
+        "obfsNone": "None",
+        "transport": "Transport",
+        "hostname": "TLS hostname",
+        "hostnameHelp": "The SNI and certificate name. Empty derives it from the listen address, else localhost.",
+        "anytlsTlsNote": "AnyTLS rides the sing-box engine. Set the TLS certificate on the Stream/Security tab; client passwords are per-account.",
+        "naiveTlsNote": "Naive requires TLS — set the certificate on the Stream/Security tab; client passwords are per-account."
       }
     },
     "clients": {
@@ -1271,7 +1308,14 @@
         "tags": "Tags",
         "nodeGuids": "Nodes",
         "excludeFromSubTypes": "Exclude from formats",
-        "inheritAddress": "Inherits"
+        "inheritAddress": "Inherits",
+        "rotationMode": "Rotation mode",
+        "rotationRandom": "Random (fresh pick per response)",
+        "rotationSticky": "Sticky (stable per client, TTL-bucketed)",
+        "rotationTtlMinutes": "Rotation TTL (minutes)",
+        "clashTemplate": "Clash template pin",
+        "singboxTemplate": "sing-box template pin",
+        "jsonTemplate": "JSON template pin"
       },
       "hints": {
         "address": "Leave blank to inherit the inbound's own address.",
@@ -1282,7 +1326,9 @@
         "allowInsecure": "Skip TLS certificate verification (allowInsecure / skip-cert-verify).",
         "vlessRoute": "Single VLESS route value (0-65535) baked into the UUID, e.g. 443. Leave blank for none.",
         "mihomoX25519": "Mihomo only: use a plain X25519 REALITY hello without ML-KEM (support-x25519mlkem768: false). For servers on Xray-core older than 26.9.8, which do not require ML-KEM.",
-        "remark": "A plain label for this host. Insert {{HOST}} in the Remark Template to include it in configuration names."
+        "remark": "A plain label for this host. Insert {{HOST}} in the Remark Template to include it in configuration names.",
+        "rotationMode": "Comma-separated pools in Address/SNI/Host header rotate per response: random picks fresh, sticky keeps one client on the same pick for the TTL.",
+        "templatePin": "Whole-document template pinned to this host: when a subscription is delivered through this host alone, the pin wins over the global per-format template."
       },
       "remarkVars": {
         "title": "Template Variables",
@@ -2915,6 +2961,63 @@
       "group": "Group",
       "actions": "Actions",
       "done": "Done"
+    },
+    "guide": {
+      "title": "Reseller System Guide",
+      "intro": "This guide explains, in plain words, how the panel's reseller system works. Think of yourself as the wholesaler, resellers as shopkeepers, and accounts as the goods they sell; a reseller's balance is the volume they take from you and sell on to their own customers.",
+      "hBalance": "Resellers and Balance",
+      "hCaps": "Caps and Automatic Cutoff",
+      "hSales": "Templates and Selling",
+      "hSub": "Sub-Resellers",
+      "hBot": "Bots and Keys",
+      "hReports": "Reports and Statistics",
+      "hCore": "Xray Core Version",
+      "i1Title": "Customer Cap",
+      "i1Body": "You decide how many accounts each reseller may sell at most — say 50. If they try to create more, the panel refuses.",
+      "i2Title": "Per-Account Volume Cap",
+      "i2Body": "No account can be created larger than the cap the admin set, so a reseller cannot pull one oversized account out of their balance.",
+      "i3Title": "Reseller Expiry Date",
+      "i3Body": "Each reseller's dealership is valid until a set date, like a lease. When the date arrives, the dealership ends.",
+      "i4Title": "Automatic Cutoff",
+      "i4Body": "When a reseller's volume or time runs out, they and all their customers are cut off automatically — no manual chasing. Top them up or extend them and everything comes back on its own.",
+      "i5Title": "History",
+      "i5Body": "Every top-up and every change (such as editing caps) is recorded and can be reviewed; if there is ever a dispute, the record is there.",
+      "i6Title": "Usage Report",
+      "i6Body": "Each reseller's usage is shown per day and per inbound, so it is clear how much was used and sold each day.",
+      "i7Title": "Own Domain",
+      "i7Body": "The subscription links of a reseller's customers can be generated under the reseller's own domain instead of yours. The domain just has to point at this panel for the links to open.",
+      "i8Title": "Reseller Name and Support",
+      "i8Body": "When a customer opens their subscription page, they see their own reseller's name and support link — not yours.",
+      "i9Title": "Ready-Made Templates",
+      "i9Body": "The admin defines ready-made packages (set volume, duration and inbounds), such as “10 GB, one month”. A reseller restricted to templates sells only those and cannot invent their own volume or duration.",
+      "i10Title": "Low-Balance Warning",
+      "i10Body": "When a reseller's balance gets close to zero, the admin who created them is notified — before their customers get cut off.",
+      "i11Title": "Resellers' Customers Stay Hidden",
+      "i11Body": "In the admin's account list, resellers' customers are hidden by default so the list stays clean. Use the “Show resellers' clients” switch, or a reseller's “View customers” button, to see them.",
+      "i12Title": "Custom Access Levels",
+      "i12Body": "Permission profiles let each admin have exactly the permissions they need — for example, one admin may create accounts but not delete them. There is also an “own only” mode, where an admin sees just their own customers, and an “all” mode, where they see everyone's.",
+      "i13Title": "Separate Balance per Inbound (Silo) and Coefficient",
+      "i13Body": "Instead of one shared bag, each inbound gets its own pocket — say 100 GB for one server and 50 GB for another. A pricier inbound can carry a coefficient: with coefficient 2, a customer buying 10 GB costs the reseller 20 GB of balance.",
+      "i14Title": "API Keys",
+      "i14Body": "Instead of the panel password, apps and bots get their own separate key. Revoke the key whenever you like and your password stays untouched. A key's access is exactly its owner's — never more.",
+      "i15Title": "Sales-Bot API",
+      "i15Body": "A Telegram sales bot connects to the panel with an API key: it checks balance, creates accounts, tops up, and delivers subscription links. Its technical guide lives in docs/reseller-bot-api.md.",
+      "i16Title": "Sub-Resellers",
+      "i16Body": "A reseller can grant a dealership to someone else out of their own balance. The sub-reseller spends from the reseller's pocket, not yours — and there is only one level: a sub-reseller cannot create sub-resellers.",
+      "i17Title": "Speed and Device Caps",
+      "i17Body": "A reseller cannot create an account faster than the speed cap you set, nor allow more than the set number of devices (IPs) on one account.",
+      "i18Title": "Pricing and Money",
+      "i18Body": "Alongside gigabytes, you can set a price per gigabyte — say 5,000 per GB. The panel then shows how much each reseller sold and how much money they made. The currency is set in the panel's general settings.",
+      "i19Title": "Delete Credit",
+      "i19Body": "If a customer deletes an account early with little usage (say it was created by mistake), the full volume returns to the reseller, up to the credit limit you set. Whatever was already consumed does not come back.",
+      "i20Title": "Reseller Sales Dashboard",
+      "i20Body": "Each reseller has a statistics page: today's and this month's sales, active customer count, usage and remaining balance. The admin who created them sees the same page for them.",
+      "i21Title": "Switching the Core Version",
+      "i21Body": "The panel's engine (Xray) ships in two versions: the new 26.11.9 and the previous stable 26.4.17. If the new one ever misbehaves for you, open a terminal, run pw-panel and choose “Switch Xray Core”: the panel restarts on the older engine, and you can switch back the same way whenever you like. Only this server's engine changes — your nodes keep their own.",
+      "i22Title": "MASQUE on the Old Core",
+      "i22Body": "The old core predates MASQUE, so while it is active, MASQUE inbounds on this server pause: they stay saved with all their accounts and come back on their own when you return to the new core. Everything else — and every MASQUE inbound on a node — keeps working as usual.",
+      "i23Title": "Naive Certificates",
+      "i23Body": "For Naive inbounds, the certificate must list the server name in its SANs and be valid for less than about 200 days — the sing-box (Cronet) client rejects certificates without a SAN or with very long validity. If your certificate is self-signed, the panel pins it in the subscription automatically, so clients trust it without any extra step."
     }
   },
   "tgbot": {

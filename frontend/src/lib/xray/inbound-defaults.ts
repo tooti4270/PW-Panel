@@ -21,6 +21,14 @@ import type { TunnelInboundSettings } from '@/schemas/protocols/inbound/tunnel';
 import type { VlessClient, VlessInboundSettings } from '@/schemas/protocols/inbound/vless';
 import type { VmessClient, VmessInboundSettings } from '@/schemas/protocols/inbound/vmess';
 import type { WireguardInboundSettings } from '@/schemas/protocols/inbound/wireguard';
+import type {
+  AnytlsInboundSettings,
+  MieruInboundSettings,
+  NaiveInboundSettings,
+  ShadowtlsInboundSettings,
+  SnellInboundSettings,
+  TrusttunnelInboundSettings,
+} from '@/schemas/protocols/inbound/sidecar';
 
 // Plain-object factories for protocol clients. Each returns a Zod-parsable
 // object matching the wire shape. Random fields (id, password, auth,
@@ -347,6 +355,39 @@ export function createDefaultMasqueInboundSettings(): MasqueInboundSettings {
   return { clients: [], address: [...MASQUE_DEFAULT_ADDRESS_POOL] };
 }
 
+// §10: the §4/§5 sidecar + daemon protocols' factory defaults — exactly
+// the settings shapes the backend renderers consume.
+export function createDefaultShadowtlsInboundSettings(): ShadowtlsInboundSettings {
+  return {
+    handshakeServer: 'www.microsoft.com',
+    handshakePort: 443,
+    handshakePassword: '',
+    method: '2022-blake3-aes-128-gcm',
+    detourPassword: '',
+    clients: [],
+  };
+}
+
+export function createDefaultSnellInboundSettings(): SnellInboundSettings {
+  return { psk: '', obfsMode: '', clients: [] };
+}
+
+export function createDefaultMieruInboundSettings(): MieruInboundSettings {
+  return { transport: 'tcp', clients: [] };
+}
+
+export function createDefaultTrusttunnelInboundSettings(): TrusttunnelInboundSettings {
+  return { hostname: '', clients: [] };
+}
+
+export function createDefaultAnytlsInboundSettings(): AnytlsInboundSettings {
+  return { paddingScheme: [], clients: [] };
+}
+
+export function createDefaultNaiveInboundSettings(): NaiveInboundSettings {
+  return { clients: [] };
+}
+
 export function createDefaultTuicInboundSettings(): TuicInboundSettings {
   return {
     server: {
@@ -385,7 +426,13 @@ export type AnyInboundSettings =
   | MtprotoInboundSettings
   | AmneziawgInboundSettings
   | TuicInboundSettings
-  | MasqueInboundSettings;
+  | MasqueInboundSettings
+  | ShadowtlsInboundSettings
+  | SnellInboundSettings
+  | MieruInboundSettings
+  | TrusttunnelInboundSettings
+  | AnytlsInboundSettings
+  | NaiveInboundSettings;
 
 export function createDefaultInboundSettings(protocol: string): AnyInboundSettings | null {
   switch (protocol) {
@@ -417,6 +464,18 @@ export function createDefaultInboundSettings(protocol: string): AnyInboundSettin
       return createDefaultTuicInboundSettings();
     case 'masque':
       return createDefaultMasqueInboundSettings();
+    case 'shadowtls':
+      return createDefaultShadowtlsInboundSettings();
+    case 'snell':
+      return createDefaultSnellInboundSettings();
+    case 'mieru':
+      return createDefaultMieruInboundSettings();
+    case 'trusttunnel':
+      return createDefaultTrusttunnelInboundSettings();
+    case 'anytls':
+      return createDefaultAnytlsInboundSettings();
+    case 'naive':
+      return createDefaultNaiveInboundSettings();
     default:
       return null;
   }

@@ -70,6 +70,12 @@ export const HostFormSchema = z.object({
   mihomoX25519: z.boolean().default(false),
   shuffleHost: z.boolean().default(false),
   randomCount: z.number().int().min(1).max(100).default(1),
+  // §6 rotation pools + §10 per-host template pins.
+  rotationMode: z.enum(['', 'random', 'sticky']).default(''),
+  rotationTtlMinutes: z.number().int().min(0).default(0),
+  clashTemplate: z.string().default(''),
+  singboxTemplate: z.string().default(''),
+  jsonTemplate: z.string().default(''),
 });
 export type HostFormValues = z.infer<typeof HostFormSchema>;
 
@@ -113,6 +119,11 @@ export const HostRecordSchema = z
     mihomoX25519: z.boolean().optional(),
     shuffleHost: z.boolean().optional(),
     randomCount: z.number().optional(),
+    rotationMode: z.string().optional(),
+    rotationTtlMinutes: z.number().optional(),
+    clashTemplate: z.string().optional(),
+    singboxTemplate: z.string().optional(),
+    jsonTemplate: z.string().optional(),
   })
   .loose();
 export type HostRecord = z.infer<typeof HostRecordSchema>;

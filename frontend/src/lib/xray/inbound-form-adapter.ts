@@ -15,6 +15,7 @@ import {
   TuicClientSchema,
   VlessClientSchema,
   VmessClientSchema,
+  SidecarClientSchema,
   WireguardClientSchema,
 } from '@/schemas/protocols/inbound';
 import type { StreamSettings } from '@/schemas/api/inbound';
@@ -61,6 +62,16 @@ export interface RawInboundRow {
   subSortIndex?: number;
   excludeFromSub?: boolean;
   disableFlow?: boolean;
+  coefficient?: number;
+  trafficMultiplierEnable?: boolean;
+  trafficMultiplierAfter?: number;
+  trafficMultiplier?: number;
+  speedLimitEnable?: boolean;
+  speedLimitSeparate?: boolean;
+  speedLimitDown?: number;
+  speedLimitUp?: number;
+  speedLimitAfter?: number;
+  outboundBinding?: string;
   clientStats?: unknown;
 }
 
@@ -92,6 +103,15 @@ export interface WireInboundPayload {
   subSortIndex: number;
   excludeFromSub: boolean;
   disableFlow: boolean;
+  coefficient: number;
+  trafficMultiplierEnable: boolean;
+  trafficMultiplierAfter: number;
+  trafficMultiplier: number;
+  speedLimitEnable: boolean;
+  speedLimitSeparate: boolean;
+  speedLimitDown: number;
+  speedLimitUp: number;
+  speedLimitAfter: number;
 }
 
 function coerceJsonObject(value: unknown): Record<string, unknown> {
@@ -237,6 +257,15 @@ export function rawInboundToFormValues(row: RawInboundRow): InboundFormValues {
     subSortIndex: row.subSortIndex == null || row.subSortIndex === 0 ? 1 : row.subSortIndex,
     excludeFromSub: row.excludeFromSub ?? false,
     disableFlow: row.disableFlow ?? false,
+    coefficient: row.coefficient == null || row.coefficient === 0 ? 1 : row.coefficient,
+    trafficMultiplierEnable: row.trafficMultiplierEnable ?? false,
+    trafficMultiplierAfter: row.trafficMultiplierAfter ?? 0,
+    trafficMultiplier: row.trafficMultiplier ?? 0,
+    speedLimitEnable: row.speedLimitEnable ?? false,
+    speedLimitSeparate: row.speedLimitSeparate ?? false,
+    speedLimitDown: row.speedLimitDown ?? 0,
+    speedLimitUp: row.speedLimitUp ?? 0,
+    speedLimitAfter: row.speedLimitAfter ?? 0,
     protocol,
     settings,
   } as InboundFormValues;
@@ -295,6 +324,13 @@ function clientSchemaForProtocol(protocol: string): z.ZodType | null {
       return TuicClientSchema;
     case 'masque':
       return MasqueClientSchema;
+    case 'shadowtls':
+    case 'snell':
+    case 'mieru':
+    case 'trusttunnel':
+    case 'anytls':
+    case 'naive':
+      return SidecarClientSchema;
     default:
       return null;
   }
@@ -404,6 +440,15 @@ export function formValuesToWirePayload(
     subSortIndex: values.subSortIndex,
     excludeFromSub: values.excludeFromSub,
     disableFlow: values.disableFlow,
+    coefficient: values.coefficient ?? 1,
+    trafficMultiplierEnable: values.trafficMultiplierEnable ?? false,
+    trafficMultiplierAfter: values.trafficMultiplierAfter ?? 0,
+    trafficMultiplier: values.trafficMultiplier ?? 0,
+    speedLimitEnable: values.speedLimitEnable ?? false,
+    speedLimitSeparate: values.speedLimitSeparate ?? false,
+    speedLimitDown: values.speedLimitDown ?? 0,
+    speedLimitUp: values.speedLimitUp ?? 0,
+    speedLimitAfter: values.speedLimitAfter ?? 0,
   };
   if (values.nodeId != null) payload.nodeId = values.nodeId;
   return payload;

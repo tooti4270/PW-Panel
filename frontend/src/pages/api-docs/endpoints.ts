@@ -3311,6 +3311,88 @@ export const sections: readonly Section[] = [
       { method: 'POST', path: '/panel/api/resellers/pricing', summary: 'Update money-layer settings (reporting only)' },
       { method: 'GET', path: '/panel/api/resellers/me', summary: 'Own wallet (reseller session only)' },
       { method: 'GET', path: '/panel/api/resellers/me/history', summary: 'Own transaction history (reseller session only)' },
+      { method: 'GET', path: '/panel/api/resellers/subs/list', summary: '§7b: list sub-resellers of the caller (or of a reseller, super admin)' },
+      { method: 'POST', path: '/panel/api/resellers/subs/add', summary: '§7b: create a sub-reseller under a parent reseller' },
+      { method: 'POST', path: '/panel/api/resellers/subs/adjust/:id', summary: '§7b: adjust a sub-reseller allowance from the parent wallet' },
+      { method: 'POST', path: '/panel/api/resellers/subs/del/:id', summary: '§7b: delete a sub-reseller that owns no clients' },
+      { method: 'GET', path: '/panel/api/resellers/templates/list', summary: '§7b: list account templates' },
+      { method: 'GET', path: '/panel/api/resellers/templates/assigned/:id', summary: '§7b: list the templates assigned to a reseller' },
+      { method: 'POST', path: '/panel/api/resellers/templates/add', summary: '§7b: create an account template' },
+      { method: 'POST', path: '/panel/api/resellers/templates/assign', summary: '§7b: assign a template to a reseller (template-only funnel)' },
+      { method: 'POST', path: '/panel/api/resellers/templates/del/:id', summary: '§7b: delete an account template' },
+    ],
+  },
+  {
+    id: 'inbound-groups',
+    title: 'Inbound Groups (black-box)',
+    description:
+      '§8 black-box groups: a named set of inbounds handed to a reseller/admin. Members see alias (display name) only — inbound contents stay hidden; the group carries a total cap, a customer cap, a freeze switch and one-click transfer.',
+    endpoints: [
+      { method: 'GET', path: '/panel/api/groups/list', summary: 'List groups visible to the caller' },
+      { method: 'GET', path: '/panel/api/groups/get/:id', summary: 'Get one group (alias-only for assignees)' },
+      { method: 'GET', path: '/panel/api/groups/picker', summary: 'Alias-only inbound picker data for group assignment' },
+      { method: 'POST', path: '/panel/api/groups/add', summary: 'Create a group' },
+      { method: 'POST', path: '/panel/api/groups/update/:id', summary: 'Update a group' },
+      { method: 'POST', path: '/panel/api/groups/del/:id', summary: 'Delete a group' },
+      { method: 'POST', path: '/panel/api/groups/inbounds/:id', summary: 'Set the group inbound set' },
+      { method: 'POST', path: '/panel/api/groups/assign/:id', summary: 'Assign the group to a reseller/admin' },
+      { method: 'POST', path: '/panel/api/groups/unassign/:id', summary: 'Remove the group assignment' },
+      { method: 'POST', path: '/panel/api/groups/freeze/:id', summary: 'Freeze the group: cut every customer connection at once' },
+      { method: 'POST', path: '/panel/api/groups/unfreeze/:id', summary: 'Unfreeze the group: restore exactly what the freeze cut' },
+      { method: 'POST', path: '/panel/api/groups/transfer/:id', summary: 'Transfer the group to another reseller/admin in one click' },
+    ],
+  },
+  {
+    id: 'api-keys',
+    title: 'API Keys',
+    description:
+      '§7b per-user API keys: owner-scoped Bearer keys (legacy panel-wide tokens keep working). A key acts with its owner identity and permissions.',
+    endpoints: [
+      { method: 'GET', path: '/panel/api/apikeys/list', summary: 'List the caller-owned API keys (secrets never returned)' },
+      { method: 'POST', path: '/panel/api/apikeys/create', summary: 'Create an API key; the secret is returned once' },
+      { method: 'POST', path: '/panel/api/apikeys/del/:id', summary: 'Delete an API key' },
+      { method: 'POST', path: '/panel/api/apikeys/setEnabled/:id', summary: 'Enable or disable an API key' },
+    ],
+  },
+  {
+    id: 'sales-bot',
+    title: 'Sales Bot API',
+    description:
+      '§7b sales-bot API (/panel/api/bot/v1): Bearer API-key auth, owner = the reseller the key belongs to. Creates are charged through the same Quote/ChargeTicket funnel as the panel UI, exactly once.',
+    endpoints: [
+      { method: 'GET', path: '/panel/api/bot/v1/balance', summary: 'Bot: caller wallet balance and caps' },
+      { method: 'GET', path: '/panel/api/bot/v1/usage', summary: 'Bot: caller usage summary' },
+      { method: 'GET', path: '/panel/api/bot/v1/clients/:email', summary: 'Bot: one client by email (own clients only)' },
+      { method: 'POST', path: '/panel/api/bot/v1/clients', summary: 'Bot: create a client (charged exactly once through the funnel)' },
+      { method: 'POST', path: '/panel/api/bot/v1/clients/:email/topup', summary: 'Bot: top up an existing client' },
+    ],
+  },
+  {
+    id: 'core-components',
+    title: 'Core Settings & Components',
+    description:
+      '§4 on-demand component registry (sing-box, mita, TrustTunnel endpoint, xray-legacy) and the two-core switch. Removing a component keeps it removed across restarts; the dashboard Xray updater is gated so it cannot replace the PW cores with a stock build.',
+    endpoints: [
+      { method: 'GET', path: '/panel/api/server/components', summary: 'List components with install state and versions' },
+      { method: 'GET', path: '/panel/api/server/components/runState', summary: 'Live run state of the component daemons' },
+      { method: 'POST', path: '/panel/api/server/components/install/:name', summary: 'Install (or reinstall) a component' },
+      { method: 'POST', path: '/panel/api/server/components/remove/:name', summary: 'Remove a component' },
+      { method: 'GET', path: '/panel/api/server/coreStatus', summary: 'Two-core status: active choice, versions, MASQUE capability' },
+      { method: 'POST', path: '/panel/api/server/switchCore/:version', summary: 'Switch the active core (26.11.9 or the legacy version)' },
+    ],
+  },
+  {
+    id: 'inbound-extras',
+    title: 'Inbound Extras',
+    description:
+      '§10: inbound presets (built-ins + customs in one settings row; pre-fill only, clients stripped on save) and the per-inbound "Exit via" outbound binding, which maintains one {"type":"field","inboundTag":[tag],"outboundTag":X} rule in the Xray template.',
+    endpoints: [
+      { method: 'GET', path: '/panel/api/inbounds/presets', summary: 'List inbound presets (built-ins first, then customs)' },
+      { method: 'POST', path: '/panel/api/inbounds/presets/save', summary: 'Save a custom preset (clients stripped; built-in names refused)' },
+      { method: 'POST', path: '/panel/api/inbounds/presets/del', summary: 'Delete a custom preset' },
+      { method: 'GET', path: '/panel/api/inbounds/outboundTags', summary: 'List the Xray template outbound tags (the Exit-via picker choices)' },
+      { method: 'GET', path: '/panel/api/inbounds/:id/binding', summary: 'Read an inbound Exit-via binding ("" = default routing)' },
+      { method: 'POST', path: '/panel/api/inbounds/:id/binding', summary: 'Set or clear (empty outboundTag) an inbound Exit-via binding; restarts Xray' },
     ],
   },
   {

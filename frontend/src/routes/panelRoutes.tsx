@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import type { ComponentType } from 'react';
 import {
   ApiOutlined,
+  BookOutlined,
   ClusterOutlined,
   CrownOutlined,
   DashboardOutlined,
@@ -30,6 +31,7 @@ const SponsorManagePage = lazy(() => import('@/pages/sponsors/SponsorManagePage'
 const AdminsPage = lazy(() => import('@/pages/admins/AdminsPage'));
 const ResellersPage = lazy(() => import('@/pages/resellers/ResellersPage'));
 const InboundGroupsPage = lazy(() => import('@/pages/inbound-groups/InboundGroupsPage'));
+const GuidePage = lazy(() => import('@/pages/guide/GuidePage'));
 
 export interface PanelRoute {
   path: string;
@@ -59,6 +61,8 @@ export const PANEL_ROUTES: PanelRoute[] = [
   { path: '/admins', titleKey: 'menu.admins', icon: TeamOutlined, component: AdminsPage },
   { path: '/resellers', titleKey: 'menu.resellers', icon: WalletOutlined, component: ResellersPage },
   { path: '/inbound-groups', titleKey: 'menu.inboundGroups', icon: TagsOutlined, component: InboundGroupsPage },
+  // §10: the Guide — plain-language explanations, in-panel (no external docs link).
+  { path: '/guide', titleKey: 'menu.guide', icon: BookOutlined, component: GuidePage },
 ];
 
 export const PANEL_ROUTE_PATHS = PANEL_ROUTES.map((route) => route.path);

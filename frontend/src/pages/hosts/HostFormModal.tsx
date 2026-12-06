@@ -97,6 +97,11 @@ function defaultsFor(host: HostRecord | null): FormShape {
     mihomoX25519: host?.mihomoX25519 ?? false,
     shuffleHost: host?.shuffleHost ?? false,
     randomCount: host?.randomCount ?? 1,
+    rotationMode: (host?.rotationMode as BulkAddHostValues['rotationMode']) ?? '',
+    rotationTtlMinutes: host?.rotationTtlMinutes ?? 0,
+    clashTemplate: host?.clashTemplate ?? '',
+    singboxTemplate: host?.singboxTemplate ?? '',
+    jsonTemplate: host?.jsonTemplate ?? '',
   };
 }
 
@@ -315,6 +320,46 @@ export default function HostFormModal({
                         <InputNumber min={1} max={100} style={{ width: '100%' }} />
                       </FormField>
                     )}
+                    <FormField
+                      name="rotationMode"
+                      label={t('pages.hosts.fields.rotationMode')}
+                      tooltip={t('pages.hosts.hints.rotationMode')}
+                    >
+                      <Select
+                        allowClear
+                        options={[
+                          { value: 'random', label: t('pages.hosts.fields.rotationRandom') },
+                          { value: 'sticky', label: t('pages.hosts.fields.rotationSticky') },
+                        ]}
+                      />
+                    </FormField>
+                    <FormField
+                      name="rotationTtlMinutes"
+                      label={t('pages.hosts.fields.rotationTtlMinutes')}
+                    >
+                      <InputNumber min={0} style={{ width: '100%' }} />
+                    </FormField>
+                    <FormField
+                      name="clashTemplate"
+                      label={t('pages.hosts.fields.clashTemplate')}
+                      tooltip={t('pages.hosts.hints.templatePin')}
+                    >
+                      <Input.TextArea rows={3} />
+                    </FormField>
+                    <FormField
+                      name="singboxTemplate"
+                      label={t('pages.hosts.fields.singboxTemplate')}
+                      tooltip={t('pages.hosts.hints.templatePin')}
+                    >
+                      <Input.TextArea rows={3} />
+                    </FormField>
+                    <FormField
+                      name="jsonTemplate"
+                      label={t('pages.hosts.fields.jsonTemplate')}
+                      tooltip={t('pages.hosts.hints.templatePin')}
+                    >
+                      <Input.TextArea rows={3} />
+                    </FormField>
                     <FormField
                       name="port"
                       label={t('pages.hosts.fields.port')}

@@ -563,4 +563,8 @@ type HostGroup struct {
 	// §6 rotation pools (comma-separated Address/Sni/HostHeader values).
 	RotationMode       string `json:"rotationMode" validate:"omitempty,oneof=random sticky"`
 	RotationTTLMinutes int    `json:"rotationTtlMinutes" validate:"omitempty,min=0"`
+	// §10 per-host whole-document template pins.
+	ClashTemplate   string `json:"clashTemplate"`
+	SingboxTemplate string `json:"singboxTemplate"`
+	JsonTemplate    string `json:"jsonTemplate"`
 }

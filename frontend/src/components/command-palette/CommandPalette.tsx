@@ -89,6 +89,7 @@ export const PALETTE_KEYWORDS: Record<string, string[]> = {
   '/resellers': ['resellers', 'dealers', 'wallet', 'balance', 'silos'],
   '/inbound-groups': ['inbound groups', 'groups', 'bundles', 'pasarguard'],
   '/sponsors/manage': ['sponsors', 'manage sponsors', 'ads', 'master'],
+  '/guide': ['guide', 'help', 'راهنما', 'reseller guide', 'how it works'],
 };
 
 export default function CommandPalette() {

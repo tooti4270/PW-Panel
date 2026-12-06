@@ -6920,6 +6920,26 @@
       "description": "§7a reseller wallets: byte allowance ledger, caps, silos, recharge, history and the reseller own-wallet surface (/me)."
     },
     {
+      "name": "Inbound Groups (black-box)",
+      "description": "§8 black-box groups: a named set of inbounds handed to a reseller/admin. Members see alias (display name) only — inbound contents stay hidden; the group carries a total cap, a customer cap, a freeze switch and one-click transfer."
+    },
+    {
+      "name": "API Keys",
+      "description": "§7b per-user API keys: owner-scoped Bearer keys (legacy panel-wide tokens keep working). A key acts with its owner identity and permissions."
+    },
+    {
+      "name": "Sales Bot API",
+      "description": "§7b sales-bot API (/panel/api/bot/v1): Bearer API-key auth, owner = the reseller the key belongs to. Creates are charged through the same Quote/ChargeTicket funnel as the panel UI, exactly once."
+    },
+    {
+      "name": "Core Settings & Components",
+      "description": "§4 on-demand component registry (sing-box, mita, TrustTunnel endpoint, xray-legacy) and the two-core switch. Removing a component keeps it removed across restarts; the dashboard Xray updater is gated so it cannot replace the PW cores with a stock build."
+    },
+    {
+      "name": "Inbound Extras",
+      "description": "§10: inbound presets (built-ins + customs in one settings row; pre-fill only, clients stripped on save) and the per-inbound \"Exit via\" outbound binding, which maintains one {\"type\":\"field\",\"inboundTag\":[tag],\"outboundTag\":X} rule in the Xray template."
+    },
+    {
       "name": "Sponsors (management)",
       "description": "§9 sponsor management. MASTER PANEL ONLY (PWPANEL_SPONSOR_MASTER=1): on a distributed panel every route here answers 404 with the bilingual not-master message, even for the super admin — the gate runs before the super-admin check in the service. Display (GET /sponsors) is never gated."
     },
@@ -20704,6 +20724,1506 @@
         ],
         "summary": "Own transaction history (reseller session only)",
         "operationId": "get_panel_api_resellers_me_history",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/resellers/subs/list": {
+      "get": {
+        "tags": [
+          "Resellers"
+        ],
+        "summary": "§7b: list sub-resellers of the caller (or of a reseller, super admin)",
+        "operationId": "get_panel_api_resellers_subs_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/resellers/subs/add": {
+      "post": {
+        "tags": [
+          "Resellers"
+        ],
+        "summary": "§7b: create a sub-reseller under a parent reseller",
+        "operationId": "post_panel_api_resellers_subs_add",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/resellers/subs/adjust/{id}": {
+      "post": {
+        "tags": [
+          "Resellers"
+        ],
+        "summary": "§7b: adjust a sub-reseller allowance from the parent wallet",
+        "operationId": "post_panel_api_resellers_subs_adjust_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/resellers/subs/del/{id}": {
+      "post": {
+        "tags": [
+          "Resellers"
+        ],
+        "summary": "§7b: delete a sub-reseller that owns no clients",
+        "operationId": "post_panel_api_resellers_subs_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/resellers/templates/list": {
+      "get": {
+        "tags": [
+          "Resellers"
+        ],
+        "summary": "§7b: list account templates",
+        "operationId": "get_panel_api_resellers_templates_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/resellers/templates/assigned/{id}": {
+      "get": {
+        "tags": [
+          "Resellers"
+        ],
+        "summary": "§7b: list the templates assigned to a reseller",
+        "operationId": "get_panel_api_resellers_templates_assigned_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/resellers/templates/add": {
+      "post": {
+        "tags": [
+          "Resellers"
+        ],
+        "summary": "§7b: create an account template",
+        "operationId": "post_panel_api_resellers_templates_add",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/resellers/templates/assign": {
+      "post": {
+        "tags": [
+          "Resellers"
+        ],
+        "summary": "§7b: assign a template to a reseller (template-only funnel)",
+        "operationId": "post_panel_api_resellers_templates_assign",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/resellers/templates/del/{id}": {
+      "post": {
+        "tags": [
+          "Resellers"
+        ],
+        "summary": "§7b: delete an account template",
+        "operationId": "post_panel_api_resellers_templates_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/list": {
+      "get": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "List groups visible to the caller",
+        "operationId": "get_panel_api_groups_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/get/{id}": {
+      "get": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "Get one group (alias-only for assignees)",
+        "operationId": "get_panel_api_groups_get_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/picker": {
+      "get": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "Alias-only inbound picker data for group assignment",
+        "operationId": "get_panel_api_groups_picker",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/add": {
+      "post": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "Create a group",
+        "operationId": "post_panel_api_groups_add",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/update/{id}": {
+      "post": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "Update a group",
+        "operationId": "post_panel_api_groups_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/del/{id}": {
+      "post": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "Delete a group",
+        "operationId": "post_panel_api_groups_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/inbounds/{id}": {
+      "post": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "Set the group inbound set",
+        "operationId": "post_panel_api_groups_inbounds_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/assign/{id}": {
+      "post": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "Assign the group to a reseller/admin",
+        "operationId": "post_panel_api_groups_assign_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/unassign/{id}": {
+      "post": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "Remove the group assignment",
+        "operationId": "post_panel_api_groups_unassign_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/freeze/{id}": {
+      "post": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "Freeze the group: cut every customer connection at once",
+        "operationId": "post_panel_api_groups_freeze_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/unfreeze/{id}": {
+      "post": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "Unfreeze the group: restore exactly what the freeze cut",
+        "operationId": "post_panel_api_groups_unfreeze_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/transfer/{id}": {
+      "post": {
+        "tags": [
+          "Inbound Groups (black-box)"
+        ],
+        "summary": "Transfer the group to another reseller/admin in one click",
+        "operationId": "post_panel_api_groups_transfer_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/apikeys/list": {
+      "get": {
+        "tags": [
+          "API Keys"
+        ],
+        "summary": "List the caller-owned API keys (secrets never returned)",
+        "operationId": "get_panel_api_apikeys_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/apikeys/create": {
+      "post": {
+        "tags": [
+          "API Keys"
+        ],
+        "summary": "Create an API key; the secret is returned once",
+        "operationId": "post_panel_api_apikeys_create",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/apikeys/del/{id}": {
+      "post": {
+        "tags": [
+          "API Keys"
+        ],
+        "summary": "Delete an API key",
+        "operationId": "post_panel_api_apikeys_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/apikeys/setEnabled/{id}": {
+      "post": {
+        "tags": [
+          "API Keys"
+        ],
+        "summary": "Enable or disable an API key",
+        "operationId": "post_panel_api_apikeys_setEnabled_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/bot/v1/balance": {
+      "get": {
+        "tags": [
+          "Sales Bot API"
+        ],
+        "summary": "Bot: caller wallet balance and caps",
+        "operationId": "get_panel_api_bot_v1_balance",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/bot/v1/usage": {
+      "get": {
+        "tags": [
+          "Sales Bot API"
+        ],
+        "summary": "Bot: caller usage summary",
+        "operationId": "get_panel_api_bot_v1_usage",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/bot/v1/clients/{email}": {
+      "get": {
+        "tags": [
+          "Sales Bot API"
+        ],
+        "summary": "Bot: one client by email (own clients only)",
+        "operationId": "get_panel_api_bot_v1_clients_email",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/bot/v1/clients": {
+      "post": {
+        "tags": [
+          "Sales Bot API"
+        ],
+        "summary": "Bot: create a client (charged exactly once through the funnel)",
+        "operationId": "post_panel_api_bot_v1_clients",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/bot/v1/clients/{email}/topup": {
+      "post": {
+        "tags": [
+          "Sales Bot API"
+        ],
+        "summary": "Bot: top up an existing client",
+        "operationId": "post_panel_api_bot_v1_clients_email_topup",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/server/components": {
+      "get": {
+        "tags": [
+          "Core Settings & Components"
+        ],
+        "summary": "List components with install state and versions",
+        "operationId": "get_panel_api_server_components",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/server/components/runState": {
+      "get": {
+        "tags": [
+          "Core Settings & Components"
+        ],
+        "summary": "Live run state of the component daemons",
+        "operationId": "get_panel_api_server_components_runState",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/server/components/install/{name}": {
+      "post": {
+        "tags": [
+          "Core Settings & Components"
+        ],
+        "summary": "Install (or reinstall) a component",
+        "operationId": "post_panel_api_server_components_install_name",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/server/components/remove/{name}": {
+      "post": {
+        "tags": [
+          "Core Settings & Components"
+        ],
+        "summary": "Remove a component",
+        "operationId": "post_panel_api_server_components_remove_name",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/server/coreStatus": {
+      "get": {
+        "tags": [
+          "Core Settings & Components"
+        ],
+        "summary": "Two-core status: active choice, versions, MASQUE capability",
+        "operationId": "get_panel_api_server_coreStatus",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/server/switchCore/{version}": {
+      "post": {
+        "tags": [
+          "Core Settings & Components"
+        ],
+        "summary": "Switch the active core (26.11.9 or the legacy version)",
+        "operationId": "post_panel_api_server_switchCore_version",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/presets": {
+      "get": {
+        "tags": [
+          "Inbound Extras"
+        ],
+        "summary": "List inbound presets (built-ins first, then customs)",
+        "operationId": "get_panel_api_inbounds_presets",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/presets/save": {
+      "post": {
+        "tags": [
+          "Inbound Extras"
+        ],
+        "summary": "Save a custom preset (clients stripped; built-in names refused)",
+        "operationId": "post_panel_api_inbounds_presets_save",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/presets/del": {
+      "post": {
+        "tags": [
+          "Inbound Extras"
+        ],
+        "summary": "Delete a custom preset",
+        "operationId": "post_panel_api_inbounds_presets_del",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/outboundTags": {
+      "get": {
+        "tags": [
+          "Inbound Extras"
+        ],
+        "summary": "List the Xray template outbound tags (the Exit-via picker choices)",
+        "operationId": "get_panel_api_inbounds_outboundTags",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/{id}/binding": {
+      "get": {
+        "tags": [
+          "Inbound Extras"
+        ],
+        "summary": "Read an inbound Exit-via binding (\"\" = default routing)",
+        "operationId": "get_panel_api_inbounds_id_binding",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Inbound Extras"
+        ],
+        "summary": "Set or clear (empty outboundTag) an inbound Exit-via binding; restarts Xray",
+        "operationId": "post_panel_api_inbounds_id_binding",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",

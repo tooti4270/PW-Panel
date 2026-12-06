@@ -82,7 +82,9 @@ import {
   TunnelFields,
   VlessFields,
   WireguardFields,
+  SidecarFields,
 } from './protocols';
+import InboundExtras, { PresetPicker } from './InboundExtras';
 import {
   GrpcForm,
   HttpUpgradeForm,
@@ -698,6 +700,7 @@ export default function InboundFormModal({
 
   const basicTab = (
     <>
+      {mode === 'add' && <PresetPicker />}
       {mode === 'add' && (
         <FormField name="enable" label={t('enable')} valueProp="checked">
           <Switch id="inbound-enable" />
@@ -878,6 +881,8 @@ export default function InboundFormModal({
           {t('pages.inbounds.leaveBlankToNeverExpire')}
         </span>
       </Form.Item>
+
+      <InboundExtras inboundId={mode === 'edit' && dbInbound ? dbInbound.id : null} />
     </>
   );
 
@@ -909,6 +914,13 @@ export default function InboundFormModal({
       )}
 
       {protocol === Protocols.TUIC && <TuicFields />}
+
+      {(protocol === Protocols.SHADOWTLS ||
+        protocol === Protocols.SNELL ||
+        protocol === Protocols.MIERU ||
+        protocol === Protocols.TRUSTTUNNEL ||
+        protocol === Protocols.ANYTLS ||
+        protocol === Protocols.NAIVE) && <SidecarFields protocol={protocol} />}
 
       {protocol === Protocols.MASQUE && <MasqueSettingsFields />}
 
