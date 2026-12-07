@@ -2048,7 +2048,6 @@
       "recordNodeUserUsage": "Record per-user usage history",
       "recordNodeUserUsageDesc": "Keep a per-user usage history (closed traffic windows) shown in the client history view. Turn off on very large installs to save resources.",
       "restartXrayOnClientDisableDesc": "When a client is disabled or deleted by hand, restart Xray so its live connections end. Automatic disabling by expiration or traffic depletion follows this same switch.",
-      "restartXrayOnClientDepleted": "Restart Xray on client quota or expiry",
       "openvpnEmergencyForce": "Force OpenVPN Emergency Window",
       "openvpnEmergencyForceDesc": "When this force switch is on, the window below is mandatory for all clients and overrides per-client emergency windows.",
       "openvpnEmergencyWindowStart": "OpenVPN emergency window start",
