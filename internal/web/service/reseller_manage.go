@@ -44,7 +44,7 @@ func (s *ResellerService) ListResellers(actor *model.User) ([]ResellerView, erro
 		return nil, ErrOnlySuperAdmin
 	}
 	var users []model.User
-	q := database.GetDB().Where("is_reseller = ?", true)
+	q := database.GetDB().Where("is_reseller = ? AND deleted = ?", true, false)
 	if !actor.IsSuperAdmin {
 		q = q.Where("created_by = ?", actor.Id)
 	}
@@ -233,6 +233,10 @@ func (s *ResellerService) DeleteReseller(actor *model.User, userId int) error {
 	if err != nil {
 		return ErrResellerNotFound
 	}
+	u := &model.User{}
+	if database.GetDB().Where("id = ?", userId).First(u).Error == nil && u.Deleted {
+		return ErrResellerNotFound
+	}
 	if !CanManageReseller(actor, p) {
 		return ErrOnlySuperAdmin
 	}
@@ -241,13 +245,12 @@ func (s *ResellerService) DeleteReseller(actor *model.User, userId int) error {
 	} else if n > 0 {
 		return ErrResellerHasClients
 	}
-	admin := &AdminService{}
-	_ = admin
+	// Soft delete (wave-1): profile, silos, grants and the full ledger
+	// history are preserved; only the login dies and the lists hide it.
+	// (The pre-wave-1 code hard-deleted the profile + silos, erasing the
+	// wallet record — the ledger rows pointed at a user that was gone.)
 	return database.GetDB().Transaction(func(tx *gorm.DB) error {
-		_ = tx.Where("reseller_id = ?", userId).Delete(&model.ResellerSilo{}).Error
-		_ = tx.Where("user_id = ?", userId).Delete(&model.ResellerProfile{}).Error
-		_ = tx.Where("user_id = ?", userId).Delete(&model.InboundAccess{}).Error
-		return tx.Where("id = ?", userId).Delete(&model.User{}).Error
+		return softDeleteUserTx(tx, userId)
 	})
 }
 

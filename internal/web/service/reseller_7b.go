@@ -304,6 +304,9 @@ func (s *ResellerService) ListSubs(parent *model.User) ([]ResellerView, error) {
 		if err := database.GetDB().Where("id = ?", profiles[i].UserId).First(u).Error; err != nil {
 			continue
 		}
+		if u.Deleted {
+			continue
+		}
 		u.Password, u.TwoFactorToken = "", ""
 		n, _ := s.ActiveClientCount(u.Id)
 		grantsMap, _ := s.GrantedInboundIds(u.Id)
@@ -368,10 +371,9 @@ func (s *ResellerService) CloseSub(parent *model.User, subId int) error {
 			}
 		}
 		s.recordTx(tx, parent.Id, parent.Id, "sub_settle", unused, 0, map[string]any{"subUserId": subId})
-		_ = tx.Where("user_id = ?", subId).Delete(&model.InboundAccess{}).Error
-		_ = tx.Where("reseller_id = ?", subId).Delete(&model.ResellerTemplate{}).Error
-		_ = tx.Where("user_id = ?", subId).Delete(&model.ResellerProfile{}).Error
-		return tx.Where("id = ?", subId).Delete(&model.User{}).Error
+		// Soft delete (wave-1): the settle above still runs and is recorded
+		// on the parent's ledger; the sub's own row/profile/history stay.
+		return softDeleteUserTx(tx, subId)
 	})
 }
 

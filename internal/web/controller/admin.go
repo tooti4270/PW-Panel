@@ -22,6 +22,9 @@ func NewAdminController(g *gin.RouterGroup) *AdminController {
 	g.POST("/add", a.add)
 	g.POST("/update/:id", a.update)
 	g.POST("/del/:id", a.del)
+	g.POST("/bulk/enable", a.bulkEnable)
+	g.POST("/bulk/disable", a.bulkDisable)
+	g.POST("/bulk/delete", a.bulkDelete)
 	g.GET("/profiles/list", a.listProfiles)
 	g.POST("/profiles/add", a.addProfile)
 	g.POST("/profiles/update/:id", a.updateProfile)
@@ -45,8 +48,56 @@ func userJSON(u model.User) gin.H {
 		"enable": u.Enable, "profileId": u.ProfileId,
 		"permissions": u.EffectivePermissions().Slugs(),
 		"clientScope": u.ClientScope(),
+		// Wave-1 lifecycle fields + standing (the admins table's new
+		// usage / user-count / expiry columns read these).
+		"expireAt": u.ExpireAt, "usersLimit": u.UsersLimit,
+		"dataLimitBytes": u.DataLimitBytes, "trafficLimitMode": u.TrafficLimitMode,
+		"disabledReason": u.DisabledReason, "autoDisabled": u.AutoDisabled,
+	}
+	if !u.IsSuperAdmin {
+		svc := &service.AdminService{}
+		if count, used, created, err := svc.AdminUsage(u.Id); err == nil {
+			h["userCount"] = count
+			h["usedBytes"] = used
+			h["createdBytes"] = created
+		}
 	}
 	return h
+}
+
+type adminBulkBody struct {
+	Ids []int `json:"ids" form:"ids"`
+}
+
+func (a *AdminController) bulkEnable(c *gin.Context)  { a.bulkSetEnable(c, true) }
+func (a *AdminController) bulkDisable(c *gin.Context) { a.bulkSetEnable(c, false) }
+
+func (a *AdminController) bulkSetEnable(c *gin.Context, enable bool) {
+	var body adminBulkBody
+	if err := c.ShouldBind(&body); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	n, err := a.adminService.BulkSetAdminEnable(actorOf(c), body.Ids, enable)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, gin.H{"changed": n}, nil)
+}
+
+func (a *AdminController) bulkDelete(c *gin.Context) {
+	var body adminBulkBody
+	if err := c.ShouldBind(&body); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	n, err := a.adminService.BulkDeleteAdmins(actorOf(c), body.Ids)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, gin.H{"changed": n}, nil)
 }
 
 func (a *AdminController) permissions(c *gin.Context) {

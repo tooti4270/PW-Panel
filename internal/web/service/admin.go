@@ -50,7 +50,7 @@ func (s *AdminService) ListAdmins(actor *model.User) ([]model.User, error) {
 		return nil, ErrOnlySuperAdmin
 	}
 	var users []model.User
-	err := database.GetDB().Order("id ASC").Find(&users).Error
+	err := database.GetDB().Where("deleted = ?", false).Order("id ASC").Find(&users).Error
 	if err != nil {
 		return nil, err
 	}
@@ -70,6 +70,11 @@ type AdminInput struct {
 	ProfileId   int      `json:"profileId"`
 	IsReseller  bool     `json:"isReseller"`
 	Enable      *bool    `json:"enable"`
+	// Wave-1 lifecycle levers (plain admins; ignored for the super admin).
+	ExpireAt         int64  `json:"expireAt"` // unix seconds; 0 = never
+	UsersLimit       int    `json:"usersLimit"`
+	DataLimitBytes   int64  `json:"dataLimitBytes"`
+	TrafficLimitMode string `json:"trafficLimitMode"` // used | created
 }
 
 func (s *AdminService) checkGrant(actor *model.User, mask model.Permission, profileId int) error {
@@ -123,6 +128,9 @@ func (s *AdminService) CreateAdmin(actor *model.User, in AdminInput) (*model.Use
 		Username: in.Username, Password: hash, Nickname: in.Nickname,
 		Permissions: mask, ProfileId: in.ProfileId, IsReseller: in.IsReseller,
 		Enable: enable, CreatedBy: actor.Id,
+		ExpireAt: in.ExpireAt, UsersLimit: in.UsersLimit,
+		DataLimitBytes: in.DataLimitBytes,
+		TrafficLimitMode: model.NormalizeTrafficLimitMode(in.TrafficLimitMode),
 	}
 	if err := database.GetDB().Create(u).Error; err != nil {
 		return nil, err
@@ -145,6 +153,9 @@ func (s *AdminService) UpdateAdmin(actor *model.User, id int, in AdminInput) err
 	if err := database.GetDB().Where("id = ?", id).First(target).Error; err != nil {
 		return ErrAdminNotFound
 	}
+	if target.Deleted {
+		return ErrAdminNotFound
+	}
 	if target.IsSuperAdmin && actor.Id != target.Id {
 		return ErrCannotEditSuper
 	}
@@ -158,6 +169,13 @@ func (s *AdminService) UpdateAdmin(actor *model.User, id int, in AdminInput) err
 	updates := map[string]any{
 		"nickname": in.Nickname, "permissions": int64(mask), "profile_id": in.ProfileId,
 		"login_epoch": gorm.Expr("login_epoch + 1"),
+	}
+	if !target.IsSuperAdmin {
+		// Lifecycle levers never apply to the super admin's own record.
+		updates["expire_at"] = in.ExpireAt
+		updates["users_limit"] = in.UsersLimit
+		updates["data_limit_bytes"] = in.DataLimitBytes
+		updates["traffic_limit_mode"] = model.NormalizeTrafficLimitMode(in.TrafficLimitMode)
 	}
 	if in.Enable != nil {
 		updates["enable"] = *in.Enable
@@ -197,6 +215,9 @@ func (s *AdminService) DeleteAdmin(actor *model.User, id int) error {
 	if err := database.GetDB().Where("id = ?", id).First(target).Error; err != nil {
 		return ErrAdminNotFound
 	}
+	if target.Deleted {
+		return ErrAdminNotFound
+	}
 	if target.IsSuperAdmin {
 		return ErrSuperAdminImmutable
 	}
@@ -208,11 +229,83 @@ func (s *AdminService) DeleteAdmin(actor *model.User, id int) error {
 			return ErrResellerHasClients
 		}
 	}
+	// Soft delete (wave-1): the row, wallet profile, grants and the whole
+	// ledger history stay — only login dies and the lists stop showing it.
 	return database.GetDB().Transaction(func(tx *gorm.DB) error {
-		_ = tx.Where("user_id = ?", id).Delete(&model.ResellerProfile{}).Error
-		_ = tx.Where("user_id = ?", id).Delete(&model.InboundAccess{}).Error
-		return tx.Where("id = ?", id).Delete(&model.User{}).Error
+		return softDeleteUserTx(tx, id)
 	})
+}
+
+// softDeleteUserTx marks a user deleted: login refused (enable=false is
+// what CheckUser and the session loader enforce), sessions revoked via
+// the login-epoch bump, record + wallet + ledger preserved for audit.
+func softDeleteUserTx(tx *gorm.DB, id int) error {
+	return tx.Model(&model.User{}).Where("id = ?", id).Updates(map[string]any{
+		"deleted": true, "enable": false,
+		"login_epoch": gorm.Expr("login_epoch + 1"),
+	}).Error
+}
+
+// BulkSetAdminEnable flips enable for many admins at once (admins-table
+// bulk bar). The super admin and the actor's own row are always skipped;
+// deleted rows are skipped. Returns how many rows actually changed.
+func (s *AdminService) BulkSetAdminEnable(actor *model.User, ids []int, enable bool) (int, error) {
+	if actor == nil || !actor.IsSuperAdmin {
+		return 0, ErrOnlySuperAdmin
+	}
+	changed := 0
+	for _, id := range ids {
+		if id == actor.Id {
+			continue
+		}
+		target := &model.User{}
+		if err := database.GetDB().Where("id = ?", id).First(target).Error; err != nil {
+			continue
+		}
+		if target.IsSuperAdmin || target.Deleted || target.Enable == enable {
+			continue
+		}
+		updates := map[string]any{"enable": enable}
+		if !enable {
+			updates["login_epoch"] = gorm.Expr("login_epoch + 1")
+		}
+		if err := database.GetDB().Model(&model.User{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+			return changed, err
+		}
+		changed++
+	}
+	return changed, nil
+}
+
+// BulkDeleteAdmins soft-deletes many admins at once, skipping the super
+// admin and the actor. A reseller with live clients blocks only its own
+// row; the first such error is reported after the rest are processed.
+func (s *AdminService) BulkDeleteAdmins(actor *model.User, ids []int) (int, error) {
+	if actor == nil || !actor.IsSuperAdmin {
+		return 0, ErrOnlySuperAdmin
+	}
+	changed := 0
+	var firstErr error
+	for _, id := range ids {
+		if id == actor.Id {
+			continue
+		}
+		target := &model.User{}
+		if err := database.GetDB().Where("id = ?", id).First(target).Error; err != nil {
+			continue
+		}
+		if target.IsSuperAdmin || target.Deleted {
+			continue
+		}
+		if err := s.DeleteAdmin(actor, id); err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		changed++
+	}
+	return changed, firstErr
 }
 
 // --- permission profiles ---
