@@ -95,6 +95,7 @@ func (a *ClientController) initRouter(g *gin.RouterGroup) {
 	g.POST("/bulkDetach", a.bulkDetach)
 	g.POST("/bulkResetTraffic", a.bulkResetTraffic)
 	g.POST("/resetTraffic/:email", a.resetTrafficByEmail)
+	g.POST("/revokeSub/:email", a.revokeSubscription)
 	g.POST("/updateTraffic/:email", a.updateTrafficByEmail)
 	g.POST("/ips/:email", a.getIps)
 	g.POST("/clearIps/:email", a.clearIps)
@@ -912,6 +913,26 @@ func (a *ClientController) resetTrafficByEmail(c *gin.Context) {
 		return
 	}
 	jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.resetInboundClientTrafficSuccess"), nil)
+	if needRestart {
+		a.xrayService.SetToNeedRestart()
+	}
+	notifyClientsChanged()
+}
+
+// revokeSubscription regenerates the client's subscription token (wave-1
+// clients, Rebecca parity): every previously shared sub link dies. Not a
+// §7a purchase — no charge seam — but ownership is still guarded.
+func (a *ClientController) revokeSubscription(c *gin.Context) {
+	email := c.Param("email")
+	if !guardOwned(c, email) {
+		return
+	}
+	newSubID, needRestart, err := a.clientService.RevokeSubscription(&a.inboundService, email)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, gin.H{"subId": newSubID}, nil)
 	if needRestart {
 		a.xrayService.SetToNeedRestart()
 	}
