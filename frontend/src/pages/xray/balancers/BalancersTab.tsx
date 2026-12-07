@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Alert,
   Button,
   Dropdown,
   Empty,
@@ -479,6 +480,11 @@ export default function BalancersTab({
 
   const balancerSettingsTab = (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Alert
+        type="info"
+        showIcon
+        title={t('pages.xray.balancer.destinationNote')}
+      />
       {rows.length === 0 ? (
         <Empty description={t('emptyBalancersDesc')}>
           <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={openAdd}>

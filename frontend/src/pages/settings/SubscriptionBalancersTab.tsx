@@ -240,6 +240,7 @@ export default function SubscriptionBalancersTab({
         showIcon
         style={{ marginBottom: 16 }}
         title={t('pages.settings.subBalancers.desc')}
+        description={t('pages.settings.subBalancers.destinationNote')}
       />
       {fetchError && (
         <Alert

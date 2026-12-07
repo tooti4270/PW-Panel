@@ -1712,7 +1712,8 @@
       "title": "Core Settings",
       "subtitle": "Status and control of every backend core",
       "cores": "Cores",
-      "system": "System / Provisioning",
+      "system": "System",
+        "systemDesc": "Host prerequisites for the cores above: IP forwarding, firewall tooling and the kernel modules the data plane needs.",
       "status": "Status",
       "version": "Version",
       "backend": "Backend",
@@ -2286,6 +2287,7 @@
         "menu": "Sub Balancers",
         "title": "Subscription balancer",
         "add": "Add balancer",
+        "destinationNote": "Destination: each subscriber's subscription JSON. These balancers are embedded in the delivered subscription (observatory profile) and are evaluated by the client app. They do NOT change the running core — core-template balancers live on the Xray page → Balancers.",
         "desc": "Each enabled balancer is added to the JSON subscription as one extra profile that automatically picks the best of the selected inbounds' endpoints (routing.balancers + burstObservatory in the client config).",
         "remark": "Remark",
         "remarkPlaceholder": "Auto · fastest",
@@ -2937,6 +2939,7 @@
         "balancerRemoved": "Balancer {tag} — removed (no targets left)"
       },
       "balancer": {
+        "destinationNote": "Destination: the Xray core template on this server. These balancers steer the running core's own traffic (routing.balancers in the core template). They do NOT change subscription links — balancers embedded in subscription JSON live under Settings → Subscriptions → Balancers.",
         "balancerStrategy": "Strategy",
         "tag": "Tag",
         "tagDuplicate": "Tag already used by another balancer",
