@@ -122,6 +122,35 @@ func (s *SubSingboxService) GetSingbox(subId string, host string) (string, strin
 	if err := subReq.validateWireguardDevice(); err != nil {
 		return "", "", err
 	}
+
+	// Aggregate the client's traffic before the empty check: the state
+	// placeholder below needs the same expiry/quota/enable verdict the
+	// links, Clash and JSON services compute via resolveInfoNodeRemark.
+	emails := make([]string, 0, len(seenEmails))
+	for e := range seenEmails {
+		emails = append(emails, e)
+	}
+	slices.Sort(emails)
+	traffic, _ := subReq.AggregateTrafficByEmails(emails)
+	traffic.Enable = hasEnabledClient
+	header := subReq.subscriptionUserinfo(traffic)
+
+	// Placeholder configs (wave-1, Rebecca parity): an expired,
+	// traffic-depleted or disabled client gets a minimal importable
+	// sing-box config whose single proxy outbound is tagged with the
+	// state's message. The links/Clash/JSON services already replace
+	// their whole body this way; sing-box previously fell through to an
+	// empty body that serveSingboxBody turns into an error — a dead end
+	// importing apps cannot use. Mirrors their unconditional replace:
+	// the state verdict, not the proxy count, decides.
+	if mode, remark := subReq.resolveInfoNodeRemark(subId, emails, traffic, len(proxies) > 0); mode == infoNodeExpired || mode == infoNodeDepleted || mode == infoNodeDisabled {
+		body, merr := marshalSingboxStatusConfig(remark)
+		if merr != nil {
+			return "", "", merr
+		}
+		return body, header, nil
+	}
+
 	if len(proxies) == 0 {
 		return "", "", nil
 	}
@@ -201,15 +230,6 @@ func (s *SubSingboxService) GetSingbox(subId string, host string) (string, strin
 	if err != nil {
 		return "", "", err
 	}
-
-	emails := make([]string, 0, len(seenEmails))
-	for e := range seenEmails {
-		emails = append(emails, e)
-	}
-	slices.Sort(emails)
-	traffic, _ := subReq.AggregateTrafficByEmails(emails)
-	traffic.Enable = hasEnabledClient
-	header := subReq.subscriptionUserinfo(traffic)
 
 	builtin := string(b)
 	effectiveTemplate := subReq.pinOrGlobalTemplate(s.template, inbounds, service.ClientTemplateSingbox)

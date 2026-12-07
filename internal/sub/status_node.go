@@ -46,3 +46,34 @@ func (n statusNode) outbound() json_util.RawMessage {
 	raw, _ := json.Marshal(outbound)
 	return raw
 }
+
+// marshalSingboxStatusConfig renders the sing-box form of a status node:
+// a minimal but complete, importable config whose only proxy outbound is
+// a SOCKS entry tagged with the state's message (expired / depleted /
+// disabled), pointing at the same loopback endpoint the links form uses.
+// Apps importing it show the message as the proxy name instead of failing
+// on an empty body.
+func marshalSingboxStatusConfig(remark string) (string, error) {
+	address, port := (statusNode{remark: remark}).endpoint()
+	config := map[string]any{
+		"log": map[string]any{"level": "warn"},
+		"dns": map[string]any{
+			"servers": []any{map[string]any{"type": "local", "tag": "dns-local"}},
+			"final":   "dns-local",
+		},
+		"inbounds": []any{
+			map[string]any{"type": "mixed", "tag": "mixed-in", "listen": "127.0.0.1", "listen_port": 2080},
+		},
+		"outbounds": []any{
+			map[string]any{"type": "selector", "tag": "proxy", "outbounds": []string{remark, "direct"}, "default": remark},
+			map[string]any{"type": "socks", "tag": remark, "server": address, "server_port": port, "version": "5"},
+			map[string]any{"type": "direct", "tag": "direct"},
+		},
+		"route": map[string]any{"final": "proxy", "auto_detect_interface": true},
+	}
+	b, err := json.MarshalIndent(config, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
