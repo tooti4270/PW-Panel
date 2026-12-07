@@ -34,6 +34,7 @@ export function useStatusQuery() {
     status,
     fetched: query.data !== undefined || query.isError,
     fetchError: query.error ? (query.error as Error).message : '',
+    dataUpdatedAt: query.dataUpdatedAt,
     refresh,
   };
 }

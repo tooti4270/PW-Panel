@@ -62,7 +62,10 @@ export function ResourceCard({
           {percent.toFixed(0)}%
         </span>
       </div>
-      <div className="ov-res-value">
+      <div
+        className="ov-res-value"
+        style={percent >= 75 ? { color: tone } : undefined}
+      >
         {value}
         {detail ? <span className="ov-res-detail">{detail}</span> : null}
       </div>

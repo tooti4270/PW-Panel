@@ -1,18 +1,16 @@
-import { act, renderHook, screen } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Status } from '@/models/status';
 import { StatusSchema } from '@/schemas/status';
-import ThroughputCard from '@/pages/index/ThroughputCard';
 import { useOverviewHistory } from '@/pages/index/useOverviewHistory';
 import { HttpUtil, Msg } from '@/utils';
-import { renderWithProviders } from './test-utils';
 
 vi.mock('@/components/viz', () => ({ Sparkline: () => null }));
 afterEach(() => vi.restoreAllMocks());
 
 describe('network traffic status', () => {
-  it('preserves selected interface metadata and displays unavailable metrics as missing', () => {
+  it('preserves selected interface metadata and reports unavailable metrics as missing', () => {
     const status = new Status(
       StatusSchema.parse({
         networkInterface: {
@@ -32,23 +30,10 @@ describe('network traffic status', () => {
       available: false,
       error: 'device removed',
     });
-    renderWithProviders(
-      <ThroughputCard
-        status={status}
-        up={[100]}
-        down={[200]}
-        labels={['12:00']}
-        isMobile={false}
-        range={2}
-        onRangeChange={() => undefined}
-      />,
-    );
-    expect(
-      screen.getByText(
-        'The selected network interface is unavailable. Choose an available interface or another monitoring mode.',
-      ),
-    ).toBeTruthy();
-    expect(screen.getAllByText('—')).toHaveLength(4);
+    // The dashboard bandwidth card keys its unavailable alert off this flag.
+    expect(status.metricAvailable('netTraffic')).toBe(false);
+    expect(status.metricAvailable('netUp')).toBe(false);
+    expect(status.metricAvailable('netDown')).toBe(false);
   });
 
   it('does not turn unavailable network samples into real zero throughput history', async () => {

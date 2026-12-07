@@ -18,7 +18,6 @@ import {
   ApiOutlined,
   ArrowDownOutlined,
   ArrowUpOutlined,
-  CheckCircleOutlined,
   ClockCircleOutlined,
   CloudDownloadOutlined,
   CloudServerOutlined,
@@ -30,10 +29,10 @@ import {
   EyeOutlined,
   HddOutlined,
   LineChartOutlined,
-  PauseCircleOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
   TeamOutlined,
+  UserDeleteOutlined,
 } from '@ant-design/icons';
 
 import { HttpUtil, SizeFormatter, TimeFormatter, ClipboardManager, FileManager } from '@/utils';
@@ -50,7 +49,6 @@ import AppSidebar from '@/layouts/AppSidebar';
 import { LazyMount } from '@/components/utility';
 import SponsorSlot from '@/components/sponsor/SponsorSlot';
 import { setMessageInstance } from '@/utils/messageBus';
-import { formatPanelVersion } from '@/lib/panel-version';
 import { activateOnKey } from '@/utils/a11y';
 import { Sparkline } from '@/components/viz';
 import OverviewActionBar from './OverviewActionBar';
@@ -82,7 +80,7 @@ export default function IndexPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { isDark, isUltra, antdThemeConfig } = useTheme();
-  const { status, fetched, fetchError, refresh } = useStatusQuery();
+  const { status, fetched, fetchError, dataUpdatedAt, refresh } = useStatusQuery();
   const { isMobile } = useMediaQuery();
   const [messageApi, messageContextHolder] = message.useMessage();
   useEffect(() => {
@@ -209,10 +207,7 @@ export default function IndexPage() {
       ? t('pages.index.ov.share', { percent: Math.round((value / summary.total) * 100) })
       : undefined;
 
-  const xrayRunning = status.xray.state === 'running';
   const netAvailable = status.metricAvailable('netTraffic');
-  const trafficTotal = status.netTraffic.sent + status.netTraffic.recv;
-  const recvShare = trafficTotal > 0 ? (status.netTraffic.recv / trafficTotal) * 100 : 50;
 
   const rangeAction = (
     <OverviewRangeSelect value={historyRange} onChange={setHistoryRange} />
@@ -313,11 +308,6 @@ export default function IndexPage() {
                       <KpiCard
                         label={t('clients')}
                         value={summary ? summary.total.toLocaleString() : '—'}
-                        hint={
-                          summary
-                            ? `${summary.onlineCount.toLocaleString()} ${t('online')}`
-                            : undefined
-                        }
                         icon={<TeamOutlined aria-hidden />}
                       />
                     </Col>
@@ -359,10 +349,11 @@ export default function IndexPage() {
                     </Col>
                     <Col xs={12} sm={8} xl={4}>
                       <KpiCard
-                        label={t('disabled')}
-                        value={summary ? summary.deactiveCount.toLocaleString() : '—'}
-                        hint={summary ? share(summary.deactiveCount) : undefined}
-                        icon={<PauseCircleOutlined aria-hidden />}
+                        label={t('subscription.expired')}
+                        value={summary ? summary.expiredCount.toLocaleString() : '—'}
+                        hint={summary ? share(summary.expiredCount) : undefined}
+                        icon={<UserDeleteOutlined aria-hidden />}
+                        tone="var(--ant-color-error)"
                       />
                     </Col>
                   </Row>
@@ -553,41 +544,10 @@ export default function IndexPage() {
                         <div className="ov-sys-grid">
                           <div className="ov-sys-cell">
                             <span className="ov-sys-cell-label">
-                              {t('pages.index.ov.panelVersion')}
-                            </span>
-                            <span className="ov-sys-cell-value">
-                              {formatPanelVersion(displayVersion)}
-                            </span>
-                          </div>
-                          <div className="ov-sys-cell">
-                            <span className="ov-sys-cell-label">Xray</span>
-                            <span className="ov-sys-cell-value">
-                              {xrayRunning ? (
-                                <CheckCircleOutlined
-                                  aria-hidden
-                                  style={{ color: 'var(--ant-color-success)' }}
-                                />
-                              ) : (
-                                <ExclamationCircleOutlined
-                                  aria-hidden
-                                  style={{ color: 'var(--ant-color-error)' }}
-                                />
-                              )}{' '}
-                              {status.xray.version || '—'}
-                            </span>
-                          </div>
-                          <div className="ov-sys-cell">
-                            <span className="ov-sys-cell-label">
                               {t('pages.index.ov.loadAverage')}
                             </span>
                             <span className="ov-sys-cell-value">
                               {status.loads.map((v) => v.toFixed(2)).join(' · ') || '—'}
-                            </span>
-                          </div>
-                          <div className="ov-sys-cell">
-                            <span className="ov-sys-cell-label">{t('pages.index.ov.cores')}</span>
-                            <span className="ov-sys-cell-value">
-                              {status.cpuCores} / {status.logicalPro}
                             </span>
                           </div>
                           <div className="ov-sys-cell">
@@ -633,6 +593,16 @@ export default function IndexPage() {
                             <span className="ov-mono ov-ip-v6">{status.publicIP.ipv6}</span>
                           </span>
                         </div>
+                        {dataUpdatedAt ? (
+                          <p className="ov-updated">
+                            {t('pages.index.ov.updatedAt', {
+                              time: new Date(dataUpdatedAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              }),
+                            })}
+                          </p>
+                        ) : null}
                       </SectionCard>
                     </Col>
                   </Row>
@@ -642,21 +612,18 @@ export default function IndexPage() {
                     title={t('pages.index.connectionCount')}
                     icon={<ApiOutlined aria-hidden />}
                     action={
-                      <span className="ov-sec-actions">
-                        {!isMobile && (
-                          <span className="ov-legend">
-                            <span className="ov-legend-item">
-                              <span className="ov-dot" style={{ background: 'var(--ant-color-primary)' }} />
-                              TCP
-                            </span>
-                            <span className="ov-legend-item">
-                              <span className="ov-dot" style={{ background: 'var(--ant-color-text-tertiary)' }} />
-                              UDP
-                            </span>
+                      !isMobile ? (
+                        <span className="ov-legend">
+                          <span className="ov-legend-item">
+                            <span className="ov-dot" style={{ background: 'var(--ant-color-primary)' }} />
+                            TCP
                           </span>
-                        )}
-                        {rangeAction}
-                      </span>
+                          <span className="ov-legend-item">
+                            <span className="ov-dot" style={{ background: 'var(--ant-color-text-tertiary)' }} />
+                            UDP
+                          </span>
+                        </span>
+                      ) : undefined
                     }
                     contentClassName="ov-sec-body-flush"
                   >
@@ -698,7 +665,7 @@ export default function IndexPage() {
                     </div>
                   </SectionCard>
 
-                  {/* Row 4: panel users / quick links / traffic split. */}
+                  {/* Row 4: panel users / quick links. */}
                   <Row gutter={[10, 10]}>
                     {users && (
                       <Col xs={24} lg={8}>
@@ -751,7 +718,7 @@ export default function IndexPage() {
                         </SectionCard>
                       </Col>
                     )}
-                    <Col xs={24} lg={users ? 8 : 12}>
+                    <Col xs={24} lg={users ? 16 : 24}>
                       <SectionCard
                         title={t('pages.index.ov.quickTitle')}
                         icon={<ArrowUpOutlined aria-hidden />}
@@ -770,36 +737,6 @@ export default function IndexPage() {
                               <ArrowUpOutlined aria-hidden className="ov-quick-arrow" />
                             </button>
                           ))}
-                        </div>
-                      </SectionCard>
-                    </Col>
-                    <Col xs={24} lg={users ? 8 : 12}>
-                      <SectionCard
-                        title={t('pages.index.ov.trafficTitle')}
-                        icon={<DashboardOutlined aria-hidden />}
-                      >
-                        <div className="ov-traf-total">
-                          <span>{t('pages.index.ov.trafficTotal')}</span>
-                          <span className="ov-traf-total-value">
-                            {SizeFormatter.sizeFormat(trafficTotal)}
-                          </span>
-                        </div>
-                        <div className="ov-traf-bar" role="presentation">
-                          <span
-                            className="ov-traf-seg is-recv"
-                            style={{ width: `${recvShare}%` }}
-                          />
-                          <span className="ov-traf-seg is-sent" />
-                        </div>
-                        <div className="ov-traf-legend">
-                          <span className="ov-legend-item">
-                            <span className="ov-dot" style={{ background: 'var(--ant-color-primary)' }} />
-                            {SizeFormatter.sizeFormat(status.netTraffic.recv)}
-                          </span>
-                          <span className="ov-legend-item">
-                            <span className="ov-dot" style={{ background: 'var(--ant-color-text-tertiary)' }} />
-                            {SizeFormatter.sizeFormat(status.netTraffic.sent)}
-                          </span>
                         </div>
                       </SectionCard>
                     </Col>
