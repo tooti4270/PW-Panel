@@ -94,7 +94,7 @@ func seedGroupFixture(t *testing.T) *groupFixture {
 	other := seedGroupInbound(t, super.Id, 47202, "OTHER-REMARK")
 
 	gs := &GroupService{}
-	g, err := gs.CreateGroup(super, "grp-pool", "", 100*groupGB, 0)
+	g, err := gs.CreateGroup(super, "grp-pool", "", 100*groupGB, 0, 0)
 	if err != nil {
 		t.Fatalf("CreateGroup: %v", err)
 	}
@@ -175,10 +175,10 @@ func entryEnabled(t *testing.T, inboundId int, email string) bool {
 
 func TestGroupMutationsAreSuperOnly(t *testing.T) {
 	f := seedGroupFixture(t)
-	if _, err := f.gs.CreateGroup(f.admin, "nope", "", 0, 0); !errors.Is(err, ErrGroupForbidden) {
+	if _, err := f.gs.CreateGroup(f.admin, "nope", "", 0, 0, 0); !errors.Is(err, ErrGroupForbidden) {
 		t.Errorf("admin CreateGroup err = %v; want ErrGroupForbidden", err)
 	}
-	if _, err := f.gs.CreateGroup(f.reseller, "nope", "", 0, 0); !errors.Is(err, ErrGroupForbidden) {
+	if _, err := f.gs.CreateGroup(f.reseller, "nope", "", 0, 0, 0); !errors.Is(err, ErrGroupForbidden) {
 		t.Errorf("reseller CreateGroup err = %v; want ErrGroupForbidden", err)
 	}
 	if err := f.gs.DeleteGroup(f.admin, f.group.Id); !errors.Is(err, ErrGroupForbidden) {
@@ -261,7 +261,7 @@ func TestGroupPickerIsBlackBox(t *testing.T) {
 		t.Errorf("effective access = %v; want {%d}", eff, f.inbound.Id)
 	}
 	// Empty alias reads back as the neutral fallback, never the remark.
-	g2, err := f.gs.CreateGroup(f.super, "grp-noalias", "", 0, 0)
+	g2, err := f.gs.CreateGroup(f.super, "grp-noalias", "", 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +405,7 @@ func TestGroupPoolAccountingThroughCreate(t *testing.T) {
 func TestGroupPoolMaxClientsAndFrozen(t *testing.T) {
 	f := seedGroupFixture(t)
 
-	g2, err := f.gs.CreateGroup(f.super, "grp-capped", "", 0, 1)
+	g2, err := f.gs.CreateGroup(f.super, "grp-capped", "", 0, 1, 0)
 	if err != nil {
 		t.Fatalf("CreateGroup capped: %v", err)
 	}
@@ -478,7 +478,7 @@ func TestGroupDirectGrantWinsOverPool(t *testing.T) {
 	if err := db.Create(&model.InboundAccess{UserId: f.reseller.Id, InboundId: f.inbound.Id}).Error; err != nil {
 		t.Fatalf("direct grant: %v", err)
 	}
-	if err := f.gs.UpdateGroup(f.super, f.group.Id, "grp-pool", "", 1*groupGB, 0); err != nil {
+	if err := f.gs.UpdateGroup(f.super, f.group.Id, "grp-pool", "", 1*groupGB, 0, 0); err != nil {
 		t.Fatalf("UpdateGroup: %v", err)
 	}
 	if _, err := f.createViaFunnel(t, f.reseller, "direct-one@x", f.inbound.Id, 10*groupGB); err != nil {
@@ -608,7 +608,7 @@ func TestGroupPoolCutoffDisablesAndRestores(t *testing.T) {
 		Update("up", 50*groupGB).Error; err != nil {
 		t.Fatalf("set usage: %v", err)
 	}
-	if err := f.gs.UpdateGroup(f.super, f.group.Id, "grp-pool", "", 10*groupGB, 0); err != nil {
+	if err := f.gs.UpdateGroup(f.super, f.group.Id, "grp-pool", "", 10*groupGB, 0, 0); err != nil {
 		t.Fatalf("UpdateGroup cap: %v", err)
 	}
 	if err := f.gs.EvaluateGroupCutoffs(nil); err != nil {
@@ -625,7 +625,7 @@ func TestGroupPoolCutoffDisablesAndRestores(t *testing.T) {
 		t.Errorf("cutoff bookkeeping = active:%v clients:%q; want exactly {live@x}", g.CutoffActive, g.CutoffClients)
 	}
 	// Raising the cap restores exactly the cutoff set.
-	if err := f.gs.UpdateGroup(f.super, f.group.Id, "grp-pool", "", 100*groupGB, 0); err != nil {
+	if err := f.gs.UpdateGroup(f.super, f.group.Id, "grp-pool", "", 100*groupGB, 0, 0); err != nil {
 		t.Fatalf("UpdateGroup raise: %v", err)
 	}
 	if err := f.gs.EvaluateGroupCutoffs(nil); err != nil {

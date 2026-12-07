@@ -30,6 +30,21 @@ type Group struct {
 	VolumeCapBytes int64 `json:"volumeCapBytes" gorm:"default:0"`
 	// MaxClients caps the number of live GroupClient rows. 0 = unlimited.
 	MaxClients int `json:"maxClients" gorm:"default:0"`
+
+	// UsageCoefficient multiplies the traffic this group's clients burn
+	// in every group usage figure (pool standing, stored counters,
+	// analytics, assignee limits) — Rebecca Services parity. Default 1;
+	// validated to 0.01–100 on write. A per-assignment override lives on
+	// GroupAssignment.
+	UsageCoefficient float64 `json:"usageCoefficient" gorm:"default:1"`
+	// UsedTraffic / LifetimeUsedTraffic are the group's STORED counters
+	// (Rebecca parity): the recorder (GroupService.RecordGroupUsage)
+	// accumulates per-client usage deltas, coefficient-scaled. UsedTraffic
+	// is the current period — zeroed by ResetGroupUsage; Lifetime is never
+	// zeroed. The derived PoolUsage remains the live truth for caps; these
+	// counters exist so the list page and analytics have stable figures.
+	UsedTraffic         int64 `json:"usedTraffic" gorm:"default:0"`
+	LifetimeUsedTraffic int64 `json:"lifetimeUsedTraffic" gorm:"default:0"`
 	// Frozen blocks new creations under the group; Freeze/Unfreeze also
 	// disable/restore the group's existing clients (see GroupFreezeState).
 	Frozen bool `json:"frozen" gorm:"default:0"`
@@ -56,6 +71,12 @@ type GroupInbound struct {
 	GroupId   int    `json:"groupId" gorm:"uniqueIndex:idx_group_inbound,priority:1;index"`
 	InboundId int    `json:"inboundId" gorm:"uniqueIndex:idx_group_inbound,priority:2;index"`
 	Alias     string `json:"alias"`
+	// Sort is the membership's position in the group (Rebecca Services
+	// parity): the services page orders members with up/down/top controls
+	// and a group-assigned client's subscription lists its inbounds in
+	// this order. Assigned from the posted list's position when a caller
+	// does not send explicit values.
+	Sort int `json:"sort" gorm:"default:0"`
 }
 
 func (GroupInbound) TableName() string { return "group_inbounds" }
@@ -63,10 +84,60 @@ func (GroupInbound) TableName() string { return "group_inbounds" }
 // GroupAssignment hands one group to one user (an admin or a reseller).
 // Unique per (group, user): re-assigning is a no-op, transferring replaces
 // the source row's user atomically (see GroupService.Transfer).
+//
+// The Rebecca-hybrid fields give the bare link its per-assignee levers
+// (Rebecca's service_admins): an individual data limit and users limit
+// for THIS assignee in THIS group, the traffic-limit mode that decides
+// which counter the data limit reads, a flag hiding other users' traffic
+// from the assignee, a usage-coefficient override, and deleted-users
+// usage accounting (usage of clients the assignee created under the
+// group keeps counting after they are deleted, so deleting heavy clients
+// cannot dodge the limit; an optional cap bounds that accrual). The
+// counters are accumulated by the group usage recorder; enforcement
+// (GroupService.EvaluateAssignmentLimits) disables ONLY this assignee's
+// clients in this group and restores them exactly, via GroupLimitState.
 type GroupAssignment struct {
 	Id      int `json:"id" gorm:"primaryKey;autoIncrement"`
 	GroupId int `json:"groupId" gorm:"uniqueIndex:idx_group_assignment,priority:1;index"`
 	UserId  int `json:"userId" gorm:"uniqueIndex:idx_group_assignment,priority:2;index"`
+
+	// DataLimit caps the assignee's counted traffic in this group
+	// (bytes, coefficient-scaled). 0 = unlimited.
+	DataLimit int64 `json:"dataLimit" gorm:"default:0"`
+	// UsersLimit caps the number of live clients the assignee may hold
+	// under this group (creation gate). 0 = unlimited.
+	UsersLimit int `json:"usersLimit" gorm:"default:0"`
+	// TrafficLimitMode: "used" (default) reads UsedTraffic +
+	// DeletedUsersUsage; "created" reads CreatedTraffic.
+	TrafficLimitMode string `json:"trafficLimitMode" gorm:"default:'used'"`
+	// ShowUserTraffic lets the assignee see the group's client list
+	// (their own clients). False hides it, Rebecca's 403 behaviour.
+	ShowUserTraffic bool `json:"showUserTraffic" gorm:"default:true"`
+	// UsageCoefficient overrides the group's coefficient for this
+	// assignee's counters. Nil = inherit the group's.
+	UsageCoefficient *float64 `json:"usageCoefficient"`
+	// DeletedUsersUsage is the accrued usage of this assignee's deleted
+	// group clients (see GroupService.AttributeDeletedUsage).
+	DeletedUsersUsage int64 `json:"deletedUsersUsage" gorm:"default:0"`
+	// DeleteUserUsageLimit caps DeletedUsersUsage when enabled: reaching
+	// it limits the assignee exactly like reaching DataLimit.
+	DeleteUserUsageLimitEnabled bool  `json:"deleteUserUsageLimitEnabled" gorm:"default:0"`
+	DeleteUserUsageLimit        int64 `json:"deleteUserUsageLimit" gorm:"default:0"`
+
+	// Stored counters (recorder-accumulated, coefficient-scaled):
+	// UsedTraffic = current-period usage of the assignee's live group
+	// clients (zeroed by ResetGroupUsage, Rebecca parity); CreatedTraffic
+	// = usage of clients the assignee created under the group, including
+	// their post-delete tail; LifetimeUsedTraffic is never zeroed.
+	UsedTraffic         int64 `json:"usedTraffic" gorm:"default:0"`
+	CreatedTraffic      int64 `json:"createdTraffic" gorm:"default:0"`
+	LifetimeUsedTraffic int64 `json:"lifetimeUsedTraffic" gorm:"default:0"`
+
+	// LimitDisabled marks that the limit evaluator currently holds this
+	// assignee's group clients disabled; LimitDisabledEmails is the JSON
+	// list it switched off (the restore set). Internal bookkeeping.
+	LimitDisabled       bool   `json:"-" gorm:"default:0"`
+	LimitDisabledEmails string `json:"-" gorm:"default:''"`
 }
 
 func (GroupAssignment) TableName() string { return "group_assignments" }
@@ -121,3 +192,51 @@ type ClientGroupMembership struct {
 }
 
 func (ClientGroupMembership) TableName() string { return "client_group_memberships" }
+
+// GroupLimitState is one client's snapshotted enable flag on one inbound,
+// taken by the per-assignee limit evaluator when it disables an
+// assignee's group clients, so the restore is EXACT (a client that was
+// already disabled stays disabled) — the GroupFreezeState pattern, keyed
+// per (group, assignee) instead of per group. Rows exist only while the
+// assignment is limit-disabled.
+type GroupLimitState struct {
+	Id         int    `json:"id" gorm:"primaryKey;autoIncrement"`
+	GroupId    int    `json:"groupId" gorm:"uniqueIndex:idx_group_limit,priority:1;index"`
+	UserId     int    `json:"userId" gorm:"uniqueIndex:idx_group_limit,priority:2;index"`
+	Email      string `json:"email" gorm:"uniqueIndex:idx_group_limit,priority:3"`
+	InboundId  int    `json:"inboundId" gorm:"uniqueIndex:idx_group_limit,priority:4"`
+	PrevEnable bool   `json:"prevEnable" gorm:"default:0"`
+}
+
+func (GroupLimitState) TableName() string { return "group_limit_states" }
+
+// GroupUsageBaseline is the recorder's per-client watermark: the
+// cumulative UsageSnapshot figure for one pool client as of the last
+// recorder tick. Deltas between ticks are what the stored counters,
+// limits and analytics accumulate, so a client's usage is counted
+// exactly once. The delete settlement reads the watermark to attribute
+// the not-yet-recorded tail to DeletedUsersUsage.
+type GroupUsageBaseline struct {
+	Id        int    `json:"id" gorm:"primaryKey;autoIncrement"`
+	GroupId   int    `json:"groupId" gorm:"uniqueIndex:idx_group_baseline,priority:1;index"`
+	Email     string `json:"email" gorm:"uniqueIndex:idx_group_baseline,priority:2"`
+	UserId    int    `json:"userId" gorm:"index"`
+	LastUsage int64  `json:"lastUsage" gorm:"default:0"`
+}
+
+func (GroupUsageBaseline) TableName() string { return "group_usage_baselines" }
+
+// GroupUsageBucket is one hour of recorded group usage for the analytics
+// endpoints (Rebecca's usage timeseries): Bytes is the
+// coefficient-scaled usage recorded into the hour starting at
+// BucketStart (unix seconds, hour-aligned). UserId 0 is the group total;
+// any other value is that assignee's share.
+type GroupUsageBucket struct {
+	Id          int   `json:"id" gorm:"primaryKey;autoIncrement"`
+	GroupId     int   `json:"groupId" gorm:"uniqueIndex:idx_group_bucket,priority:1;index"`
+	UserId      int   `json:"userId" gorm:"uniqueIndex:idx_group_bucket,priority:2;index"`
+	BucketStart int64 `json:"bucketStart" gorm:"uniqueIndex:idx_group_bucket,priority:3"`
+	Bytes       int64 `json:"bytes" gorm:"default:0"`
+}
+
+func (GroupUsageBucket) TableName() string { return "group_usage_buckets" }

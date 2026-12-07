@@ -3324,9 +3324,9 @@ export const sections: readonly Section[] = [
   },
   {
     id: 'inbound-groups',
-    title: 'Inbound Groups (black-box)',
+    title: 'Services (inbound groups)',
     description:
-      '§8 black-box groups: a named set of inbounds handed to a reseller/admin. Members see alias (display name) only — inbound contents stay hidden; the group carries a total cap, a customer cap, a freeze switch and one-click transfer.',
+      '§8 black-box groups (the «سرویس‌ها» / Services section): a named, ordered set of inbounds handed to a reseller/admin. Members see alias (display name) only — inbound contents stay hidden; the group carries a total cap, a customer cap, a freeze switch and one-click transfer. Hybrid extensions: per-assignee limits (data/users, used-vs-created mode, deleted-users accounting), usage coefficients, stored + lifetime counters, reset-usage, usage analytics and per-group client bulk actions.',
     endpoints: [
       { method: 'GET', path: '/panel/api/groups/list', summary: 'List groups visible to the caller' },
       { method: 'GET', path: '/panel/api/groups/get/:id', summary: 'Get one group (alias-only for assignees)' },
@@ -3340,6 +3340,16 @@ export const sections: readonly Section[] = [
       { method: 'POST', path: '/panel/api/groups/freeze/:id', summary: 'Freeze the group: cut every customer connection at once' },
       { method: 'POST', path: '/panel/api/groups/unfreeze/:id', summary: 'Unfreeze the group: restore exactly what the freeze cut' },
       { method: 'POST', path: '/panel/api/groups/transfer/:id', summary: 'Transfer the group to another reseller/admin in one click' },
+      { method: 'GET', path: '/panel/api/groups/summary', summary: 'Services summary band: totals, broken count, stored usage + lifetime (super admin)' },
+      { method: 'GET', path: '/panel/api/groups/users', summary: 'Assignable users by name for the pickers (super admin)' },
+      { method: 'POST', path: '/panel/api/groups/admins/:id', summary: 'Set per-assignee limits: data limit, users limit, used/created mode, show-user-traffic, coefficient override, deleted-users cap' },
+      { method: 'POST', path: '/panel/api/groups/reset-usage/:id', summary: 'Reset the group current usage counters (lifetime kept) and re-run limit evaluation' },
+      { method: 'POST', path: '/panel/api/groups/reset-deleted-usage/:id', summary: 'Reset one assignee deleted-users usage accrual' },
+      { method: 'GET', path: '/panel/api/groups/clients/:id', summary: 'Per-group client list (assignees: own clients, hidden when show-user-traffic is off)' },
+      { method: 'POST', path: '/panel/api/groups/clients-action/:id', summary: 'Bulk action on group clients: enable / disable / reset / delete (super admin)' },
+      { method: 'GET', path: '/panel/api/groups/usage/timeseries/:id', summary: 'Group usage timeseries (hour/day buckets, zero-filled)' },
+      { method: 'GET', path: '/panel/api/groups/usage/admins/:id', summary: 'Per-assignee usage distribution for the group' },
+      { method: 'GET', path: '/panel/api/groups/usage/admin-timeseries/:id', summary: 'One assignee usage trend inside the group (userId query)' },
     ],
   },
   {

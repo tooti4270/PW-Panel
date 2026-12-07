@@ -880,6 +880,7 @@ func (s *ResellerService) RefundDeleted(userId int, email string, usageAllTime i
 		// House client: nothing to settle — but a group pool row (an admin
 		// assignee's group creation has no wallet ledger row) still frees.
 		gs := &GroupService{}
+		_ = gs.AttributeDeletedUsage(email, usageAllTime)
 		_ = gs.ForgetGroupClient(email)
 		return nil
 	}
@@ -911,6 +912,11 @@ func (s *ResellerService) RefundDeleted(userId int, email string, usageAllTime i
 	if refund > row.ChargedBytes {
 		refund = row.ChargedBytes
 	}
+	// Deleted-users accounting (Rebecca hybrid): attribute the client's
+	// un-recorded usage tail to its group assignment BEFORE the pool row
+	// is deleted inside the transaction below.
+	gs := &GroupService{}
+	_ = gs.AttributeDeletedUsage(email, usageAllTime)
 	return database.GetDB().Transaction(func(tx *gorm.DB) error {
 		if err := addBucketSpent(tx, row.UserId, row.SiloId, -refund); err != nil {
 			return err

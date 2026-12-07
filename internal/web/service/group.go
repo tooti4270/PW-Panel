@@ -84,15 +84,30 @@ type GroupInboundView struct {
 	InboundId int    `json:"inboundId"`
 	Alias     string `json:"alias"`
 	Remark    string `json:"remark,omitempty"`
+	Sort      int    `json:"sort"`
+}
+
+// GroupAssignmentView is one assignment row enriched with the assignee's
+// username, for the services page's Admins tab.
+type GroupAssignmentView struct {
+	model.GroupAssignment
+	Username string `json:"username"`
 }
 
 // GroupView is a group with its membership, assignees and pool standing.
 type GroupView struct {
-	Group           model.Group        `json:"group"`
-	Inbounds        []GroupInboundView `json:"inbounds"`
-	AssignedUserIds []int              `json:"assignedUserIds"`
-	PoolClients     int                `json:"poolClients"`
-	PoolUsageBytes  int64              `json:"poolUsageBytes"`
+	Group           model.Group           `json:"group"`
+	Inbounds        []GroupInboundView    `json:"inbounds"`
+	AssignedUserIds []int                 `json:"assignedUserIds"`
+	Assignments     []GroupAssignmentView `json:"assignments"`
+	PoolClients     int                   `json:"poolClients"`
+	PoolUsageBytes  int64                 `json:"poolUsageBytes"`
+	// UserCount is the Rebecca user_count: distinct clients attached to
+	// the group, pool provenance and group-model membership combined.
+	UserCount int `json:"userCount"`
+	// Broken mirrors Rebecca's flag: a group with no member inbounds is
+	// broken (it hands out nothing).
+	Broken bool `json:"broken"`
 }
 
 // BlackBoxInbound is the ONLY inbound representation a non-super user may
@@ -117,7 +132,7 @@ func DisplayAlias(alias string, inboundId int) string {
 
 // --- CRUD (super admin only) ----------------------------------------------------
 
-func (s *GroupService) CreateGroup(caller *model.User, name, note string, volumeCapBytes int64, maxClients int) (*model.Group, error) {
+func (s *GroupService) CreateGroup(caller *model.User, name, note string, volumeCapBytes int64, maxClients int, usageCoefficient float64) (*model.Group, error) {
 	if err := requireGroupSuper(caller); err != nil {
 		return nil, err
 	}
@@ -128,7 +143,11 @@ func (s *GroupService) CreateGroup(caller *model.User, name, note string, volume
 	if volumeCapBytes < 0 || maxClients < 0 {
 		return nil, errors.New("group caps cannot be negative")
 	}
-	g := &model.Group{Name: name, Note: note, VolumeCapBytes: volumeCapBytes, MaxClients: maxClients}
+	coef, err := validateUsageCoefficient(usageCoefficient)
+	if err != nil {
+		return nil, err
+	}
+	g := &model.Group{Name: name, Note: note, VolumeCapBytes: volumeCapBytes, MaxClients: maxClients, UsageCoefficient: coef}
 	if err := database.GetDB().Create(g).Error; err != nil {
 		return nil, err
 	}
@@ -137,7 +156,7 @@ func (s *GroupService) CreateGroup(caller *model.User, name, note string, volume
 
 // UpdateGroup edits a group's levers. Frozen is NOT edited here — it moves
 // only through Freeze/Unfreeze, which also switch the clients.
-func (s *GroupService) UpdateGroup(caller *model.User, id int, name, note string, volumeCapBytes int64, maxClients int) error {
+func (s *GroupService) UpdateGroup(caller *model.User, id int, name, note string, volumeCapBytes int64, maxClients int, usageCoefficient float64) error {
 	if err := requireGroupSuper(caller); err != nil {
 		return err
 	}
@@ -148,10 +167,15 @@ func (s *GroupService) UpdateGroup(caller *model.User, id int, name, note string
 	if volumeCapBytes < 0 || maxClients < 0 {
 		return errors.New("group caps cannot be negative")
 	}
+	coef, err := validateUsageCoefficient(usageCoefficient)
+	if err != nil {
+		return err
+	}
 	res := database.GetDB().Model(&model.Group{}).Where("id = ?", id).
 		Updates(map[string]any{
 			"name": name, "note": note,
 			"volume_cap_bytes": volumeCapBytes, "max_clients": maxClients,
+			"usage_coefficient": coef,
 		})
 	if res.Error != nil {
 		return res.Error
@@ -200,7 +224,7 @@ func (s *GroupService) DeleteGroup(caller *model.User, id int, inboundSvc ...*In
 		if res.RowsAffected == 0 {
 			return ErrGroupNotFound
 		}
-		for _, m := range []any{&model.GroupInbound{}, &model.GroupAssignment{}, &model.GroupClient{}, &model.GroupFreezeState{}, &model.ClientGroupMembership{}} {
+		for _, m := range []any{&model.GroupInbound{}, &model.GroupAssignment{}, &model.GroupClient{}, &model.GroupFreezeState{}, &model.ClientGroupMembership{}, &model.GroupLimitState{}, &model.GroupUsageBaseline{}, &model.GroupUsageBucket{}} {
 			if err := tx.Where("group_id = ?", id).Delete(m).Error; err != nil {
 				return err
 			}
@@ -242,7 +266,7 @@ func (s *GroupService) view(g *model.Group) (*GroupView, error) {
 	db := database.GetDB()
 	var memberships []model.GroupInbound
 	if err := db.Model(&model.GroupInbound{}).Where("group_id = ?", g.Id).
-		Order("inbound_id asc").Find(&memberships).Error; err != nil {
+		Order("sort asc").Order("inbound_id asc").Find(&memberships).Error; err != nil {
 		return nil, err
 	}
 	remarks := map[int]string{}
@@ -260,22 +284,64 @@ func (s *GroupService) view(g *model.Group) (*GroupView, error) {
 			remarks[r.Id] = r.Remark
 		}
 	}
-	v := &GroupView{Group: *g, Inbounds: []GroupInboundView{}, AssignedUserIds: []int{}}
+	v := &GroupView{Group: *g, Inbounds: []GroupInboundView{}, AssignedUserIds: []int{}, Assignments: []GroupAssignmentView{}}
 	for _, m := range memberships {
 		v.Inbounds = append(v.Inbounds, GroupInboundView{
-			InboundId: m.InboundId, Alias: m.Alias, Remark: remarks[m.InboundId],
+			InboundId: m.InboundId, Alias: m.Alias, Remark: remarks[m.InboundId], Sort: m.Sort,
 		})
 	}
+	v.Broken = len(memberships) == 0
+	var assignments []model.GroupAssignment
 	if err := db.Model(&model.GroupAssignment{}).Where("group_id = ?", g.Id).
-		Pluck("user_id", &v.AssignedUserIds).Error; err != nil {
+		Order("user_id asc").Find(&assignments).Error; err != nil {
 		return nil, err
+	}
+	for _, a := range assignments {
+		v.AssignedUserIds = append(v.AssignedUserIds, a.UserId)
+		av := GroupAssignmentView{GroupAssignment: a}
+		if u, err := loadGroupUser(a.UserId); err == nil {
+			av.Username = u.Username
+		}
+		v.Assignments = append(v.Assignments, av)
 	}
 	usage, count, err := s.PoolUsage(g.Id)
 	if err != nil {
 		return nil, err
 	}
 	v.PoolUsageBytes, v.PoolClients = usage, count
+	userCount, err := s.GroupUserCount(g.Id)
+	if err != nil {
+		return nil, err
+	}
+	v.UserCount = userCount
 	return v, nil
+}
+
+// GroupUserCount counts the distinct clients attached to a group: pool
+// provenance rows plus group-model members whose record still exists.
+func (s *GroupService) GroupUserCount(groupId int) (int, error) {
+	db := database.GetDB()
+	set := map[string]bool{}
+	var poolEmails []string
+	if err := db.Model(&model.GroupClient{}).Where("group_id = ?", groupId).
+		Pluck("email", &poolEmails).Error; err != nil {
+		return 0, err
+	}
+	for _, e := range poolEmails {
+		set[emailKey(e)] = true
+	}
+	var memberEmails []string
+	if err := db.Table("client_group_memberships").
+		Select("clients.email").
+		Joins("JOIN clients ON clients.id = client_group_memberships.client_id").
+		Where("client_group_memberships.group_id = ?", groupId).
+		Pluck("clients.email", &memberEmails).Error; err != nil {
+		return 0, err
+	}
+	for _, e := range memberEmails {
+		set[emailKey(e)] = true
+	}
+	return len(set), nil
 }
 
 // ListGroups is the super admin's management list, real remarks and pool
@@ -313,11 +379,14 @@ func (s *GroupService) GroupDetail(caller *model.User, id int) (*GroupView, erro
 
 // --- membership & assignments (super admin only) --------------------------------
 
-// GroupInboundInput is one membership entry as posted: an inbound and the
-// alias its assignees will see.
+// GroupInboundInput is one membership entry as posted: an inbound, the
+// alias its assignees will see, and its position in the group. A nil Sort
+// means "use my position in the posted list" — the services page always
+// posts the full ordered list, so position IS the order.
 type GroupInboundInput struct {
 	InboundId int    `json:"inboundId" form:"inboundId"`
 	Alias     string `json:"alias" form:"alias"`
+	Sort      *int   `json:"sort" form:"sort"`
 }
 
 // SetGroupInbounds replaces a group's membership set wholesale. Removing an
@@ -338,7 +407,7 @@ func (s *GroupService) SetGroupInbounds(caller *model.User, groupId int, inputs 
 	}
 	seen := map[int]bool{}
 	rows := make([]model.GroupInbound, 0, len(inputs))
-	for _, in := range inputs {
+	for i, in := range inputs {
 		if in.InboundId <= 0 || seen[in.InboundId] {
 			continue
 		}
@@ -351,8 +420,12 @@ func (s *GroupService) SetGroupInbounds(caller *model.User, groupId int, inputs 
 		if n == 0 {
 			return fmt.Errorf("inbound %d not found", in.InboundId)
 		}
+		sortPos := i
+		if in.Sort != nil {
+			sortPos = *in.Sort
+		}
 		rows = append(rows, model.GroupInbound{
-			GroupId: groupId, InboundId: in.InboundId, Alias: strings.TrimSpace(in.Alias),
+			GroupId: groupId, InboundId: in.InboundId, Alias: strings.TrimSpace(in.Alias), Sort: sortPos,
 		})
 	}
 	if err := database.GetDB().Transaction(func(tx *gorm.DB) error {
@@ -771,10 +844,25 @@ func emailsOfGroupRows(rows []model.GroupClient) []string {
 
 // PoolUsage derives a group's pool standing: live client count and the sum
 // of those clients' lifetime usage (UsageSnapshot = cumulative Up+Down,
-// the figure the existing accounting attributes to each client's owner).
-// Derived on every read, never stored, so it cannot drift from the ledger
-// it caps.
+// the figure the existing accounting attributes to each client's owner),
+// scaled by the group's usage coefficient (Rebecca parity: with the
+// default coefficient of 1 the figure is exactly the raw sum). Derived on
+// every read, never stored, so it cannot drift from the ledger it caps.
 func (s *GroupService) PoolUsage(groupId int) (usageBytes int64, count int, err error) {
+	raw, count, err := s.PoolUsageRaw(groupId)
+	if err != nil {
+		return 0, 0, err
+	}
+	g, err := s.GetGroup(groupId)
+	if err != nil {
+		return 0, 0, err
+	}
+	return scaleByCoefficient(raw, groupCoefficientOf(g)), count, nil
+}
+
+// PoolUsageRaw is PoolUsage without the coefficient: the raw byte sum the
+// usage recorder diffs against its per-client baselines.
+func (s *GroupService) PoolUsageRaw(groupId int) (usageBytes int64, count int, err error) {
 	rows, err := s.liveGroupClients(groupId)
 	if err != nil {
 		return 0, 0, err
@@ -858,7 +946,48 @@ func (s *GroupService) CheckGroupCreate(user *model.User, inboundId int, newTota
 			common.FormatTraffic(groupMax64(g.VolumeCapBytes-usage, 0)), common.FormatTraffic(g.VolumeCapBytes),
 			common.FormatTraffic(newTotal))
 	}
+	// Per-assignee users limit (Rebecca parity): the creator's own live
+	// clients under this group may not exceed their assignment's limit.
+	if assignment, err := s.AssignmentFor(g.Id, user.Id); err == nil && assignment != nil && assignment.UsersLimit > 0 {
+		mine, err := s.liveGroupClientsForUser(g.Id, user.Id)
+		if err != nil {
+			return nil, err
+		}
+		if len(mine) >= assignment.UsersLimit {
+			return nil, fmt.Errorf("%w: you already hold the maximum of %d accounts in group %q | شما در گروه «%s» به سقف %d حساب خود رسیده‌اید",
+				ErrGroupPoolFull, assignment.UsersLimit, g.Name, g.Name, assignment.UsersLimit)
+		}
+	}
 	return g, nil
+}
+
+// AssignmentFor loads one (group, user) assignment row, or nil.
+func (s *GroupService) AssignmentFor(groupId, userId int) (*model.GroupAssignment, error) {
+	row := &model.GroupAssignment{}
+	err := database.GetDB().Model(&model.GroupAssignment{}).
+		Where("group_id = ? AND user_id = ?", groupId, userId).First(row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
+// liveGroupClientsForUser is liveGroupClients narrowed to one creator.
+func (s *GroupService) liveGroupClientsForUser(groupId, userId int) ([]model.GroupClient, error) {
+	rows, err := s.liveGroupClients(groupId)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.GroupClient, 0, len(rows))
+	for _, r := range rows {
+		if r.UserId == userId {
+			out = append(out, r)
+		}
+	}
+	return out, nil
 }
 
 func groupMax64(a, b int64) int64 {

@@ -118,6 +118,9 @@ func allModels() []any {
 		&model.GroupClient{},
 		&model.GroupFreezeState{},
 		&model.ClientGroupMembership{},
+		&model.GroupLimitState{},
+		&model.GroupUsageBaseline{},
+		&model.GroupUsageBucket{},
 		// §9 sponsors (master table + distributed feed cache).
 		&model.Sponsor{},
 		&model.SponsorFeedCache{},

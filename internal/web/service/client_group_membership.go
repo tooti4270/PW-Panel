@@ -25,24 +25,37 @@ import (
 // the ordinary Attach/Detach machinery, so node sync, traffic rows and
 // per-inbound settings behave exactly as a manual attach/detach would.
 
-// ExpandGroupIds returns the sorted union of the given groups' inbounds,
+// ExpandGroupIds returns the union of the given groups' inbounds,
 // restricted to inbounds that still exist (a group can outlive an
-// inbound that was deleted out from under it).
+// inbound that was deleted out from under it). The union is ordered by
+// group membership order (Rebecca hybrid): an inbound's key is the
+// smallest Sort it holds in any of the given groups, ties broken by
+// inbound id — so a single-group client's expansion follows the group's
+// own order exactly.
 func (s *ClientService) ExpandGroupIds(groupIds []int) ([]int, error) {
 	groupIds = uniqueInts(groupIds)
 	if len(groupIds) == 0 {
 		return []int{}, nil
 	}
-	var ids []int
+	type row struct {
+		InboundId int
+		MinSort   int
+	}
+	var rows []row
 	err := database.GetDB().Table("group_inbounds").
-		Select("group_inbounds.inbound_id").
+		Select("group_inbounds.inbound_id AS inbound_id, MIN(group_inbounds.sort) AS min_sort").
 		Joins("JOIN inbounds ON inbounds.id = group_inbounds.inbound_id").
 		Where("group_inbounds.group_id IN ?", groupIds).
 		Group("group_inbounds.inbound_id").
+		Order("min_sort ASC").
 		Order("group_inbounds.inbound_id ASC").
-		Pluck("group_inbounds.inbound_id", &ids).Error
+		Scan(&rows).Error
 	if err != nil {
 		return nil, err
+	}
+	ids := make([]int, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.InboundId)
 	}
 	return ids, nil
 }

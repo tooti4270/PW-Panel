@@ -63,11 +63,11 @@ func newGroupAPIFixture(t *testing.T) *groupAPIFixture {
 		t.Fatal(err)
 	}
 	var gs service.GroupService
-	g, err := gs.CreateGroup(super, "idor-group", "", 0, 0)
+	g, err := gs.CreateGroup(super, "idor-group", "", 0, 0, 0)
 	if err != nil {
 		t.Fatalf("CreateGroup: %v", err)
 	}
-	other, err := gs.CreateGroup(super, "other-group", "", 0, 0)
+	other, err := gs.CreateGroup(super, "other-group", "", 0, 0, 0)
 	if err != nil {
 		t.Fatalf("CreateGroup other: %v", err)
 	}

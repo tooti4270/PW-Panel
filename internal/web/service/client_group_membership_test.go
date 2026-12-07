@@ -17,7 +17,7 @@ func groupTestSuper() *model.User { return &model.User{Id: 1, IsSuperAdmin: true
 
 func mkGroupWithInbounds(t *testing.T, gs *GroupService, name string, inboundIds ...int) *model.Group {
 	t.Helper()
-	g, err := gs.CreateGroup(groupTestSuper(), name, "", 0, 0)
+	g, err := gs.CreateGroup(groupTestSuper(), name, "", 0, 0, 0)
 	if err != nil {
 		t.Fatalf("CreateGroup(%s): %v", name, err)
 	}

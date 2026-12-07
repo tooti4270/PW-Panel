@@ -904,10 +904,54 @@ func (s *SubService) getInboundsBySubId(subId string) ([]*model.Inbound, error) 
 	if err != nil {
 		return nil, err
 	}
+	applyGroupInboundOrder(subId, inbounds)
 	if err := s.loadSubscriptionHosts(inbounds); err != nil {
 		return nil, err
 	}
 	return inbounds, nil
+}
+
+// applyGroupInboundOrder layers the group-membership order (Rebecca
+// hybrid §8) over the loader's sub_sort_index/id order: a stable sort by
+// the smallest group Sort each inbound holds across the subscription's
+// clients' groups. Memberships whose sorts are all unset (0) — every
+// group created before ordering existed, and every auto exact-set group —
+// leave the loaded order untouched, so only a deliberately ordered group
+// changes a delivered subscription's link order.
+func applyGroupInboundOrder(subId string, inbounds []*model.Inbound) {
+	if len(inbounds) < 2 {
+		return
+	}
+	db := database.GetDB()
+	type row struct {
+		InboundId int
+		MinSort   int
+	}
+	var rows []row
+	err := db.Table("group_inbounds").
+		Select("group_inbounds.inbound_id AS inbound_id, MIN(group_inbounds.sort) AS min_sort").
+		Joins("JOIN client_group_memberships ON client_group_memberships.group_id = group_inbounds.group_id").
+		Joins("JOIN clients ON clients.id = client_group_memberships.client_id").
+		Where("clients.sub_id = ?", subId).
+		Group("group_inbounds.inbound_id").
+		Scan(&rows).Error
+	if err != nil || len(rows) == 0 {
+		return
+	}
+	sorts := make(map[int]int, len(rows))
+	anyOrdered := false
+	for _, r := range rows {
+		sorts[r.InboundId] = r.MinSort
+		if r.MinSort != 0 {
+			anyOrdered = true
+		}
+	}
+	if !anyOrdered {
+		return
+	}
+	sort.SliceStable(inbounds, func(i, j int) bool {
+		return sorts[inbounds[i].Id] < sorts[inbounds[j].Id]
+	})
 }
 
 func (s *SubService) loadInboundsBySubId(subId string) ([]*model.Inbound, error) {

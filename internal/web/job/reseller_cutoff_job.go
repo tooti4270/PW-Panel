@@ -25,6 +25,14 @@ func (j *ResellerCutoffJob) Run() {
 	if err := j.groupService.EvaluateGroupCutoffs(&j.inboundService); err != nil {
 		logger.Warning("group pool cutoff job: ", err)
 	}
+	// Rebecca hybrid: advance the stored group usage counters, then
+	// enforce per-assignee limits against the fresh figures.
+	if err := j.groupService.RecordGroupUsage(); err != nil {
+		logger.Warning("group usage recorder job: ", err)
+	}
+	if err := j.groupService.EvaluateAssignmentLimits(&j.inboundService); err != nil {
+		logger.Warning("group assignment limits job: ", err)
+	}
 	if err := j.resellerService.SnapshotDailyUsage(); err != nil {
 		logger.Warning("reseller daily usage snapshot: ", err)
 	}

@@ -14,6 +14,7 @@ package controller
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -31,6 +32,8 @@ func NewInboundGroupController(g *gin.RouterGroup) *InboundGroupController {
 	a := &InboundGroupController{}
 	g.GET("/picker", a.picker)
 	g.GET("/list", a.list)
+	g.GET("/summary", a.summary)
+	g.GET("/users", a.users)
 	g.GET("/get/:id", a.get)
 	g.POST("/add", a.add)
 	g.POST("/update/:id", a.update)
@@ -41,6 +44,16 @@ func NewInboundGroupController(g *gin.RouterGroup) *InboundGroupController {
 	g.POST("/freeze/:id", a.freeze)
 	g.POST("/unfreeze/:id", a.unfreeze)
 	g.POST("/transfer/:id", a.transfer)
+	// Rebecca-hybrid endpoints: per-assignee limits, reset-usage,
+	// per-group clients with bulk actions, usage analytics.
+	g.POST("/admins/:id", a.setAdminLimits)
+	g.POST("/reset-usage/:id", a.resetUsage)
+	g.POST("/reset-deleted-usage/:id", a.resetDeletedUsage)
+	g.GET("/clients/:id", a.clients)
+	g.POST("/clients-action/:id", a.clientsAction)
+	g.GET("/usage/timeseries/:id", a.usageTimeseries)
+	g.GET("/usage/admins/:id", a.usageAdmins)
+	g.GET("/usage/admin-timeseries/:id", a.usageAdminTimeseries)
 	return a
 }
 
@@ -90,10 +103,11 @@ func (a *InboundGroupController) get(c *gin.Context) {
 // transports work. (ShouldBindJSON alone rejects the browser's form body
 // in the JSON decoder: "invalid character 'a' in literal null".)
 type inboundGroupForm struct {
-	Name           string `json:"name" form:"name"`
-	Note           string `json:"note" form:"note"`
-	VolumeCapBytes int64  `json:"volumeCapBytes" form:"volumeCapBytes"`
-	MaxClients     int    `json:"maxClients" form:"maxClients"`
+	Name             string  `json:"name" form:"name"`
+	Note             string  `json:"note" form:"note"`
+	VolumeCapBytes   int64   `json:"volumeCapBytes" form:"volumeCapBytes"`
+	MaxClients       int     `json:"maxClients" form:"maxClients"`
+	UsageCoefficient float64 `json:"usageCoefficient" form:"usageCoefficient"`
 }
 
 func (a *InboundGroupController) add(c *gin.Context) {
@@ -102,7 +116,7 @@ func (a *InboundGroupController) add(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
-	g, err := a.groupService.CreateGroup(actorOf(c), form.Name, form.Note, form.VolumeCapBytes, form.MaxClients)
+	g, err := a.groupService.CreateGroup(actorOf(c), form.Name, form.Note, form.VolumeCapBytes, form.MaxClients, form.UsageCoefficient)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
@@ -120,7 +134,7 @@ func (a *InboundGroupController) update(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
-	if err := a.groupService.UpdateGroup(actorOf(c), id, form.Name, form.Note, form.VolumeCapBytes, form.MaxClients); err != nil {
+	if err := a.groupService.UpdateGroup(actorOf(c), id, form.Name, form.Note, form.VolumeCapBytes, form.MaxClients, form.UsageCoefficient); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
@@ -173,6 +187,7 @@ func (a *InboundGroupController) setInbounds(c *gin.Context) {
 func parseFlattenedGroupInbounds(c *gin.Context) []service.GroupInboundInput {
 	ids := c.PostFormArray("inbounds[inboundId]")
 	aliases := c.PostFormArray("inbounds[alias]")
+	sorts := c.PostFormArray("inbounds[sort]")
 	out := make([]service.GroupInboundInput, 0, len(ids))
 	for i, raw := range ids {
 		id, err := strconv.Atoi(strings.TrimSpace(raw))
@@ -183,7 +198,13 @@ func parseFlattenedGroupInbounds(c *gin.Context) []service.GroupInboundInput {
 		if i < len(aliases) {
 			alias = aliases[i]
 		}
-		out = append(out, service.GroupInboundInput{InboundId: id, Alias: alias})
+		in := service.GroupInboundInput{InboundId: id, Alias: alias}
+		if i < len(sorts) {
+			if sv, err := strconv.Atoi(strings.TrimSpace(sorts[i])); err == nil {
+				in.Sort = &sv
+			}
+		}
+		out = append(out, in)
 	}
 	return out
 }
@@ -253,6 +274,246 @@ func (a *InboundGroupController) unfreeze(c *gin.Context) {
 type groupTransferForm struct {
 	FromUserId int `json:"fromUserId" form:"fromUserId"`
 	ToUserId   int `json:"toUserId" form:"toUserId"`
+}
+
+// --- Rebecca-hybrid handlers ------------------------------------------------------
+
+// summary feeds the services page's summary band (super only, enforced
+// in the service).
+func (a *InboundGroupController) summary(c *gin.Context) {
+	sum, err := a.groupService.GroupsSummary(actorOf(c))
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, sum, nil)
+}
+
+type groupUserOption struct {
+	Id         int    `json:"id"`
+	Username   string `json:"username"`
+	IsReseller bool   `json:"isReseller"`
+}
+
+// users lists the assignable panel users (non-super admins and
+// resellers) for the page's name-based pickers. Super only.
+func (a *InboundGroupController) users(c *gin.Context) {
+	actor := actorOf(c)
+	if actor == nil || !actor.IsSuperAdmin {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), service.ErrGroupForbidden)
+		return
+	}
+	var adminService service.AdminService
+	users, err := adminService.ListAdmins(actor)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	out := make([]groupUserOption, 0, len(users))
+	for _, u := range users {
+		if u.IsSuperAdmin {
+			continue
+		}
+		out = append(out, groupUserOption{Id: u.Id, Username: u.Username, IsReseller: u.IsReseller})
+	}
+	jsonObj(c, out, nil)
+}
+
+// groupAdminLimitsForm carries the limits dialog's fields. The
+// coefficient rides as a string so the form transport can express
+// "inherit" (empty) distinctly from a number.
+type groupAdminLimitsForm struct {
+	UserId                      int    `json:"userId" form:"userId"`
+	DataLimit                   int64  `json:"dataLimit" form:"dataLimit"`
+	UsersLimit                  int    `json:"usersLimit" form:"usersLimit"`
+	TrafficLimitMode            string `json:"trafficLimitMode" form:"trafficLimitMode"`
+	ShowUserTraffic             bool   `json:"showUserTraffic" form:"showUserTraffic"`
+	UsageCoefficient            string `json:"usageCoefficient" form:"usageCoefficient"`
+	DeleteUserUsageLimitEnabled bool   `json:"deleteUserUsageLimitEnabled" form:"deleteUserUsageLimitEnabled"`
+	DeleteUserUsageLimit        int64  `json:"deleteUserUsageLimit" form:"deleteUserUsageLimit"`
+}
+
+func (a *InboundGroupController) setAdminLimits(c *gin.Context) {
+	id, ok := inboundGroupIdParam(c)
+	if !ok {
+		return
+	}
+	var form groupAdminLimitsForm
+	if err := c.ShouldBind(&form); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	in := service.AssignmentLimitsInput{
+		DataLimit:                   form.DataLimit,
+		UsersLimit:                  form.UsersLimit,
+		TrafficLimitMode:            form.TrafficLimitMode,
+		ShowUserTraffic:             form.ShowUserTraffic,
+		DeleteUserUsageLimitEnabled: form.DeleteUserUsageLimitEnabled,
+		DeleteUserUsageLimit:        form.DeleteUserUsageLimit,
+	}
+	if raw := strings.TrimSpace(form.UsageCoefficient); raw != "" {
+		v, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+			return
+		}
+		in.UsageCoefficient = &v
+	}
+	if err := a.groupService.SetAssignmentLimits(actorOf(c), id, form.UserId, in, &a.inboundService); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySuccess"), nil)
+}
+
+func (a *InboundGroupController) resetUsage(c *gin.Context) {
+	id, ok := inboundGroupIdParam(c)
+	if !ok {
+		return
+	}
+	if err := a.groupService.ResetGroupUsage(actorOf(c), id, &a.inboundService); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySuccess"), nil)
+}
+
+func (a *InboundGroupController) resetDeletedUsage(c *gin.Context) {
+	id, ok := inboundGroupIdParam(c)
+	if !ok {
+		return
+	}
+	var form groupAssignForm
+	if err := c.ShouldBind(&form); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	if err := a.groupService.ResetDeletedUsersUsage(actorOf(c), id, form.UserId, &a.inboundService); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySuccess"), nil)
+}
+
+func (a *InboundGroupController) clients(c *gin.Context) {
+	id, ok := inboundGroupIdParam(c)
+	if !ok {
+		return
+	}
+	clients, err := a.groupService.GroupClients(actorOf(c), id)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, clients, nil)
+}
+
+type groupClientsActionForm struct {
+	Emails []string `json:"emails" form:"emails"`
+	Action string   `json:"action" form:"action"`
+}
+
+func (a *InboundGroupController) clientsAction(c *gin.Context) {
+	id, ok := inboundGroupIdParam(c)
+	if !ok {
+		return
+	}
+	var form groupClientsActionForm
+	if err := c.ShouldBind(&form); err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	if len(form.Emails) == 0 && c.ContentType() != "application/json" {
+		form.Emails = c.PostFormArray("emails")
+	}
+	n, err := a.groupService.GroupClientsAction(actorOf(c), id, form.Emails, form.Action, &a.inboundService)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, map[string]any{"affected": n}, nil)
+}
+
+// usageRange parses the analytics range query: start/end unix seconds
+// with Rebecca-like defaults (last 24 h for hour granularity, last 30
+// days for day).
+func usageRange(c *gin.Context) (start, end int64, granularity string) {
+	granularity = c.DefaultQuery("granularity", "hour")
+	if granularity != "day" {
+		granularity = "hour"
+	}
+	now := time.Now().Unix()
+	end = now
+	if v, err := strconv.ParseInt(c.Query("end"), 10, 64); err == nil && v > 0 {
+		end = v
+	}
+	span := int64(24 * 3600)
+	if granularity == "day" {
+		span = 30 * 86400
+	}
+	start = end - span
+	if v, err := strconv.ParseInt(c.Query("start"), 10, 64); err == nil && v > 0 {
+		start = v
+	}
+	if start >= end {
+		start = end - span
+	}
+	return start, end, granularity
+}
+
+func (a *InboundGroupController) usageTimeseries(c *gin.Context) {
+	id, ok := inboundGroupIdParam(c)
+	if !ok {
+		return
+	}
+	start, end, granularity := usageRange(c)
+	points, err := a.groupService.GroupUsageTimeseries(actorOf(c), id, start, end, granularity)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, map[string]any{
+		"serviceId": id, "start": start, "end": end,
+		"granularity": granularity, "points": points,
+	}, nil)
+}
+
+func (a *InboundGroupController) usageAdmins(c *gin.Context) {
+	id, ok := inboundGroupIdParam(c)
+	if !ok {
+		return
+	}
+	start, end, _ := usageRange(c)
+	admins, err := a.groupService.GroupUsageAdmins(actorOf(c), id, start, end)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, map[string]any{
+		"serviceId": id, "start": start, "end": end, "admins": admins,
+	}, nil)
+}
+
+func (a *InboundGroupController) usageAdminTimeseries(c *gin.Context) {
+	id, ok := inboundGroupIdParam(c)
+	if !ok {
+		return
+	}
+	userId, err := strconv.Atoi(c.Query("userId"))
+	if err != nil || userId <= 0 {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), service.ErrGroupNotAssigned)
+		return
+	}
+	start, end, granularity := usageRange(c)
+	points, err := a.groupService.GroupUsageAdminTimeseries(actorOf(c), id, userId, start, end, granularity)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
+		return
+	}
+	jsonObj(c, map[string]any{
+		"serviceId": id, "userId": userId, "start": start, "end": end,
+		"granularity": granularity, "points": points,
+	}, nil)
 }
 
 func (a *InboundGroupController) transfer(c *gin.Context) {
