@@ -8,6 +8,7 @@ export type ProcessState = string;
 export type Protocol = string;
 
 export interface AllSetting {
+  apiDocsEnabled: boolean;
   datepicker: string;
   discordAdminIds: string;
   discordBotBackup: boolean;
@@ -26,32 +27,16 @@ export interface AllSetting {
   externalTrafficInformURI: string;
   happLinkEnable: boolean;
   ipLimitAllowlist: string;
-  ldapAutoCreate: boolean;
-  ldapAutoDelete: boolean;
-  ldapBaseDN: string;
-  ldapBindDN: string;
-  ldapDefaultExpiryDays: number;
-  ldapDefaultLimitIP: number;
-  ldapDefaultTotalGB: number;
-  ldapEnable: boolean;
-  ldapFlagField: string;
-  ldapHost: string;
-  ldapInboundTags: string;
-  ldapInsecureSkipVerify: boolean;
-  ldapInvertFlag: boolean;
-  ldapPassword: string;
-  ldapPort: number;
-  ldapSyncCron: string;
-  ldapTruthyValues: string;
-  ldapUseTLS: boolean;
-  ldapUserAttr: string;
-  ldapUserFilter: string;
-  ldapVlessField: string;
   mcpEnable: boolean;
   networkTrafficInterface: string;
   networkTrafficMode: string;
   nodeDownThreshold: number;
   nodeTrafficFetchTimeout: number;
+  openvpnEmergencyForceEnabled: boolean;
+  openvpnEmergencyWindowEnd: string;
+  openvpnEmergencyWindowStart: string;
+  openvpnSpeedEmergencyMbps: number;
+  openvpnSpeedNormalMbps: number;
   outboundDownThreshold: number;
   pageSize: number;
   panelOutbound: string;
@@ -60,8 +45,9 @@ export interface AllSetting {
   publicIpv6Detect: boolean;
   publicIpv6Override: string;
   realityScanCandidates: string;
+  recordNodeUsage: boolean;
+  recordNodeUserUsage: boolean;
   remarkTemplate: string;
-  restartXrayOnClientDepleted?: boolean | null;
   restartXrayOnClientDisable: boolean;
   sessionMaxAge: number;
   smtpCpu: number;
@@ -76,6 +62,7 @@ export interface AllSetting {
   smtpPort: number;
   smtpTo: string;
   smtpUsername: string;
+  speedLimitEnabled: boolean;
   subAnnounce: string;
   subCalendarExpireInclusive: boolean;
   subCertFile: string;
@@ -88,6 +75,7 @@ export interface AllSetting {
   subClashTemplate: string;
   subClashURI: string;
   subClashUserAgentRegex: string;
+  subDisabledTemplate: string;
   subDomain: string;
   subEnable: boolean;
   subEnableRouting: boolean;
@@ -174,6 +162,7 @@ export interface AllSetting {
   subProfileUrl: string;
   subRateLimit: number;
   subRateLimitEnable: boolean;
+  subReadOnly: boolean;
   subRoutingRules: string;
   subShowIdentityOnAllLinks: boolean;
   subSingboxAutoDetect: boolean;
@@ -210,19 +199,10 @@ export interface AllSetting {
   webKeyFile: string;
   webListen: string;
   webPort: number;
-  wechatCpu: number;
-  wechatEnable: boolean;
-  wechatEnabledEvents: string;
-  wechatLang: string;
-  wechatMemory: number;
-  wechatMode: string;
-  wechatReportEnable: boolean;
-  wechatRunTime: string;
-  wechatToken: string;
-  wechatWebhookURL: string;
 }
 
 export interface AllSettingView {
+  apiDocsEnabled: boolean;
   datepicker: string;
   discordAdminIds: string;
   discordBotBackup: boolean;
@@ -242,41 +222,22 @@ export interface AllSettingView {
   happLinkEnable: boolean;
   hasApiToken: boolean;
   hasDiscordBotToken: boolean;
-  hasLdapPassword: boolean;
   hasNordSecret: boolean;
   hasSmtpPassword: boolean;
   hasTgBotToken: boolean;
   hasTwoFactorToken: boolean;
   hasWarpSecret: boolean;
-  hasWechatToken: boolean;
-  hasWechatWebhookURL: boolean;
   ipLimitAllowlist: string;
-  ldapAutoCreate: boolean;
-  ldapAutoDelete: boolean;
-  ldapBaseDN: string;
-  ldapBindDN: string;
-  ldapDefaultExpiryDays: number;
-  ldapDefaultLimitIP: number;
-  ldapDefaultTotalGB: number;
-  ldapEnable: boolean;
-  ldapFlagField: string;
-  ldapHost: string;
-  ldapInboundTags: string;
-  ldapInsecureSkipVerify: boolean;
-  ldapInvertFlag: boolean;
-  ldapPassword: string;
-  ldapPort: number;
-  ldapSyncCron: string;
-  ldapTruthyValues: string;
-  ldapUseTLS: boolean;
-  ldapUserAttr: string;
-  ldapUserFilter: string;
-  ldapVlessField: string;
   mcpEnable: boolean;
   networkTrafficInterface: string;
   networkTrafficMode: string;
   nodeDownThreshold: number;
   nodeTrafficFetchTimeout: number;
+  openvpnEmergencyForceEnabled: boolean;
+  openvpnEmergencyWindowEnd: string;
+  openvpnEmergencyWindowStart: string;
+  openvpnSpeedEmergencyMbps: number;
+  openvpnSpeedNormalMbps: number;
   outboundDownThreshold: number;
   pageSize: number;
   panelOutbound: string;
@@ -285,8 +246,9 @@ export interface AllSettingView {
   publicIpv6Detect: boolean;
   publicIpv6Override: string;
   realityScanCandidates: string;
+  recordNodeUsage: boolean;
+  recordNodeUserUsage: boolean;
   remarkTemplate: string;
-  restartXrayOnClientDepleted?: boolean | null;
   restartXrayOnClientDisable: boolean;
   sessionMaxAge: number;
   smtpCpu: number;
@@ -301,6 +263,7 @@ export interface AllSettingView {
   smtpPort: number;
   smtpTo: string;
   smtpUsername: string;
+  speedLimitEnabled: boolean;
   subAnnounce: string;
   subCalendarExpireInclusive: boolean;
   subCertFile: string;
@@ -313,6 +276,7 @@ export interface AllSettingView {
   subClashTemplate: string;
   subClashURI: string;
   subClashUserAgentRegex: string;
+  subDisabledTemplate: string;
   subDomain: string;
   subEnable: boolean;
   subEnableRouting: boolean;
@@ -399,6 +363,7 @@ export interface AllSettingView {
   subProfileUrl: string;
   subRateLimit: number;
   subRateLimitEnable: boolean;
+  subReadOnly: boolean;
   subRoutingRules: string;
   subShowIdentityOnAllLinks: boolean;
   subSingboxAutoDetect: boolean;
@@ -435,16 +400,6 @@ export interface AllSettingView {
   webKeyFile: string;
   webListen: string;
   webPort: number;
-  wechatCpu: number;
-  wechatEnable: boolean;
-  wechatEnabledEvents: string;
-  wechatLang: string;
-  wechatMemory: number;
-  wechatMode: string;
-  wechatReportEnable: boolean;
-  wechatRunTime: string;
-  wechatToken: string;
-  wechatWebhookURL: string;
 }
 
 export interface AmneziaWGLogs {
@@ -542,6 +497,10 @@ export interface Client {
   comment: string;
   created_at?: number;
   email: string;
+  emergencyEnabled?: boolean;
+  emergencyQuotaBytes?: number;
+  emergencyWindowEnd?: string;
+  emergencyWindowStart?: string;
   enable: boolean;
   expiryTime: number;
   flow?: string;
@@ -550,6 +509,7 @@ export interface Client {
   id?: string;
   keepAlive?: number | string;
   limitIp: number;
+  openvpnDeviceLimit?: number;
   password?: string;
   preSharedKey?: string;
   privateKey?: string;
@@ -618,6 +578,9 @@ export interface ClientRecord {
   comment: string;
   createdAt: number;
   email: string;
+  emergencyEnabled: boolean;
+  emergencyWindowEnd: string;
+  emergencyWindowStart: string;
   enable: boolean;
   expiryTime: number;
   flow: string;
@@ -628,6 +591,7 @@ export interface ClientRecord {
   keepAlive: number | string;
   limitHwid: number;
   limitIp: number;
+  openvpnDeviceLimit: number;
   password: string;
   preSharedKey: string;
   privateKey: string;
@@ -702,6 +666,8 @@ export interface ClientSlim {
 export interface ClientTraffic {
   down: number;
   email: string;
+  emergencyQuotaBytes: number;
+  emergencyUsedBytes: number;
   enable: boolean;
   expiryTime: number;
   id: number;
@@ -817,6 +783,7 @@ export interface Host {
   allowInsecure: boolean;
   alpn: string[];
   cipherSuites: string;
+  clashTemplate: string;
   createdAt: number;
   echConfigList: string;
   excludeFromSubTypes: string[];
@@ -828,6 +795,7 @@ export interface Host {
   inboundId: number;
   isDisabled: boolean;
   isHidden: boolean;
+  jsonTemplate: string;
   keepSniBlank: boolean;
   mihomoIpVersion: string;
   mihomoX25519: boolean;
@@ -844,6 +812,7 @@ export interface Host {
   security: string;
   serverDescription: string;
   shuffleHost: boolean;
+  singboxTemplate: string;
   sni: string;
   sniSharedRandom: boolean;
   snis?: string[];
@@ -859,6 +828,7 @@ export interface HostGroup {
   allowInsecure: boolean;
   alpn: string[];
   cipherSuites: string;
+  clashTemplate: string;
   echConfigList: string;
   excludeFromSubTypes: string[];
   finalMask: string;
@@ -869,6 +839,7 @@ export interface HostGroup {
   inboundIds: number[];
   isDisabled: boolean;
   isHidden: boolean;
+  jsonTemplate: string;
   keepSniBlank: boolean;
   mihomoIpVersion: string;
   mihomoX25519: boolean;
@@ -885,6 +856,7 @@ export interface HostGroup {
   security: string;
   serverDescription: string;
   shuffleHost: boolean;
+  singboxTemplate: string;
   sni: string;
   sniSharedRandom: boolean;
   snis: string[];
@@ -905,6 +877,7 @@ export interface HwidSlotStatus {
 
 export interface Inbound {
   clientStats: ClientTraffic[];
+  coefficient: number;
   disableFlow: boolean;
   down: number;
   enable: boolean;
@@ -916,6 +889,7 @@ export interface Inbound {
   listen: string;
   nodeId?: number | null;
   originNodeGuid?: string;
+  outboundBinding?: string;
   port: number;
   preserveClientTraffic?: boolean | null;
   protocol: Protocol;
@@ -924,10 +898,18 @@ export interface Inbound {
   shareAddr: string;
   shareAddrStrategy: string;
   sniffing: unknown;
+  speedLimitAfter: number;
+  speedLimitDown: number;
+  speedLimitEnable: boolean;
+  speedLimitSeparate: boolean;
+  speedLimitUp: number;
   streamSettings: unknown;
   subSortIndex: number;
   tag: string;
   total: number;
+  trafficMultiplier: number;
+  trafficMultiplierAfter: number;
+  trafficMultiplierEnable: boolean;
   trafficReset: string;
   trafficResetDay: number;
   up: number;

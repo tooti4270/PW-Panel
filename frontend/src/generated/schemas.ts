@@ -2,6 +2,10 @@
 export const SCHEMAS: Record<string, unknown> = {
   "AllSetting": {
     "properties": {
+      "apiDocsEnabled": {
+        "description": "Rebecca-parity runtime toggles (Settings mirror, 2026-12-07).",
+        "type": "boolean"
+      },
       "datepicker": {
         "type": "string"
       },
@@ -62,74 +66,6 @@ export const SCHEMAS: Record<string, unknown> = {
       "ipLimitAllowlist": {
         "type": "string"
       },
-      "ldapAutoCreate": {
-        "type": "boolean"
-      },
-      "ldapAutoDelete": {
-        "type": "boolean"
-      },
-      "ldapBaseDN": {
-        "type": "string"
-      },
-      "ldapBindDN": {
-        "type": "string"
-      },
-      "ldapDefaultExpiryDays": {
-        "minimum": 0,
-        "type": "integer"
-      },
-      "ldapDefaultLimitIP": {
-        "minimum": 0,
-        "type": "integer"
-      },
-      "ldapDefaultTotalGB": {
-        "minimum": 0,
-        "type": "integer"
-      },
-      "ldapEnable": {
-        "type": "boolean"
-      },
-      "ldapFlagField": {
-        "type": "string"
-      },
-      "ldapHost": {
-        "type": "string"
-      },
-      "ldapInboundTags": {
-        "type": "string"
-      },
-      "ldapInsecureSkipVerify": {
-        "type": "boolean"
-      },
-      "ldapInvertFlag": {
-        "type": "boolean"
-      },
-      "ldapPassword": {
-        "type": "string"
-      },
-      "ldapPort": {
-        "maximum": 65535,
-        "minimum": 0,
-        "type": "integer"
-      },
-      "ldapSyncCron": {
-        "type": "string"
-      },
-      "ldapTruthyValues": {
-        "type": "string"
-      },
-      "ldapUseTLS": {
-        "type": "boolean"
-      },
-      "ldapUserAttr": {
-        "type": "string"
-      },
-      "ldapUserFilter": {
-        "type": "string"
-      },
-      "ldapVlessField": {
-        "type": "string"
-      },
       "mcpEnable": {
         "type": "boolean"
       },
@@ -153,6 +89,24 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "nodeTrafficFetchTimeout": {
         "example": 4,
+        "type": "integer"
+      },
+      "openvpnEmergencyForceEnabled": {
+        "description": "OpenVPN emergency force switch (rework): when true, the global\nwindow above overrides every per-client emergency window.",
+        "type": "boolean"
+      },
+      "openvpnEmergencyWindowEnd": {
+        "type": "string"
+      },
+      "openvpnEmergencyWindowStart": {
+        "description": "OpenVPN emergency window (Phase 2; reworked 2026-12-06): the\npanel-global daily window \"HH:MM\" in the panel time zone\n(TimeLocation). It is the FORCE window — mandatory for every\nclient while OpenvpnEmergencyForceEnabled is on — and the\ndefault suggestion for a new client's own window. Both empty =\nunset. Per-client windows live on the client record.",
+        "type": "string"
+      },
+      "openvpnSpeedEmergencyMbps": {
+        "type": "integer"
+      },
+      "openvpnSpeedNormalMbps": {
+        "description": "OpenVPN per-window speeds (Phase 3): panel-global defaults in\nmegabits per second; 0 = unlimited. An OpenVPN inbound may\noverride either value in its own settings.",
         "type": "integer"
       },
       "outboundDownThreshold": {
@@ -186,12 +140,14 @@ export const SCHEMAS: Record<string, unknown> = {
       "realityScanCandidates": {
         "type": "string"
       },
+      "recordNodeUsage": {
+        "type": "boolean"
+      },
+      "recordNodeUserUsage": {
+        "type": "boolean"
+      },
       "remarkTemplate": {
         "type": "string"
-      },
-      "restartXrayOnClientDepleted": {
-        "nullable": true,
-        "type": "boolean"
       },
       "restartXrayOnClientDisable": {
         "type": "boolean"
@@ -243,6 +199,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "smtpUsername": {
         "type": "string"
       },
+      "speedLimitEnabled": {
+        "type": "boolean"
+      },
       "subAnnounce": {
         "type": "string"
       },
@@ -277,6 +236,9 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "string"
       },
       "subClashUserAgentRegex": {
+        "type": "string"
+      },
+      "subDisabledTemplate": {
         "type": "string"
       },
       "subDomain": {
@@ -544,6 +506,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "subRateLimitEnable": {
         "type": "boolean"
       },
+      "subReadOnly": {
+        "type": "boolean"
+      },
       "subRoutingRules": {
         "type": "string"
       },
@@ -663,43 +628,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "maximum": 65535,
         "minimum": 1,
         "type": "integer"
-      },
-      "wechatCpu": {
-        "maximum": 100,
-        "minimum": 0,
-        "type": "integer"
-      },
-      "wechatEnable": {
-        "type": "boolean"
-      },
-      "wechatEnabledEvents": {
-        "type": "string"
-      },
-      "wechatLang": {
-        "type": "string"
-      },
-      "wechatMemory": {
-        "maximum": 100,
-        "minimum": 0,
-        "type": "integer"
-      },
-      "wechatMode": {
-        "type": "string"
-      },
-      "wechatReportEnable": {
-        "type": "boolean"
-      },
-      "wechatRunTime": {
-        "type": "string"
-      },
-      "wechatToken": {
-        "type": "string"
-      },
-      "wechatWebhookURL": {
-        "type": "string"
       }
     },
     "required": [
+      "apiDocsEnabled",
       "datepicker",
       "discordAdminIds",
       "discordBotBackup",
@@ -718,32 +650,16 @@ export const SCHEMAS: Record<string, unknown> = {
       "externalTrafficInformURI",
       "happLinkEnable",
       "ipLimitAllowlist",
-      "ldapAutoCreate",
-      "ldapAutoDelete",
-      "ldapBaseDN",
-      "ldapBindDN",
-      "ldapDefaultExpiryDays",
-      "ldapDefaultLimitIP",
-      "ldapDefaultTotalGB",
-      "ldapEnable",
-      "ldapFlagField",
-      "ldapHost",
-      "ldapInboundTags",
-      "ldapInsecureSkipVerify",
-      "ldapInvertFlag",
-      "ldapPassword",
-      "ldapPort",
-      "ldapSyncCron",
-      "ldapTruthyValues",
-      "ldapUseTLS",
-      "ldapUserAttr",
-      "ldapUserFilter",
-      "ldapVlessField",
       "mcpEnable",
       "networkTrafficInterface",
       "networkTrafficMode",
       "nodeDownThreshold",
       "nodeTrafficFetchTimeout",
+      "openvpnEmergencyForceEnabled",
+      "openvpnEmergencyWindowEnd",
+      "openvpnEmergencyWindowStart",
+      "openvpnSpeedEmergencyMbps",
+      "openvpnSpeedNormalMbps",
       "outboundDownThreshold",
       "pageSize",
       "panelOutbound",
@@ -752,6 +668,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "publicIpv6Detect",
       "publicIpv6Override",
       "realityScanCandidates",
+      "recordNodeUsage",
+      "recordNodeUserUsage",
       "remarkTemplate",
       "restartXrayOnClientDisable",
       "sessionMaxAge",
@@ -767,6 +685,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "smtpPort",
       "smtpTo",
       "smtpUsername",
+      "speedLimitEnabled",
       "subAnnounce",
       "subCalendarExpireInclusive",
       "subCertFile",
@@ -779,6 +698,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subClashTemplate",
       "subClashURI",
       "subClashUserAgentRegex",
+      "subDisabledTemplate",
       "subDomain",
       "subEnable",
       "subEnableRouting",
@@ -865,6 +785,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subProfileUrl",
       "subRateLimit",
       "subRateLimitEnable",
+      "subReadOnly",
       "subRoutingRules",
       "subShowIdentityOnAllLinks",
       "subSingboxAutoDetect",
@@ -900,22 +821,16 @@ export const SCHEMAS: Record<string, unknown> = {
       "webDomain",
       "webKeyFile",
       "webListen",
-      "webPort",
-      "wechatCpu",
-      "wechatEnable",
-      "wechatEnabledEvents",
-      "wechatLang",
-      "wechatMemory",
-      "wechatMode",
-      "wechatReportEnable",
-      "wechatRunTime",
-      "wechatToken",
-      "wechatWebhookURL"
+      "webPort"
     ],
     "type": "object"
   },
   "AllSettingView": {
     "properties": {
+      "apiDocsEnabled": {
+        "description": "Rebecca-parity runtime toggles (Settings mirror, 2026-12-07).",
+        "type": "boolean"
+      },
       "datepicker": {
         "type": "string"
       },
@@ -979,9 +894,6 @@ export const SCHEMAS: Record<string, unknown> = {
       "hasDiscordBotToken": {
         "type": "boolean"
       },
-      "hasLdapPassword": {
-        "type": "boolean"
-      },
       "hasNordSecret": {
         "type": "boolean"
       },
@@ -997,81 +909,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "hasWarpSecret": {
         "type": "boolean"
       },
-      "hasWechatToken": {
-        "type": "boolean"
-      },
-      "hasWechatWebhookURL": {
-        "type": "boolean"
-      },
       "ipLimitAllowlist": {
-        "type": "string"
-      },
-      "ldapAutoCreate": {
-        "type": "boolean"
-      },
-      "ldapAutoDelete": {
-        "type": "boolean"
-      },
-      "ldapBaseDN": {
-        "type": "string"
-      },
-      "ldapBindDN": {
-        "type": "string"
-      },
-      "ldapDefaultExpiryDays": {
-        "minimum": 0,
-        "type": "integer"
-      },
-      "ldapDefaultLimitIP": {
-        "minimum": 0,
-        "type": "integer"
-      },
-      "ldapDefaultTotalGB": {
-        "minimum": 0,
-        "type": "integer"
-      },
-      "ldapEnable": {
-        "type": "boolean"
-      },
-      "ldapFlagField": {
-        "type": "string"
-      },
-      "ldapHost": {
-        "type": "string"
-      },
-      "ldapInboundTags": {
-        "type": "string"
-      },
-      "ldapInsecureSkipVerify": {
-        "type": "boolean"
-      },
-      "ldapInvertFlag": {
-        "type": "boolean"
-      },
-      "ldapPassword": {
-        "type": "string"
-      },
-      "ldapPort": {
-        "maximum": 65535,
-        "minimum": 0,
-        "type": "integer"
-      },
-      "ldapSyncCron": {
-        "type": "string"
-      },
-      "ldapTruthyValues": {
-        "type": "string"
-      },
-      "ldapUseTLS": {
-        "type": "boolean"
-      },
-      "ldapUserAttr": {
-        "type": "string"
-      },
-      "ldapUserFilter": {
-        "type": "string"
-      },
-      "ldapVlessField": {
         "type": "string"
       },
       "mcpEnable": {
@@ -1097,6 +935,24 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "nodeTrafficFetchTimeout": {
         "example": 4,
+        "type": "integer"
+      },
+      "openvpnEmergencyForceEnabled": {
+        "description": "OpenVPN emergency force switch (rework): when true, the global\nwindow above overrides every per-client emergency window.",
+        "type": "boolean"
+      },
+      "openvpnEmergencyWindowEnd": {
+        "type": "string"
+      },
+      "openvpnEmergencyWindowStart": {
+        "description": "OpenVPN emergency window (Phase 2; reworked 2026-12-06): the\npanel-global daily window \"HH:MM\" in the panel time zone\n(TimeLocation). It is the FORCE window — mandatory for every\nclient while OpenvpnEmergencyForceEnabled is on — and the\ndefault suggestion for a new client's own window. Both empty =\nunset. Per-client windows live on the client record.",
+        "type": "string"
+      },
+      "openvpnSpeedEmergencyMbps": {
+        "type": "integer"
+      },
+      "openvpnSpeedNormalMbps": {
+        "description": "OpenVPN per-window speeds (Phase 3): panel-global defaults in\nmegabits per second; 0 = unlimited. An OpenVPN inbound may\noverride either value in its own settings.",
         "type": "integer"
       },
       "outboundDownThreshold": {
@@ -1130,12 +986,14 @@ export const SCHEMAS: Record<string, unknown> = {
       "realityScanCandidates": {
         "type": "string"
       },
+      "recordNodeUsage": {
+        "type": "boolean"
+      },
+      "recordNodeUserUsage": {
+        "type": "boolean"
+      },
       "remarkTemplate": {
         "type": "string"
-      },
-      "restartXrayOnClientDepleted": {
-        "nullable": true,
-        "type": "boolean"
       },
       "restartXrayOnClientDisable": {
         "type": "boolean"
@@ -1187,6 +1045,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "smtpUsername": {
         "type": "string"
       },
+      "speedLimitEnabled": {
+        "type": "boolean"
+      },
       "subAnnounce": {
         "type": "string"
       },
@@ -1221,6 +1082,9 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "string"
       },
       "subClashUserAgentRegex": {
+        "type": "string"
+      },
+      "subDisabledTemplate": {
         "type": "string"
       },
       "subDomain": {
@@ -1488,6 +1352,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "subRateLimitEnable": {
         "type": "boolean"
       },
+      "subReadOnly": {
+        "type": "boolean"
+      },
       "subRoutingRules": {
         "type": "string"
       },
@@ -1607,43 +1474,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "maximum": 65535,
         "minimum": 1,
         "type": "integer"
-      },
-      "wechatCpu": {
-        "maximum": 100,
-        "minimum": 0,
-        "type": "integer"
-      },
-      "wechatEnable": {
-        "type": "boolean"
-      },
-      "wechatEnabledEvents": {
-        "type": "string"
-      },
-      "wechatLang": {
-        "type": "string"
-      },
-      "wechatMemory": {
-        "maximum": 100,
-        "minimum": 0,
-        "type": "integer"
-      },
-      "wechatMode": {
-        "type": "string"
-      },
-      "wechatReportEnable": {
-        "type": "boolean"
-      },
-      "wechatRunTime": {
-        "type": "string"
-      },
-      "wechatToken": {
-        "type": "string"
-      },
-      "wechatWebhookURL": {
-        "type": "string"
       }
     },
     "required": [
+      "apiDocsEnabled",
       "datepicker",
       "discordAdminIds",
       "discordBotBackup",
@@ -1663,41 +1497,22 @@ export const SCHEMAS: Record<string, unknown> = {
       "happLinkEnable",
       "hasApiToken",
       "hasDiscordBotToken",
-      "hasLdapPassword",
       "hasNordSecret",
       "hasSmtpPassword",
       "hasTgBotToken",
       "hasTwoFactorToken",
       "hasWarpSecret",
-      "hasWechatToken",
-      "hasWechatWebhookURL",
       "ipLimitAllowlist",
-      "ldapAutoCreate",
-      "ldapAutoDelete",
-      "ldapBaseDN",
-      "ldapBindDN",
-      "ldapDefaultExpiryDays",
-      "ldapDefaultLimitIP",
-      "ldapDefaultTotalGB",
-      "ldapEnable",
-      "ldapFlagField",
-      "ldapHost",
-      "ldapInboundTags",
-      "ldapInsecureSkipVerify",
-      "ldapInvertFlag",
-      "ldapPassword",
-      "ldapPort",
-      "ldapSyncCron",
-      "ldapTruthyValues",
-      "ldapUseTLS",
-      "ldapUserAttr",
-      "ldapUserFilter",
-      "ldapVlessField",
       "mcpEnable",
       "networkTrafficInterface",
       "networkTrafficMode",
       "nodeDownThreshold",
       "nodeTrafficFetchTimeout",
+      "openvpnEmergencyForceEnabled",
+      "openvpnEmergencyWindowEnd",
+      "openvpnEmergencyWindowStart",
+      "openvpnSpeedEmergencyMbps",
+      "openvpnSpeedNormalMbps",
       "outboundDownThreshold",
       "pageSize",
       "panelOutbound",
@@ -1706,6 +1521,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "publicIpv6Detect",
       "publicIpv6Override",
       "realityScanCandidates",
+      "recordNodeUsage",
+      "recordNodeUserUsage",
       "remarkTemplate",
       "restartXrayOnClientDisable",
       "sessionMaxAge",
@@ -1721,6 +1538,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "smtpPort",
       "smtpTo",
       "smtpUsername",
+      "speedLimitEnabled",
       "subAnnounce",
       "subCalendarExpireInclusive",
       "subCertFile",
@@ -1733,6 +1551,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subClashTemplate",
       "subClashURI",
       "subClashUserAgentRegex",
+      "subDisabledTemplate",
       "subDomain",
       "subEnable",
       "subEnableRouting",
@@ -1819,6 +1638,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subProfileUrl",
       "subRateLimit",
       "subRateLimitEnable",
+      "subReadOnly",
       "subRoutingRules",
       "subShowIdentityOnAllLinks",
       "subSingboxAutoDetect",
@@ -1854,17 +1674,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "webDomain",
       "webKeyFile",
       "webListen",
-      "webPort",
-      "wechatCpu",
-      "wechatEnable",
-      "wechatEnabledEvents",
-      "wechatLang",
-      "wechatMemory",
-      "wechatMode",
-      "wechatReportEnable",
-      "wechatRunTime",
-      "wechatToken",
-      "wechatWebhookURL"
+      "webPort"
     ],
     "type": "object"
   },
@@ -2274,6 +2084,21 @@ export const SCHEMAS: Record<string, unknown> = {
         "description": "Client email identifier",
         "type": "string"
       },
+      "emergencyEnabled": {
+        "description": "OpenVPN emergency rework (Ali's final spec, 2026-12-06): the\nemergency regime lives on the CLIENT, not on the panel or the\ninbound. EmergencyEnabled is the client-form switch;\nEmergencyWindowStart/End are the client's own daily window\n(\"HH:MM\", panel time zone); OpenVPNDeviceLimit is the client's\nown simultaneous-connection cap for OpenVPN (0 = unset — the\nauth gate falls back to WgDeviceLimit). Like\nEmergencyQuotaBytes these are payload carriers; the persisted\nvalues live on ClientRecord.",
+        "type": "boolean"
+      },
+      "emergencyQuotaBytes": {
+        "description": "OpenVPN Phase 4: emergency-pool quota (bytes) carried by a\ncreate/update payload (transient, never persisted on the client\nrecord). The granted quota itself lives ONLY on the client\ntraffic row (xray.ClientTraffic.EmergencyQuotaBytes, Phase 2);\nthe create/update funnels copy this value there. On a create it\nis the initial quota; on an update it is the desired absolute\nquota (the reseller charge seam prices only the positive delta).",
+        "format": "int64",
+        "type": "integer"
+      },
+      "emergencyWindowEnd": {
+        "type": "string"
+      },
+      "emergencyWindowStart": {
+        "type": "string"
+      },
       "enable": {
         "description": "Whether the client is enabled",
         "type": "boolean"
@@ -2313,6 +2138,9 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "limitIp": {
         "description": "IP limit for this client",
+        "type": "integer"
+      },
+      "openvpnDeviceLimit": {
         "type": "integer"
       },
       "password": {
@@ -2622,6 +2450,16 @@ export const SCHEMAS: Record<string, unknown> = {
       "email": {
         "type": "string"
       },
+      "emergencyEnabled": {
+        "description": "OpenVPN emergency rework: the per-client emergency switch, the\nclient's own daily emergency window (\"HH:MM\" bounds) and the\nper-client OpenVPN connection cap (see Client).",
+        "type": "boolean"
+      },
+      "emergencyWindowEnd": {
+        "type": "string"
+      },
+      "emergencyWindowStart": {
+        "type": "string"
+      },
       "enable": {
         "type": "boolean"
       },
@@ -2660,6 +2498,9 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "integer"
       },
       "limitIp": {
+        "type": "integer"
+      },
+      "openvpnDeviceLimit": {
         "type": "integer"
       },
       "password": {
@@ -2747,6 +2588,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "comment",
       "createdAt",
       "email",
+      "emergencyEnabled",
+      "emergencyWindowEnd",
+      "emergencyWindowStart",
       "enable",
       "expiryTime",
       "flow",
@@ -2757,6 +2601,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "keepAlive",
       "limitHwid",
       "limitIp",
+      "openvpnDeviceLimit",
       "password",
       "preSharedKey",
       "privateKey",
@@ -3002,6 +2847,17 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": "user1",
         "type": "string"
       },
+      "emergencyQuotaBytes": {
+        "description": "Emergency pool (OpenVPN Phase 2): a second, independent volume\npool that only OpenVPN-attached usage can draw from, and only\ninside the emergency window (see service.EmergencyWindow). For\nevery other protocol the pair stays zero and nothing reads it.\nEmergencyQuotaBytes is the granted emergency volume;\nEmergencyUsedBytes is what the window-time accounting has\ncharged against it. The remaining balance does NOT survive\nsubscription expiry/reset/renewal — those flows burn it (the\nused counter is raised to the quota), see zeroClientTraffics.",
+        "example": 1073741824,
+        "format": "int64",
+        "type": "integer"
+      },
+      "emergencyUsedBytes": {
+        "example": 0,
+        "format": "int64",
+        "type": "integer"
+      },
       "enable": {
         "example": true,
         "type": "boolean"
@@ -3075,6 +2931,8 @@ export const SCHEMAS: Record<string, unknown> = {
     "required": [
       "down",
       "email",
+      "emergencyQuotaBytes",
+      "emergencyUsedBytes",
       "enable",
       "expiryTime",
       "id",
@@ -3514,6 +3372,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "cipherSuites": {
         "type": "string"
       },
+      "clashTemplate": {
+        "description": "§10 per-host whole-document template pins (§6 resolution): a pin\nwins over the global per-format template for documents delivered\nthrough this host alone (fork hostPinnedTemplate semantics).",
+        "type": "string"
+      },
       "createdAt": {
         "format": "int64",
         "type": "integer"
@@ -3553,6 +3415,9 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "isHidden": {
         "type": "boolean"
+      },
+      "jsonTemplate": {
+        "type": "string"
       },
       "keepSniBlank": {
         "type": "boolean"
@@ -3634,6 +3499,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "shuffleHost": {
         "type": "boolean"
       },
+      "singboxTemplate": {
+        "type": "string"
+      },
       "sni": {
         "type": "string"
       },
@@ -3674,6 +3542,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "allowInsecure",
       "alpn",
       "cipherSuites",
+      "clashTemplate",
       "createdAt",
       "echConfigList",
       "excludeFromSubTypes",
@@ -3685,6 +3554,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "inboundId",
       "isDisabled",
       "isHidden",
+      "jsonTemplate",
       "keepSniBlank",
       "mihomoIpVersion",
       "mihomoX25519",
@@ -3700,6 +3570,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "security",
       "serverDescription",
       "shuffleHost",
+      "singboxTemplate",
       "sni",
       "sniSharedRandom",
       "sockoptParams",
@@ -3723,6 +3594,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "array"
       },
       "cipherSuites": {
+        "type": "string"
+      },
+      "clashTemplate": {
+        "description": "§10 per-host whole-document template pins.",
         "type": "string"
       },
       "echConfigList": {
@@ -3763,6 +3638,9 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "isHidden": {
         "type": "boolean"
+      },
+      "jsonTemplate": {
+        "type": "string"
       },
       "keepSniBlank": {
         "type": "boolean"
@@ -3843,6 +3721,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "shuffleHost": {
         "type": "boolean"
       },
+      "singboxTemplate": {
+        "type": "string"
+      },
       "sni": {
         "type": "string"
       },
@@ -3878,6 +3759,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "allowInsecure",
       "alpn",
       "cipherSuites",
+      "clashTemplate",
       "echConfigList",
       "excludeFromSubTypes",
       "finalMask",
@@ -3888,6 +3770,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "inboundIds",
       "isDisabled",
       "isHidden",
+      "jsonTemplate",
       "keepSniBlank",
       "mihomoIpVersion",
       "mihomoX25519",
@@ -3904,6 +3787,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "security",
       "serverDescription",
       "shuffleHost",
+      "singboxTemplate",
       "sni",
       "sniSharedRandom",
       "snis",
@@ -3957,6 +3841,11 @@ export const SCHEMAS: Record<string, unknown> = {
           "$ref": "#/components/schemas/ClientTraffic"
         },
         "type": "array"
+      },
+      "coefficient": {
+        "description": "§10 traffic weighting (fork trafficmultiplier.go composition):\nCoefficient is the flat per-inbound weight (0.01–100, default 1)\napplied to the RAW traffic delta FIRST; the threshold multiplier\n(TrafficMultiplier* — bytes past TrafficMultiplierAfter bill at\nTrafficMultiplier×) evaluates on the coefficient-scaled figure.\nDownstream, the §3 node multiplier has already scaled agent-reported\ndeltas before they reach the fold, and §7a silo coefficients charge\non top of the billed counters — each layer applies exactly once.",
+        "example": 1,
+        "type": "number"
       },
       "disableFlow": {
         "example": false,
@@ -4013,6 +3902,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "description": "OriginNodeGuid is the panelGuid of the node that physically hosts this\ninbound, propagated up across hops (#4983). Empty for an inbound that\nlives on this panel's own xray; set to the originating node's GUID when\nthe inbound was synced from a node (kept as-is across further hops). Lets\nthe master attribute a deeply nested inbound to the real node instead of\nthe intermediate one it was fetched through.",
         "type": "string"
       },
+      "outboundBinding": {
+        "description": "OutboundBinding is the inbound's \"Exit via\" outbound tag (§10),\nDERIVED from the Xray template's routing rules — never persisted.",
+        "type": "string"
+      },
       "port": {
         "example": 443,
         "maximum": 65535,
@@ -4045,7 +3938,8 @@ export const SCHEMAS: Record<string, unknown> = {
           "mieru",
           "trusttunnel",
           "anytls",
-          "naive"
+          "naive",
+          "openvpn"
         ],
         "example": "vless",
         "type": "string"
@@ -4068,6 +3962,23 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "string"
       },
       "sniffing": {},
+      "speedLimitAfter": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "speedLimitDown": {
+        "type": "integer"
+      },
+      "speedLimitEnable": {
+        "description": "§10 inbound-level speed-limit defaults (fork speedlimit.go): the\nper-client document rates resolve as client override (Client.\nSpeedLimitDown/Up, \u003e0 wins) else these inbound defaults when\nSpeedLimitEnable is set. Rates are KB/s per direction;\nSpeedLimitSeparate=false mirrors the down rate onto up;\nSpeedLimitAfter (bytes of cumulative usage) arms the limit.",
+        "type": "boolean"
+      },
+      "speedLimitSeparate": {
+        "type": "boolean"
+      },
+      "speedLimitUp": {
+        "type": "integer"
+      },
       "streamSettings": {},
       "subSortIndex": {
         "description": "Sort order of this inbound's links in subscription output only (lower first; negatives allowed; 0/omitted → 1; ties by id)",
@@ -4082,6 +3993,16 @@ export const SCHEMAS: Record<string, unknown> = {
         "description": "Total traffic limit in bytes",
         "format": "int64",
         "type": "integer"
+      },
+      "trafficMultiplier": {
+        "type": "number"
+      },
+      "trafficMultiplierAfter": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "trafficMultiplierEnable": {
+        "type": "boolean"
       },
       "trafficReset": {
         "description": "Traffic reset schedule",
@@ -4109,6 +4030,7 @@ export const SCHEMAS: Record<string, unknown> = {
     },
     "required": [
       "clientStats",
+      "coefficient",
       "disableFlow",
       "down",
       "enable",
@@ -4124,10 +4046,18 @@ export const SCHEMAS: Record<string, unknown> = {
       "shareAddr",
       "shareAddrStrategy",
       "sniffing",
+      "speedLimitAfter",
+      "speedLimitDown",
+      "speedLimitEnable",
+      "speedLimitSeparate",
+      "speedLimitUp",
       "streamSettings",
       "subSortIndex",
       "tag",
       "total",
+      "trafficMultiplier",
+      "trafficMultiplierAfter",
+      "trafficMultiplierEnable",
       "trafficReset",
       "trafficResetDay",
       "up"
