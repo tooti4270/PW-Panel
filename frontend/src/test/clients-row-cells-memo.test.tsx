@@ -103,11 +103,15 @@ describe('clients table row cells', () => {
           return (
             <ClientRowActions
               email="alice@x"
+              enable
+              subLink={null}
               onShowQr={onShowQr}
               onShowInfo={noop}
               onResetTraffic={noop}
               onEdit={onEdit}
               onDelete={noop}
+              onToggleEnable={noop}
+              onShowSubLinks={noop}
             />
           );
         }}
@@ -120,11 +124,12 @@ describe('clients table row cells', () => {
 
     // Queried by position rather than label: the suite loads the real en-US
     // bundle, so the aria-labels are translated strings, not keys. Order is
-    // QR, info, reset traffic, edit, delete.
+    // QR, info, edit, delete, overflow menu (reset traffic lives in the menu;
+    // no copy-link button without a sub link).
     const buttons = screen.getAllByRole('button');
     expect(buttons).toHaveLength(5);
     await userEvent.click(buttons[0]);
-    await userEvent.click(buttons[3]);
+    await userEvent.click(buttons[2]);
 
     expect(onShowQr).toHaveBeenCalledExactlyOnceWith('alice@x');
     expect(onEdit).toHaveBeenCalledExactlyOnceWith('alice@x');

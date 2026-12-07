@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
+  Button,
   Form,
   Input,
   InputNumber,
@@ -13,6 +14,7 @@ import {
   message,
 } from 'antd';
 import {
+  GlobalOutlined,
   ProfileOutlined,
   SafetyCertificateOutlined,
   ControlOutlined,
@@ -22,6 +24,7 @@ import {
   DeploymentUnitOutlined,
   RocketOutlined,
 } from '@ant-design/icons';
+import '@/components/rebecca/rebecca-dialog.css';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 
 import type { HostRecord } from '@/api/queries/useHostsQuery';
@@ -49,6 +52,9 @@ interface HostFormModalProps {
   existingHosts: HostRecord[];
   save: (payload: BulkAddHostValues) => Promise<{ success?: boolean; msg?: string } | undefined>;
   onOpenChange: (open: boolean) => void;
+  /** Rebecca-style edit footer: page-level delete/clone flows. */
+  onDelete?: (host: HostRecord) => void;
+  onClone?: (host: HostRecord) => void;
 }
 
 const asString = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -113,6 +119,8 @@ export default function HostFormModal({
   existingHosts,
   save,
   onOpenChange,
+  onDelete,
+  onClone,
 }: HostFormModalProps) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
@@ -242,12 +250,45 @@ export default function HostFormModal({
   return (
     <Modal
       open={open}
-      title={t(mode === 'add' ? 'pages.hosts.addHost' : 'pages.hosts.editHost')}
-      onOk={methods.handleSubmit(onFinish)}
+      title={
+        <div className="rb-dialog-header">
+          <span className="rb-dialog-icon">
+            <GlobalOutlined aria-hidden />
+          </span>
+          <span className="rb-dialog-titles">
+            <span className="rb-dialog-title">
+              {t(mode === 'add' ? 'pages.hosts.addHost' : 'pages.hosts.editHost')}
+            </span>
+            {mode === 'edit' && host?.remark && (
+              <span className="rb-dialog-subtitle">{host.remark}</span>
+            )}
+          </span>
+        </div>
+      }
+      footer={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {mode === 'edit' && host && onDelete ? (
+            <Button danger onClick={() => onDelete(host)}>
+              {t('delete')}
+            </Button>
+          ) : (
+            <Button onClick={() => onOpenChange(false)}>{t('cancel')}</Button>
+          )}
+          <span style={{ flex: 1 }} />
+          {mode === 'edit' && host && onClone && (
+            <Button onClick={() => onClone(host)}>{t('pages.inbounds.clone')}</Button>
+          )}
+          {mode === 'edit' && (
+            <Button disabled={!methods.formState.isDirty} onClick={() => methods.reset()}>
+              {t('reset')}
+            </Button>
+          )}
+          <Button type="primary" loading={loading} onClick={methods.handleSubmit(onFinish)}>
+            {t('save')}
+          </Button>
+        </div>
+      }
       onCancel={() => onOpenChange(false)}
-      confirmLoading={loading}
-      okText={t('save')}
-      cancelText={t('cancel')}
       destroyOnHidden
       width={isMobile ? '95vw' : 760}
       styles={{ body: { maxHeight: '70vh', overflowY: 'auto', overflowX: 'hidden' } }}

@@ -1,5 +1,4 @@
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,12 +13,10 @@ import {
   Layout,
   Modal,
   Pagination,
-  Popover,
   Result,
   Row,
   Select,
   Spin,
-  Statistic,
   Switch,
   Table,
   Tag,
@@ -29,28 +26,24 @@ import {
 } from 'antd';
 import type { ColumnsType, TableProps } from 'antd/es/table';
 import {
-  CheckCircleOutlined,
-  ClockCircleOutlined,
+  CloseOutlined,
   DeleteOutlined,
   DisconnectOutlined,
   DownloadOutlined,
   EditOutlined,
   FilterOutlined,
   InfoCircleOutlined,
-  LinkOutlined,
   MoreOutlined,
   PlusOutlined,
   QrcodeOutlined,
+  ReloadOutlined,
   RestOutlined,
   RetweetOutlined,
   SearchOutlined,
   SortAscendingOutlined,
-  StopOutlined,
-  TagsOutlined,
   TeamOutlined,
   UploadOutlined,
   UsergroupAddOutlined,
-  UsergroupDeleteOutlined,
 } from '@ant-design/icons';
 import { activateOnKey } from '@/utils/a11y';
 
@@ -92,7 +85,9 @@ const BulkAttachInboundsModal = lazy(() => import('./BulkAttachInboundsModal'));
 const BulkDetachInboundsModal = lazy(() => import('./BulkDetachInboundsModal'));
 const TextModal = lazy(() => import('@/components/feedback/TextModal'));
 const PromptModal = lazy(() => import('@/components/feedback/PromptModal'));
-import { ClientInboundChips, ClientRowActions } from './RowCells';
+import { ClientInboundChips, ClientRowActions, ClientServiceCell } from './RowCells';
+import OverviewBand from '@/components/rebecca/OverviewBand';
+import { useGroupCatalog } from '@/hooks/useGroupCatalog';
 import ClientColumnPicker from './ClientColumnPicker';
 import { clientColumnOptions, hideClientColumns, useHiddenClientColumns } from './columnVisibility';
 import { emptyFilters, activeFilterCount } from './filters';
@@ -102,45 +97,6 @@ import './ClientsPage.css';
 const FILTER_STATE_KEY = 'clientsFilterState';
 const DISABLED_PAGE_SIZE = 200;
 const DEFAULT_TABLE_PAGE_SIZE = 25;
-
-function UngroupIcon() {
-  return (
-    <span
-      style={{
-        position: 'relative',
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '1em',
-        height: '1em',
-      }}
-    >
-      <TagsOutlined aria-hidden />
-      <span
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          pointerEvents: 'none',
-        }}
-      >
-        <span
-          style={{
-            display: 'block',
-            width: '125%',
-            height: '1.5px',
-            background: 'currentColor',
-            transform: 'rotate(-45deg)',
-            borderRadius: '1px',
-          }}
-        />
-      </span>
-    </span>
-  );
-}
 
 // The server sends exact counters but caps the email arrays behind them, so a
 // panel with thousands of depleted clients neither ships nor renders them all.
@@ -154,40 +110,6 @@ function ClientEmailList({ emails, total }: { emails: string[]; total: number })
       ))}
       {hidden > 0 && <div className="client-email-more">+{hidden}</div>}
     </div>
-  );
-}
-
-interface SummaryStatProps {
-  title: string;
-  value: number;
-  prefix: ReactNode;
-  emails?: string[];
-  selected?: boolean;
-  onSelect: () => void;
-}
-
-function SummaryStat({ title, value, prefix, emails, selected, onSelect }: SummaryStatProps) {
-  const stat = (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
-      className={selected ? 'summary-stat selected' : 'summary-stat'}
-      onClick={onSelect}
-      onKeyDown={activateOnKey(onSelect)}
-    >
-      <Statistic title={title} value={String(value)} prefix={prefix} />
-    </div>
-  );
-  if (!emails) return stat;
-  return (
-    <Popover
-      title={title}
-      open={value ? undefined : false}
-      content={<ClientEmailList emails={emails} total={value} />}
-    >
-      {stat}
-    </Popover>
   );
 }
 
@@ -221,6 +143,7 @@ const INBOUND_CHIP_LIMIT = 1;
 // A shared empty array keeps the memoised chip cell from seeing a fresh prop for
 // every unattached client on every render.
 const EMPTY_INBOUND_IDS: number[] = [];
+const EMPTY_GROUP_IDS: number[] = [];
 
 function readFilterState(): PersistedFilterState {
   try {
@@ -417,6 +340,20 @@ export default function ClientsPage() {
   const [bulkAddOpen, setBulkAddOpen] = useState(false);
   const [bulkAdjustOpen, setBulkAdjustOpen] = useState(false);
   const [subLinksOpen, setSubLinksOpen] = useState(false);
+  // Emails the SubLinks modal is scoped to when opened from a row action;
+  // null = the current selection (bulk-bar entry point).
+  const [subLinksScope, setSubLinksScope] = useState<string[] | null>(null);
+  const openSubLinks = useCallback((emails: string[]) => {
+    setSubLinksScope(emails);
+    setSubLinksOpen(true);
+  }, []);
+  // Inbound-group catalog for the Service column (group id → name).
+  const groupCatalog = useGroupCatalog(true);
+  const groupNamesById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const g of groupCatalog ?? []) map.set(g.id, g.name);
+    return map;
+  }, [groupCatalog]);
   const [bulkGroupOpen, setBulkGroupOpen] = useState(false);
   const [bulkAttachOpen, setBulkAttachOpen] = useState(false);
   const [bulkDetachOpen, setBulkDetachOpen] = useState(false);
@@ -700,6 +637,16 @@ export default function ClientsPage() {
       setTogglingEmail(null);
     }
   }
+
+  // Row-action adapter: the Rebecca-style overflow menu works by email.
+  const onRowToggleEnable = useCallback(
+    (email: string, next: boolean) => {
+      const row = rowsByEmail.current.get(email);
+      if (row) void onToggleEnable(row, next);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [setEnable, t],
+  );
 
   function onAdd() {
     setFormMode('add');
@@ -1078,61 +1025,22 @@ export default function ClientsPage() {
   const baseColumns = useMemo<ColumnsType<ClientRecord>>(
     () => [
       {
-        title: t('pages.clients.actions'),
-        key: 'actions',
-        width: 200,
-        render: (_v, record) => (
-          <ClientRowActions
-            email={record.email}
-            onShowQr={onShowQr}
-            onShowInfo={onShowInfo}
-            onResetTraffic={onResetTraffic}
-            onEdit={onEdit}
-            onDelete={onDelete}
-          />
-        ),
-      },
-      {
-        title: t('pages.clients.enabled'),
-        key: 'enable',
-        width: 80,
-        render: (_v, record) => (
-          <Switch
-            checked={!!record.enable}
-            size="small"
-            loading={togglingEmail === record.email}
-            aria-label={t('pages.clients.enabled')}
-            onChange={(next) => onToggleEnable(record, next)}
-          />
-        ),
-      },
-      {
+        // Rebecca's Users table leads with an Online column: a dot plus the
+        // word Online/Offline. Status lives in its own column (below).
         title: t('pages.clients.online'),
         key: 'online',
-        width: 90,
+        width: 100,
         render: (_v, record) => {
-          const bucket = clientBucket(record);
           const lastOnline = record.traffic?.lastOnline ?? 0;
           const lastSubFetch = record.traffic?.lastSubFetch ?? 0;
           const lastOnlineTitle = `${t('lastOnline')}: ${lastOnline > 0 ? IntlUtil.formatDate(lastOnline, datepicker) : '-'}\n${t('lastSubFetch')}: ${lastSubFetch > 0 ? IntlUtil.formatDate(lastSubFetch, datepicker) : '-'}`;
-          if (bucket === 'depleted')
-            return (
-              <Tooltip title={lastOnlineTitle}>
-                <Tag color="red">{t('depleted')}</Tag>
-              </Tooltip>
-            );
-          if (record.enable && isOnline(record.email))
-            return (
-              <Tag color="green" className="dot-tag">
-                <span className="online-dot" />
-                {t('pages.clients.online')}
-              </Tag>
-            );
-          if (!record.enable) return <Tag>{t('disabled')}</Tag>;
-          if (bucket === 'expiring') return <Tag color="orange">{t('depletingSoon')}</Tag>;
+          const online = !!record.enable && isOnline(record.email);
           return (
             <Tooltip title={lastOnlineTitle}>
-              <Tag>{t('pages.clients.offline')}</Tag>
+              <span className="online-cell">
+                <span className={`online-dot${online ? ' is-online' : ''}`} />
+                {online ? t('pages.clients.online') : t('pages.clients.offline')}
+              </span>
             </Tooltip>
           );
         },
@@ -1152,6 +1060,22 @@ export default function ClientsPage() {
             <ClientCardComment comment={record.comment} className="sub" />
           </div>
         ),
+      },
+      {
+        // Rebecca renders status as plain coloured text, not a badge.
+        title: t('pages.rebecca.status'),
+        key: 'status',
+        width: 110,
+        render: (_v, record) => {
+          const bucket = clientBucket(record);
+          if (!record.enable)
+            return <span className="client-status-text is-disabled">{t('disabled')}</span>;
+          if (bucket === 'depleted')
+            return <span className="client-status-text is-depleted">{t('depleted')}</span>;
+          if (bucket === 'expiring')
+            return <span className="client-status-text is-expiring">{t('depletingSoon')}</span>;
+          return <span className="client-status-text is-active">{t('subscription.active')}</span>;
+        },
       },
       {
         title: t('pages.clients.group'),
@@ -1182,16 +1106,25 @@ export default function ClientsPage() {
         },
       },
       {
-        title: t('pages.clients.attachedInbounds'),
+        // Rebecca's "Service" column: the inbound groups this client belongs
+        // to (the 7 Dec group model). Legacy rows without groups fall back
+        // to the attached-inbound chips.
+        title: t('pages.rebecca.services'),
         key: 'inboundIds',
         width: 170,
         render: (_v, record) => {
           return (
-            <ClientInboundChips
-              ids={record.inboundIds || EMPTY_INBOUND_IDS}
-              inboundsById={inboundsById}
-              protocolColors={INBOUND_PROTOCOL_COLORS}
-              chipLimit={INBOUND_CHIP_LIMIT}
+            <ClientServiceCell
+              groupIds={record.groupIds || EMPTY_GROUP_IDS}
+              groupNamesById={groupNamesById}
+              fallback={
+                <ClientInboundChips
+                  ids={record.inboundIds || EMPTY_INBOUND_IDS}
+                  inboundsById={inboundsById}
+                  protocolColors={INBOUND_PROTOCOL_COLORS}
+                  chipLimit={INBOUND_CHIP_LIMIT}
+                />
+              }
             />
           );
         },
@@ -1245,19 +1178,46 @@ export default function ClientsPage() {
           </Tooltip>
         ),
       },
+      {
+        // Rebecca places the action icons at the end of the row.
+        title: t('pages.clients.actions'),
+        key: 'actions',
+        width: 200,
+        render: (_v, record) => (
+          <ClientRowActions
+            email={record.email}
+            enable={!!record.enable}
+            subLink={
+              subSettings?.enable && subSettings?.subURI && record.subId
+                ? subSettings.subURI + record.subId
+                : null
+            }
+            onShowQr={onShowQr}
+            onShowInfo={onShowInfo}
+            onResetTraffic={onResetTraffic}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onToggleEnable={onRowToggleEnable}
+            onShowSubLinks={(email) => openSubLinks([email])}
+          />
+        ),
+      },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       t,
-      togglingEmail,
       clientBucket,
       isOnline,
       inboundsById,
+      groupNamesById,
+      subSettings,
       filters,
       allGroups,
       datepicker,
       trafficDiff,
       clientSpeed,
+      onRowToggleEnable,
+      openSubLinks,
     ],
   );
 
@@ -1321,6 +1281,19 @@ export default function ClientsPage() {
     setFilters({ ...filters, buckets });
   }
 
+  // Rebecca's overview band shows the listed users' usage plus an average.
+  const listedUsage = useMemo(
+    () =>
+      filteredClients.reduce(
+        (sum, c) => sum + (c.traffic?.up ?? 0) + (c.traffic?.down ?? 0),
+        0,
+      ),
+    [filteredClients],
+  );
+  const bandPct = (n: number) =>
+    summary.total > 0 ? Math.round((n / summary.total) * 100) : 0;
+  const filtersActive = activeCount > 0 || debouncedSearch.trim().length > 0;
+
   function clearOneFilter<K extends keyof ClientFilters>(key: K) {
     if (key === 'expiryFrom' || key === 'expiryTo') {
       setFilters({ ...filters, expiryFrom: undefined, expiryTo: undefined });
@@ -1365,226 +1338,102 @@ export default function ClientsPage() {
               ) : (
                 <Row gutter={[isMobile ? 8 : 16, isMobile ? 8 : 12]}>
                   <Col span={24}>
-                    <Card size="small" hoverable className="summary-card">
-                      <Row gutter={[16, 12]}>
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('clients')}
-                            value={summary.total}
-                            prefix={<TeamOutlined aria-hidden />}
-                            onSelect={() => selectBucket(null)}
-                          />
-                        </Col>
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('online')}
-                            value={summary.onlineCount}
-                            emails={summary.online}
-                            prefix={<span className="dot dot-blue" />}
-                            selected={isOnlyBucket('online')}
-                            onSelect={() => selectBucket('online')}
-                          />
-                        </Col>
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('depleted')}
-                            value={summary.depletedCount}
-                            emails={summary.depleted}
-                            prefix={<span className="dot dot-red" />}
-                            selected={isOnlyBucket('depleted')}
-                            onSelect={() => selectBucket('depleted')}
-                          />
-                        </Col>
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('depletingSoon')}
-                            value={summary.expiringCount}
-                            emails={summary.expiring}
-                            prefix={<span className="dot dot-orange" />}
-                            selected={isOnlyBucket('expiring')}
-                            onSelect={() => selectBucket('expiring')}
-                          />
-                        </Col>
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('disabled')}
-                            value={summary.deactiveCount}
-                            emails={summary.deactive}
-                            prefix={<span className="dot dot-gray" />}
-                            selected={isOnlyBucket('deactive')}
-                            onSelect={() => selectBucket('deactive')}
-                          />
-                        </Col>
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('subscription.active')}
-                            value={summary.active}
-                            prefix={<span className="dot dot-green" />}
-                            selected={isOnlyBucket('active')}
-                            onSelect={() => selectBucket('active')}
-                          />
-                        </Col>
-                      </Row>
-                    </Card>
-                  </Col>
-
-                  <Col span={24}>
-                    <Card
-                      size="small"
-                      hoverable
-                      title={
-                        <div className="card-toolbar">
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                            <Switch
-                              size="small"
-                              checked={showResellerClients}
-                              onChange={(v) => {
-                                setShowResellerClients(v);
-                              }}
-                            />
-                            {t('pages.clients.showResellerClients')}
-                          </span>
-                          {selectedRowKeys.length === 0 ? (
-                            <Button
-                              type="primary"
-                              icon={<PlusOutlined aria-hidden />}
-                              onClick={onAdd}
-                              aria-label={t('pages.clients.addClients')}
-                            >
-                              {!isMobile && t('pages.clients.addClients')}
-                            </Button>
-                          ) : (
-                            <Tag
-                              color="blue"
-                              closable
-                              onClose={() => setSelectedRowKeys([])}
-                              style={{ marginInlineEnd: 0, padding: '4px 8px', fontSize: 13 }}
-                            >
-                              {t('pages.clients.selectedCount', { count: selectedRowKeys.length })}
-                            </Tag>
-                          )}
-                          <Dropdown
-                            trigger={['click']}
-                            placement="bottomRight"
-                            menu={{
-                              items:
-                                selectedRowKeys.length > 0
-                                  ? [
-                                      {
-                                        key: 'attach',
-                                        icon: <UsergroupAddOutlined aria-hidden />,
-                                        label: t('pages.clients.attach'),
-                                        onClick: () => setBulkAttachOpen(true),
-                                      },
-                                      {
-                                        key: 'detach',
-                                        icon: <UsergroupDeleteOutlined aria-hidden />,
-                                        label: t('pages.clients.detach'),
-                                        danger: true,
-                                        onClick: () => setBulkDetachOpen(true),
-                                      },
-                                      {
-                                        key: 'addToGroup',
-                                        icon: <TagsOutlined aria-hidden />,
-                                        label: t('pages.clients.addToGroup'),
-                                        onClick: () => setBulkGroupOpen(true),
-                                      },
-                                      {
-                                        key: 'ungroup',
-                                        icon: <UngroupIcon />,
-                                        label: t('pages.clients.ungroup'),
-                                        danger: true,
-                                        onClick: onBulkUngroup,
-                                      },
-                                      { type: 'divider' as const },
-                                      {
-                                        key: 'enable',
-                                        icon: <CheckCircleOutlined aria-hidden />,
-                                        label: t('pages.clients.enable'),
-                                        onClick: () => onBulkSetEnable(true),
-                                      },
-                                      {
-                                        key: 'disable',
-                                        icon: <StopOutlined aria-hidden />,
-                                        label: t('pages.clients.disable'),
-                                        danger: true,
-                                        onClick: () => onBulkSetEnable(false),
-                                      },
-                                      {
-                                        key: 'adjust',
-                                        icon: <ClockCircleOutlined aria-hidden />,
-                                        label: t('pages.clients.adjust'),
-                                        onClick: () => setBulkAdjustOpen(true),
-                                      },
-                                      {
-                                        key: 'subLinks',
-                                        icon: <LinkOutlined aria-hidden />,
-                                        label: t('pages.clients.subLinks'),
-                                        onClick: () => setSubLinksOpen(true),
-                                      },
-                                    ]
-                                  : [
-                                      {
-                                        key: 'bulk',
-                                        icon: <UsergroupAddOutlined aria-hidden />,
-                                        label: t('pages.clients.bulk'),
-                                        onClick: () => setBulkAddOpen(true),
-                                      },
-                                      {
-                                        key: 'export',
-                                        icon: <DownloadOutlined aria-hidden />,
-                                        label: t('pages.clients.exportClients'),
-                                        onClick: onExportClients,
-                                      },
-                                      {
-                                        key: 'import',
-                                        icon: <UploadOutlined aria-hidden />,
-                                        label: t('pages.clients.importClients'),
-                                        onClick: onImportClients,
-                                      },
-                                      {
-                                        key: 'resetAll',
-                                        icon: <RetweetOutlined aria-hidden />,
-                                        label: t('pages.clients.resetAllTraffics'),
-                                        onClick: onResetAllTraffics,
-                                      },
-                                      { type: 'divider' as const },
-                                      {
-                                        key: 'delDepleted',
-                                        icon: <RestOutlined aria-hidden />,
-                                        label: t('pages.clients.delDepleted'),
-                                        danger: true,
-                                        onClick: onDelDepleted,
-                                      },
-                                      {
-                                        key: 'delOrphans',
-                                        icon: <DisconnectOutlined aria-hidden />,
-                                        label: t('pages.clients.delOrphans'),
-                                        danger: true,
-                                        onClick: onDeleteOrphans,
-                                      },
-                                    ],
-                            }}
-                          >
-                            <Button icon={<MoreOutlined aria-hidden />} aria-label={t('more')}>
-                              {!isMobile && t('more')}
-                            </Button>
-                          </Dropdown>
-                          {selectedRowKeys.length > 0 && (
-                            <Button
-                              danger
-                              icon={<DeleteOutlined aria-hidden />}
-                              onClick={onBulkDelete}
-                              style={{ marginInlineStart: 'auto' }}
-                              aria-label={t('delete')}
-                            >
-                              {!isMobile && t('delete')}
-                            </Button>
-                          )}
-                        </div>
-                      }
-                    >
-                      <div className={isMobile ? 'filter-bar mobile' : 'filter-bar'}>
+                    <Card size="small" hoverable className="rb-header-card" styles={{ body: { padding: 0 } }}>
+                      <OverviewBand
+                        total={{
+                          label: t('clients'),
+                          value: summary.total,
+                          caption: filtersActive
+                            ? t('pages.clients.showingCount', { shown: filtered, total })
+                            : undefined,
+                          onClick: () => selectBucket(null),
+                        }}
+                        rows={[
+                          {
+                            dotColor: 'var(--ant-color-primary)',
+                            label: t('online'),
+                            value: summary.onlineCount,
+                            caption: t('pages.rebecca.percentOfUsers', {
+                              percent: bandPct(summary.onlineCount),
+                            }),
+                            onClick: () => selectBucket('online'),
+                            active: isOnlyBucket('online'),
+                            popover: (
+                              <ClientEmailList emails={summary.online} total={summary.onlineCount} />
+                            ),
+                          },
+                          {
+                            dotColor: 'var(--ant-color-success)',
+                            label: t('subscription.active'),
+                            value: summary.active,
+                            caption: t('pages.rebecca.percentOfUsers', {
+                              percent: bandPct(summary.active),
+                            }),
+                            onClick: () => selectBucket('active'),
+                            active: isOnlyBucket('active'),
+                          },
+                        ]}
+                        distribution={{
+                          segments: [
+                            {
+                              label: t('subscription.active'),
+                              count: summary.active,
+                              color: 'var(--ant-color-success)',
+                              onClick: () => selectBucket('active'),
+                              active: isOnlyBucket('active'),
+                            },
+                            {
+                              label: t('depleted'),
+                              count: summary.depletedCount,
+                              color: 'var(--ant-color-error)',
+                              onClick: () => selectBucket('depleted'),
+                              active: isOnlyBucket('depleted'),
+                              popover: (
+                                <ClientEmailList
+                                  emails={summary.depleted}
+                                  total={summary.depletedCount}
+                                />
+                              ),
+                            },
+                            {
+                              label: t('depletingSoon'),
+                              count: summary.expiringCount,
+                              color: 'var(--ant-color-warning)',
+                              onClick: () => selectBucket('expiring'),
+                              active: isOnlyBucket('expiring'),
+                              popover: (
+                                <ClientEmailList
+                                  emails={summary.expiring}
+                                  total={summary.expiringCount}
+                                />
+                              ),
+                            },
+                            {
+                              label: t('disabled'),
+                              count: summary.deactiveCount,
+                              color: 'var(--ant-color-text-quaternary)',
+                              onClick: () => selectBucket('deactive'),
+                              active: isOnlyBucket('deactive'),
+                              popover: (
+                                <ClientEmailList
+                                  emails={summary.deactive}
+                                  total={summary.deactiveCount}
+                                />
+                              ),
+                            },
+                          ],
+                        }}
+                        extra={{
+                          label: filtersActive
+                            ? t('pages.rebecca.filteredUsage')
+                            : t('pages.rebecca.listedUsage'),
+                          value: SizeFormatter.sizeFormat(listedUsage),
+                          caption: `${SizeFormatter.sizeFormat(
+                            filteredClients.length > 0 ? listedUsage / filteredClients.length : 0,
+                          )} ${t('pages.rebecca.avgPerUser')}`,
+                        }}
+                      />
+                      <div className="rb-toolbar">
                         <Input
                           value={searchKey}
                           onChange={(e) => setSearchKey(e.target.value)}
@@ -1592,8 +1441,24 @@ export default function ClientsPage() {
                           allowClear
                           prefix={<SearchOutlined aria-hidden />}
                           size={isMobile ? 'small' : 'middle'}
-                          style={{ maxWidth: 320 }}
+                          style={{ maxWidth: 320, flex: '1 1 200px' }}
                           aria-label={t('search')}
+                        />
+                        <Select
+                          value={sortValueFor(sortColumn, sortOrder)}
+                          aria-label={t('sort')}
+                          size={isMobile ? 'small' : 'middle'}
+                          suffix={<SortAscendingOutlined aria-hidden />}
+                          style={{ minWidth: isMobile ? 130 : 190 }}
+                          onChange={(value) => {
+                            const opt = SORT_OPTIONS.find((o) => o.value === value);
+                            setSortColumn(opt?.column ?? null);
+                            setSortOrder(opt?.order ?? null);
+                          }}
+                          options={SORT_OPTIONS.map((o) => ({
+                            value: o.value,
+                            label: t(o.labelKey),
+                          }))}
                         />
                         <Badge count={activeCount} size="small" offset={[-4, 4]}>
                           <Button
@@ -1613,22 +1478,6 @@ export default function ClientsPage() {
                             onChange={setHiddenColumns}
                           />
                         )}
-                        <Select
-                          value={sortValueFor(sortColumn, sortOrder)}
-                          aria-label={t('sort')}
-                          size={isMobile ? 'small' : 'middle'}
-                          suffix={<SortAscendingOutlined aria-hidden />}
-                          style={{ minWidth: isMobile ? 130 : 200 }}
-                          onChange={(value) => {
-                            const opt = SORT_OPTIONS.find((o) => o.value === value);
-                            setSortColumn(opt?.column ?? null);
-                            setSortOrder(opt?.order ?? null);
-                          }}
-                          options={SORT_OPTIONS.map((o) => ({
-                            value: o.value,
-                            label: t(o.labelKey),
-                          }))}
-                        />
                         {activeCount > 0 && (
                           <Button
                             size={isMobile ? 'small' : 'middle'}
@@ -1637,13 +1486,136 @@ export default function ClientsPage() {
                             {t('pages.clients.clearAllFilters')}
                           </Button>
                         )}
-                        {(activeCount > 0 || debouncedSearch.trim().length > 0) && (
-                          <span className="filter-count">
-                            {t('pages.clients.showingCount', { shown: filtered, total })}
-                          </span>
-                        )}
+                        <span className="rb-toolbar-spacer" />
+                        <span className="rb-toolbar-switch">
+                          <Switch
+                            size="small"
+                            checked={showResellerClients}
+                            onChange={(v) => {
+                              setShowResellerClients(v);
+                            }}
+                          />
+                          {t('pages.clients.showResellerClients')}
+                        </span>
+                        <Dropdown
+                          trigger={['click']}
+                          placement="bottomRight"
+                          menu={{
+                            items: [
+                              {
+                                key: 'bulk',
+                                icon: <UsergroupAddOutlined aria-hidden />,
+                                label: t('pages.clients.bulk'),
+                                onClick: () => setBulkAddOpen(true),
+                              },
+                              {
+                                key: 'export',
+                                icon: <DownloadOutlined aria-hidden />,
+                                label: t('pages.clients.exportClients'),
+                                onClick: onExportClients,
+                              },
+                              {
+                                key: 'import',
+                                icon: <UploadOutlined aria-hidden />,
+                                label: t('pages.clients.importClients'),
+                                onClick: onImportClients,
+                              },
+                              {
+                                key: 'resetAll',
+                                icon: <RetweetOutlined aria-hidden />,
+                                label: t('pages.clients.resetAllTraffics'),
+                                onClick: onResetAllTraffics,
+                              },
+                              { type: 'divider' as const },
+                              {
+                                key: 'delDepleted',
+                                icon: <RestOutlined aria-hidden />,
+                                label: t('pages.clients.delDepleted'),
+                                danger: true,
+                                onClick: onDelDepleted,
+                              },
+                              {
+                                key: 'delOrphans',
+                                icon: <DisconnectOutlined aria-hidden />,
+                                label: t('pages.clients.delOrphans'),
+                                danger: true,
+                                onClick: onDeleteOrphans,
+                              },
+                            ],
+                          }}
+                        >
+                          <Button icon={<MoreOutlined aria-hidden />} aria-label={t('more')}>
+                            {!isMobile && t('more')}
+                          </Button>
+                        </Dropdown>
+                        <Button
+                          icon={<ReloadOutlined aria-hidden />}
+                          loading={refreshing}
+                          onClick={onRefreshClick}
+                          aria-label={t('refresh')}
+                        >
+                          {!isMobile && t('refresh')}
+                        </Button>
+                        <Button
+                          type="primary"
+                          icon={<PlusOutlined aria-hidden />}
+                          onClick={onAdd}
+                          aria-label={t('pages.clients.addClients')}
+                        >
+                          {!isMobile && t('pages.clients.addClients')}
+                        </Button>
                       </div>
+                    </Card>
+                  </Col>
 
+                                    <Col span={24}>
+                    <Card size="small" hoverable className="rb-table-card">
+                      {selectedRowKeys.length > 0 && (
+                        <div className="rb-bulk-bar">
+                          <span className="rb-bulk-count">
+                            {t('pages.clients.selectedCount', { count: selectedRowKeys.length })}
+                          </span>
+                          <Button size="small" onClick={() => onBulkSetEnable(true)}>
+                            {t('pages.clients.enable')}
+                          </Button>
+                          <Button size="small" onClick={() => onBulkSetEnable(false)}>
+                            {t('pages.clients.disable')}
+                          </Button>
+                          <Button size="small" onClick={() => setBulkAdjustOpen(true)}>
+                            {t('pages.clients.adjust')}
+                          </Button>
+                          <Button size="small" onClick={() => setBulkAttachOpen(true)}>
+                            {t('pages.clients.attach')}
+                          </Button>
+                          <Button size="small" onClick={() => setBulkDetachOpen(true)}>
+                            {t('pages.clients.detach')}
+                          </Button>
+                          <Button size="small" onClick={() => setBulkGroupOpen(true)}>
+                            {t('pages.clients.addToGroup')}
+                          </Button>
+                          <Button size="small" onClick={onBulkUngroup}>
+                            {t('pages.clients.ungroup')}
+                          </Button>
+                          <Button size="small" onClick={() => openSubLinks(selectedRowKeys)}>
+                            {t('pages.clients.subLinks')}
+                          </Button>
+                          <Button
+                            size="small"
+                            danger
+                            onClick={onBulkDelete}
+                            style={{ marginInlineStart: 'auto' }}
+                          >
+                            {t('delete')}
+                          </Button>
+                          <Button
+                            size="small"
+                            type="text"
+                            icon={<CloseOutlined aria-hidden />}
+                            aria-label={t('close')}
+                            onClick={() => setSelectedRowKeys([])}
+                          />
+                        </div>
+                      )}
                       {activeCount > 0 && (
                         <div className="filter-chips">
                           {filters.buckets.map((b) => (
@@ -2034,10 +2006,13 @@ export default function ClientsPage() {
         <LazyMount when={subLinksOpen}>
           <SubLinksModal
             open={subLinksOpen}
-            emails={selectedRowKeys}
+            emails={subLinksScope ?? selectedRowKeys}
             clients={clients}
             subSettings={subSettings}
-            onOpenChange={setSubLinksOpen}
+            onOpenChange={(open) => {
+              setSubLinksOpen(open);
+              if (!open) setSubLinksScope(null);
+            }}
           />
         </LazyMount>
         <LazyMount when={bulkGroupOpen}>

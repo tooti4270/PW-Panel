@@ -1,0 +1,176 @@
+/* Rebecca-style overview band — layout mirrors Rebecca's dashboard
+   OverviewBand (total | stat rows | distribution | extra), PW theme tokens. */
+.rb-band {
+  display: grid;
+  grid-template-columns: 12rem 0.9fr 1.2fr 12rem;
+  align-items: stretch;
+}
+
+.rb-band-section {
+  padding: 10px 16px;
+  min-width: 0;
+}
+
+.rb-band-section + .rb-band-section {
+  border-inline-start: 1px solid var(--ant-color-border-secondary);
+}
+
+.rb-band-label {
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+  margin-bottom: 2px;
+}
+
+.rb-band-big {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ant-color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-band-caption {
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary);
+}
+
+.rb-band-link {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--ant-color-border);
+}
+
+.rb-band-link:hover,
+.rb-band-link.is-active {
+  color: var(--ant-color-primary);
+  text-decoration-color: var(--ant-color-primary);
+}
+
+.rb-band-rows {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.rb-band-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rb-band-row-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ant-color-text-secondary);
+  font-size: 13px;
+}
+
+.rb-band-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+
+.rb-band-row-value {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-band-dist {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.rb-band-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--ant-color-fill-quaternary);
+  gap: 1px;
+}
+
+.rb-band-bar-seg {
+  display: block;
+  min-width: 2px;
+}
+
+.rb-band-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 14px;
+}
+
+.rb-band-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ant-color-text-secondary);
+  text-align: start;
+}
+
+button.rb-band-legend-item {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.rb-band-legend-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-band-legend-count {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--ant-color-text);
+}
+
+.rb-band-extra .rb-band-big {
+  font-size: 22px;
+}
+
+@media (max-width: 1100px) {
+  .rb-band {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rb-band-section + .rb-band-section {
+    border-inline-start: none;
+  }
+  .rb-band-section:nth-child(even) {
+    border-inline-start: 1px solid var(--ant-color-border-secondary);
+  }
+  .rb-band-section:nth-child(n + 3) {
+    border-top: 1px solid var(--ant-color-border-secondary);
+  }
+}
+
+@media (max-width: 560px) {
+  .rb-band {
+    grid-template-columns: 1fr;
+  }
+  .rb-band-section:nth-child(even) {
+    border-inline-start: none;
+  }
+  .rb-band-section + .rb-band-section {
+    border-top: 1px solid var(--ant-color-border-secondary);
+  }
+}

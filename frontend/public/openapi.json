@@ -6920,8 +6920,8 @@
       "description": "§7a reseller wallets: byte allowance ledger, caps, silos, recharge, history and the reseller own-wallet surface (/me)."
     },
     {
-      "name": "Inbound Groups (black-box)",
-      "description": "§8 black-box groups: a named set of inbounds handed to a reseller/admin. Members see alias (display name) only — inbound contents stay hidden; the group carries a total cap, a customer cap, a freeze switch and one-click transfer."
+      "name": "Services (inbound groups)",
+      "description": "§8 black-box groups (the «سرویس‌ها» / Services section): a named, ordered set of inbounds handed to a reseller/admin. Members see alias (display name) only — inbound contents stay hidden; the group carries a total cap, a customer cap, a freeze switch and one-click transfer. Hybrid extensions: per-assignee limits (data/users, used-vs-created mode, deleted-users accounting), usage coefficients, stored + lifetime counters, reset-usage, usage analytics and per-group client bulk actions."
     },
     {
       "name": "API Keys",
@@ -21064,7 +21064,7 @@
     "/panel/api/groups/list": {
       "get": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "List groups visible to the caller",
         "operationId": "get_panel_api_groups_list",
@@ -21094,7 +21094,7 @@
     "/panel/api/groups/get/{id}": {
       "get": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "Get one group (alias-only for assignees)",
         "operationId": "get_panel_api_groups_get_id",
@@ -21135,7 +21135,7 @@
     "/panel/api/groups/picker": {
       "get": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "Alias-only inbound picker data for group assignment",
         "operationId": "get_panel_api_groups_picker",
@@ -21165,7 +21165,7 @@
     "/panel/api/groups/add": {
       "post": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "Create a group",
         "operationId": "post_panel_api_groups_add",
@@ -21195,7 +21195,7 @@
     "/panel/api/groups/update/{id}": {
       "post": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "Update a group",
         "operationId": "post_panel_api_groups_update_id",
@@ -21236,7 +21236,7 @@
     "/panel/api/groups/del/{id}": {
       "post": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "Delete a group",
         "operationId": "post_panel_api_groups_del_id",
@@ -21277,7 +21277,7 @@
     "/panel/api/groups/inbounds/{id}": {
       "post": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "Set the group inbound set",
         "operationId": "post_panel_api_groups_inbounds_id",
@@ -21318,7 +21318,7 @@
     "/panel/api/groups/assign/{id}": {
       "post": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "Assign the group to a reseller/admin",
         "operationId": "post_panel_api_groups_assign_id",
@@ -21359,7 +21359,7 @@
     "/panel/api/groups/unassign/{id}": {
       "post": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "Remove the group assignment",
         "operationId": "post_panel_api_groups_unassign_id",
@@ -21400,7 +21400,7 @@
     "/panel/api/groups/freeze/{id}": {
       "post": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "Freeze the group: cut every customer connection at once",
         "operationId": "post_panel_api_groups_freeze_id",
@@ -21441,7 +21441,7 @@
     "/panel/api/groups/unfreeze/{id}": {
       "post": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "Unfreeze the group: restore exactly what the freeze cut",
         "operationId": "post_panel_api_groups_unfreeze_id",
@@ -21482,10 +21482,398 @@
     "/panel/api/groups/transfer/{id}": {
       "post": {
         "tags": [
-          "Inbound Groups (black-box)"
+          "Services (inbound groups)"
         ],
         "summary": "Transfer the group to another reseller/admin in one click",
         "operationId": "post_panel_api_groups_transfer_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/summary": {
+      "get": {
+        "tags": [
+          "Services (inbound groups)"
+        ],
+        "summary": "Services summary band: totals, broken count, stored usage + lifetime (super admin)",
+        "operationId": "get_panel_api_groups_summary",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/users": {
+      "get": {
+        "tags": [
+          "Services (inbound groups)"
+        ],
+        "summary": "Assignable users by name for the pickers (super admin)",
+        "operationId": "get_panel_api_groups_users",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/admins/{id}": {
+      "post": {
+        "tags": [
+          "Services (inbound groups)"
+        ],
+        "summary": "Set per-assignee limits: data limit, users limit, used/created mode, show-user-traffic, coefficient override, deleted-users cap",
+        "operationId": "post_panel_api_groups_admins_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/reset-usage/{id}": {
+      "post": {
+        "tags": [
+          "Services (inbound groups)"
+        ],
+        "summary": "Reset the group current usage counters (lifetime kept) and re-run limit evaluation",
+        "operationId": "post_panel_api_groups_reset_usage_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/reset-deleted-usage/{id}": {
+      "post": {
+        "tags": [
+          "Services (inbound groups)"
+        ],
+        "summary": "Reset one assignee deleted-users usage accrual",
+        "operationId": "post_panel_api_groups_reset_deleted_usage_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/clients/{id}": {
+      "get": {
+        "tags": [
+          "Services (inbound groups)"
+        ],
+        "summary": "Per-group client list (assignees: own clients, hidden when show-user-traffic is off)",
+        "operationId": "get_panel_api_groups_clients_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/clients-action/{id}": {
+      "post": {
+        "tags": [
+          "Services (inbound groups)"
+        ],
+        "summary": "Bulk action on group clients: enable / disable / reset / delete (super admin)",
+        "operationId": "post_panel_api_groups_clients_action_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/usage/timeseries/{id}": {
+      "get": {
+        "tags": [
+          "Services (inbound groups)"
+        ],
+        "summary": "Group usage timeseries (hour/day buckets, zero-filled)",
+        "operationId": "get_panel_api_groups_usage_timeseries_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/usage/admins/{id}": {
+      "get": {
+        "tags": [
+          "Services (inbound groups)"
+        ],
+        "summary": "Per-assignee usage distribution for the group",
+        "operationId": "get_panel_api_groups_usage_admins_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/groups/usage/admin-timeseries/{id}": {
+      "get": {
+        "tags": [
+          "Services (inbound groups)"
+        ],
+        "summary": "One assignee usage trend inside the group (userId query)",
+        "operationId": "get_panel_api_groups_usage_admin_timeseries_id",
         "parameters": [
           {
             "name": "id",

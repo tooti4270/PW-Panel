@@ -74,3 +74,61 @@
   align-items: center;
   gap: 8px;
 }
+
+/* ——— Rebecca-mirror hosts toolbar + bulk bar (HostsPage) ——— */
+.rb-hosts-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+.rb-hosts-toolbar-spacer {
+  flex: 1 1 auto;
+}
+
+.rb-hosts-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+}
+
+.rb-hosts-bulk-count {
+  font-weight: 600;
+  font-size: 13px;
+  margin-inline-end: 4px;
+}
+
+.host-status-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.host-status-text {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.host-status-text.is-on {
+  color: var(--ant-color-success);
+}
+
+.host-status-text.is-off {
+  color: var(--ant-color-error);
+}
+
+.host-inbound-proto {
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary);
+  text-transform: uppercase;
+  margin-top: 2px;
+}

@@ -9,7 +9,6 @@ import {
   EditOutlined,
   GlobalOutlined,
   HolderOutlined,
-  PlusOutlined,
 } from '@ant-design/icons';
 
 import type { HostRecord } from '@/api/queries/useHostsQuery';
@@ -24,15 +23,12 @@ interface HostListProps {
   isMobile?: boolean;
   selectedGroupIds: string[];
   onSelectionChange: (groupIds: string[]) => void;
-  onAdd: () => void;
   onEdit: (host: HostRecord) => void;
   onDelete: (host: HostRecord) => void;
   onToggleEnable: (host: HostRecord, next: boolean) => void;
   onMove: (host: HostRecord, dir: 'up' | 'down') => void;
   onReorder: (groupIds: string[]) => void;
   reordering?: boolean;
-  onBulkEnable: (enable: boolean) => void;
-  onBulkDelete: () => void;
 }
 
 const INBOUND_PROTOCOL_COLORS: Record<string, string> = {
@@ -75,18 +71,14 @@ export default function HostList(props: HostListProps) {
     hosts,
     inboundOptions,
     loading,
-    isMobile,
     selectedGroupIds,
     onSelectionChange,
-    onAdd,
     onEdit,
     onDelete,
     onToggleEnable,
     onMove,
     onReorder,
     reordering,
-    onBulkEnable,
-    onBulkDelete,
   } = props;
 
   const inboundsMap = useMemo(() => {
@@ -112,11 +104,209 @@ export default function HostList(props: HostListProps) {
     },
   });
 
+  // Rebecca order: Host · Status · Address · Port · Inbound · Tags ·
+  // SNI · Host · Security · Actions (PW drag/↑/↓ reorder lives in Actions).
+  const overflowTags = (values: string[], max: number) => {
+    const visible = values.slice(0, max);
+    const overflow = values.slice(max);
+    return (
+      <>
+        {visible.map((v) => (
+          <Tag key={v} style={{ margin: 2 }}>
+            {v}
+          </Tag>
+        ))}
+        {overflow.length > 0 && (
+          <Popover
+            trigger="click"
+            placement="bottomRight"
+            content={
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  maxWidth: 280,
+                  maxHeight: 280,
+                  overflowY: 'auto',
+                }}
+              >
+                {overflow.map((v) => (
+                  <Tag key={v}>{v}</Tag>
+                ))}
+              </div>
+            }
+          >
+            <Tag color="default" style={{ margin: 2, cursor: 'pointer' }}>
+              +{overflow.length}
+            </Tag>
+          </Popover>
+        )}
+      </>
+    );
+  };
+
   const columns: ColumnsType<HostRecord> = [
+    {
+      title: t('pages.hosts.fields.remark'),
+      dataIndex: 'remark',
+      key: 'remark',
+      width: 190,
+      render: (_, h) => (
+        <div className="host-remark-cell">
+          <span className="host-remark">{h.remark || '—'}</span>
+          {h.serverDescription ? <span className="host-desc">{h.serverDescription}</span> : null}
+        </div>
+      ),
+    },
+    {
+      title: t('pages.rebecca.status'),
+      key: 'status',
+      width: 150,
+      render: (_, h) => (
+        <span className="host-status-cell">
+          <Switch
+            size="small"
+            checked={!h.isDisabled}
+            aria-label={t('pages.hosts.fields.enable')}
+            onChange={(next) => onToggleEnable(h, next)}
+          />
+          <span className={`host-status-text ${h.isDisabled ? 'is-off' : 'is-on'}`}>
+            {h.isDisabled ? t('disabled') : t('enabled')}
+          </span>
+        </span>
+      ),
+    },
+    {
+      title: t('pages.hosts.fields.address'),
+      key: 'endpoint',
+      width: 240,
+      render: (_, h) => {
+        const addrs = h.hosts?.filter((a) => a.trim() !== '') || [];
+        if (addrs.length === 0)
+          return <Tag color="orange">{t('pages.hosts.fields.inheritAddress') || 'inherits'}</Tag>;
+        return overflowTags(addrs, 2);
+      },
+    },
+    {
+      title: t('pages.hosts.fields.port'),
+      key: 'port',
+      width: 76,
+      render: (_, h) => {
+        let port = h.port && h.port > 0 ? h.port : null;
+        if (port == null) {
+          const first = (h.hosts || []).find((a) => a.trim() !== '') || '';
+          const m = /:(\d{1,5})(?:[/?#]|$)/.exec(first) || /:(\d{1,5})$/.exec(first);
+          if (m) port = Number(m[1]);
+        }
+        return port != null ? <bdi><strong>{port}</strong></bdi> : <span className="host-muted">—</span>;
+      },
+    },
+    {
+      title: t('pages.hosts.fields.inbound'),
+      key: 'inbound',
+      width: 180,
+      render: (_, h) => {
+        const ids = h.inboundIds || [];
+        if (ids.length === 0) return <span className="host-muted">—</span>;
+        const first = inboundsMap.get(ids[0]);
+        const label = first ? first.remark || first.tag || `#${ids[0]}` : `#${ids[0]}`;
+        const proto = (first?.protocol || '').toLowerCase();
+        const color = INBOUND_PROTOCOL_COLORS[proto] ?? 'default';
+        return (
+          <div>
+            <Tooltip title={label}>
+              <Tag color={color} style={{ margin: 2 }}>
+                {label}
+              </Tag>
+            </Tooltip>
+            {ids.length > 1 && (
+              <Popover
+                trigger="click"
+                placement="bottomRight"
+                content={
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                      maxWidth: 280,
+                      maxHeight: 280,
+                      overflowY: 'auto',
+                    }}
+                  >
+                    {ids.slice(1).map((id) => {
+                      const ib = inboundsMap.get(id);
+                      const l = ib ? ib.remark || ib.tag || `#${id}` : `#${id}`;
+                      const c =
+                        INBOUND_PROTOCOL_COLORS[(ib?.protocol || '').toLowerCase()] ?? 'default';
+                      return (
+                        <Tag key={id} color={c}>
+                          {l}
+                        </Tag>
+                      );
+                    })}
+                  </div>
+                }
+              >
+                <Tag color="default" style={{ margin: 2, cursor: 'pointer' }}>
+                  +{ids.length - 1}
+                </Tag>
+              </Popover>
+            )}
+            {proto && <div className="host-inbound-proto">{proto}</div>}
+          </div>
+        );
+      },
+    },
+    {
+      title: t('pages.hosts.fields.tags'),
+      key: 'tags',
+      width: 170,
+      render: (_, h) =>
+        h.tags && h.tags.length > 0 ? (
+          <Space size={[0, 4]} wrap>
+            {h.tags.slice(0, 2).map((tag) => (
+              <Tag key={tag} color="blue">
+                {tag}
+              </Tag>
+            ))}
+            {h.tags.length > 2 && <Tag color="default">+{h.tags.length - 2}</Tag>}
+          </Space>
+        ) : (
+          <span className="host-muted">—</span>
+        ),
+    },
+    {
+      title: t('pages.hosts.fields.sni'),
+      key: 'sni',
+      width: 180,
+      render: (_, h) => {
+        const values =
+          h.snis && h.snis.length > 0 ? h.snis : h.sni && h.sni.trim() !== '' ? [h.sni] : [];
+        if (values.length === 0) return <span className="host-muted">—</span>;
+        return overflowTags(values, 2);
+      },
+    },
+    {
+      title: t('pages.hosts.fields.hostHeader'),
+      key: 'hostHeader',
+      width: 160,
+      render: (_, h) =>
+        h.hostHeader ? <span>{h.hostHeader}</span> : <span className="host-muted">—</span>,
+    },
+    {
+      title: t('pages.hosts.fields.security'),
+      dataIndex: 'security',
+      key: 'security',
+      width: 110,
+      render: (security: string) =>
+        security ? <Tag color="blue">{security}</Tag> : <Tag>same</Tag>,
+    },
     {
       title: t('pages.hosts.fields.actions'),
       key: 'actions',
-      width: 196,
+      width: 176,
       render: (_, h, idx) => {
         const count = sorted.length;
         return (
@@ -173,178 +363,10 @@ export default function HostList(props: HostListProps) {
         );
       },
     },
-    {
-      title: t('pages.hosts.fields.enable'),
-      key: 'enable',
-      width: 90,
-      render: (_, h) => (
-        <Switch
-          size="small"
-          checked={!h.isDisabled}
-          aria-label={t('pages.hosts.fields.enable')}
-          onChange={(next) => onToggleEnable(h, next)}
-        />
-      ),
-    },
-    {
-      title: t('pages.hosts.fields.remark'),
-      dataIndex: 'remark',
-      key: 'remark',
-      render: (_, h) => (
-        <div className="host-remark-cell">
-          <span className="host-remark">{h.remark}</span>
-          {h.serverDescription ? <span className="host-desc">{h.serverDescription}</span> : null}
-        </div>
-      ),
-    },
-    {
-      title: t('pages.hosts.fields.endpoint'),
-      key: 'endpoint',
-      render: (_, h) => {
-        const addrs = h.hosts?.filter((a) => a.trim() !== '') || [];
-        if (addrs.length === 0)
-          return <Tag color="orange">{t('pages.hosts.fields.inheritAddress') || 'inherits'}</Tag>;
-        const visible = addrs.slice(0, 1);
-        const overflow = addrs.slice(1);
-        return (
-          <>
-            {visible.map((addr) => (
-              <Tag key={addr}>{addr}</Tag>
-            ))}
-            {overflow.length > 0 && (
-              <Popover
-                trigger="click"
-                placement="bottomRight"
-                content={
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 4,
-                      maxWidth: 280,
-                      maxHeight: 280,
-                      overflowY: 'auto',
-                    }}
-                  >
-                    {overflow.map((addr) => (
-                      <Tag key={addr}>{addr}</Tag>
-                    ))}
-                  </div>
-                }
-              >
-                <Tag color="default" style={{ margin: 2, cursor: 'pointer' }}>
-                  +{overflow.length}
-                </Tag>
-              </Popover>
-            )}
-          </>
-        );
-      },
-    },
-    {
-      title: t('pages.hosts.fields.inbound'),
-      key: 'inbound',
-      render: (_, h) => {
-        const ids = h.inboundIds || [];
-        if (ids.length === 0) return <span className="host-muted">—</span>;
-        const visible = ids.slice(0, 1);
-        const overflow = ids.slice(1);
-        const chip = (id: number) => {
-          const ib = inboundsMap.get(id);
-          const label = ib ? ib.remark || ib.tag || `#${id}` : `#${id}`;
-          const proto = (ib?.protocol || '').toLowerCase();
-          const color = INBOUND_PROTOCOL_COLORS[proto] ?? 'default';
-          return (
-            <Tooltip key={id} title={label}>
-              <Tag color={color} style={{ margin: 2 }}>
-                {label}
-              </Tag>
-            </Tooltip>
-          );
-        };
-        return (
-          <>
-            {visible.map(chip)}
-            {overflow.length > 0 && (
-              <Popover
-                trigger="click"
-                placement="bottomRight"
-                content={
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 4,
-                      maxWidth: 280,
-                      maxHeight: 280,
-                      overflowY: 'auto',
-                    }}
-                  >
-                    {overflow.map(chip)}
-                  </div>
-                }
-              >
-                <Tag color="default" style={{ margin: 2, cursor: 'pointer' }}>
-                  +{overflow.length}
-                </Tag>
-              </Popover>
-            )}
-          </>
-        );
-      },
-    },
-    {
-      title: t('pages.hosts.fields.security'),
-      dataIndex: 'security',
-      key: 'security',
-      render: (security: string) => <Tag>{security || 'same'}</Tag>,
-    },
-    {
-      title: t('pages.hosts.fields.tags'),
-      key: 'tags',
-      render: (_, h) =>
-        h.tags && h.tags.length > 0 ? (
-          <Space size={[0, 4]} wrap>
-            {h.tags.map((tag) => (
-              <Tag key={tag} color="blue">
-                {tag}
-              </Tag>
-            ))}
-          </Space>
-        ) : (
-          <span className="host-muted">—</span>
-        ),
-    },
   ];
 
-  const toolbar = (
-    <div className="card-toolbar">
-      {selectedGroupIds.length === 0 ? (
-        <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={onAdd}>
-          {!isMobile && t('pages.hosts.addHost')}
-        </Button>
-      ) : (
-        <>
-          <Tag
-            color="blue"
-            closable
-            onClose={() => onSelectionChange([])}
-            style={{ marginInlineEnd: 0, padding: '4px 8px', fontSize: 13 }}
-          >
-            {t('pages.hosts.selectedCount', { count: selectedGroupIds.length })}
-          </Tag>
-          <Button onClick={() => onBulkEnable(true)}>{t('pages.hosts.bulkEnable')}</Button>
-          <Button onClick={() => onBulkEnable(false)}>{t('pages.hosts.bulkDisable')}</Button>
-          <Button danger icon={<DeleteOutlined aria-hidden />} onClick={onBulkDelete}>
-            {t('pages.hosts.bulkDelete')}
-          </Button>
-        </>
-      )}
-    </div>
-  );
-
   return (
-    <Card size="small" hoverable title={toolbar} className="hosts-card" ref={tableRef}>
+    <Card size="small" hoverable className="hosts-card" ref={tableRef}>
       <Table<HostRecord>
         rowKey="groupId"
         size="small"

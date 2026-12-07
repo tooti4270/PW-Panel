@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Popover, Switch, Tag, Tooltip, type TableColumnType } from 'antd';
 import { TeamOutlined } from '@ant-design/icons';
@@ -40,6 +40,8 @@ interface UseInboundColumnsParams {
   trafficDiff: number;
   onRowAction: (action: { key: RowAction; dbInbound: DBInboundRecord }) => void;
   onSwitchEnable: (dbInbound: DBInboundRecord, next: boolean) => void;
+  sortKey?: string | null;
+  sortOrder?: 'asc' | 'desc' | null;
 }
 
 export function useInboundColumns({
@@ -55,30 +57,13 @@ export function useInboundColumns({
   trafficDiff,
   onRowAction,
   onSwitchEnable,
+  sortKey,
+  sortOrder,
 }: UseInboundColumnsParams): TableColumnType<DBInboundRecord>[] {
   const { t } = useTranslation();
   const { datepicker } = useDatepicker();
 
   return useMemo(() => {
-    const compareText = (a: string | undefined | null, b: string | undefined | null) =>
-      (a || '').localeCompare(b || '', undefined, { numeric: true, sensitivity: 'base' });
-
-    const nodeName = (record: DBInboundRecord) => {
-      if (record.nodeId == null) return t('pages.inbounds.localPanel');
-      return nodesById.get(record.nodeId)?.name || `node #${record.nodeId}`;
-    };
-
-    const clientTotal = (record: DBInboundRecord) =>
-      (clientCount[record.id] || fallbackClientCount(record))?.clients ?? 0;
-
-    const speedTotal = (record: DBInboundRecord) => {
-      const speed = inboundSpeed[record.id];
-      return speed ? speed.up + speed.down : 0;
-    };
-
-    const expirySortValue = (record: DBInboundRecord) =>
-      record.expiryTime > 0 ? record.expiryTime : Number.MAX_SAFE_INTEGER;
-
     const fallbackClientCount = (record: DBInboundRecord): ClientCountEntry | null => {
       const settings = coerceInboundJsonField(record.settings) as {
         clients?: { email?: string; enable?: boolean }[];
@@ -101,15 +86,40 @@ export function useInboundColumns({
       };
     };
 
+    const sortOrderFor = (key: string) =>
+      sortKey === key
+        ? sortOrder === 'desc'
+          ? ('descend' as const)
+          : ('ascend' as const)
+        : undefined;
+
+    // Rebecca splits the old merged protocol cell into Protocol / Network /
+    // Security columns; the branch logic below is the old cell's, unchanged.
+    const networkText = (record: DBInboundRecord): string => {
+      if (record.isWireguard || record.isAmneziawg || record.isHysteria || record.isTuic) {
+        return 'UDP';
+      }
+      if (record.isSS) return shadowsocksNetworkLabel(record.settings);
+      if (record.isTunnel) return tunnelNetworkLabel(record.settings);
+      if (record.isMixed) return mixedNetworkLabel(record.settings);
+      const stream = readStreamHints(record.streamSettings);
+      const label = networkLabel(stream.network);
+      const l4 = networkL4(stream.network);
+      return l4 ? `${label} (${l4})` : label;
+    };
+
+    const securityCell = (record: DBInboundRecord) => {
+      const stream = readStreamHints(record.streamSettings);
+      if (!stream.isTls && !stream.isReality) return <span>–</span>;
+      return (
+        <>
+          {stream.isTls && <Tag color="blue">TLS</Tag>}
+          {stream.isReality && <Tag color="blue">Reality</Tag>}
+        </>
+      );
+    };
+
     const cols: TableColumnType<DBInboundRecord>[] = [
-      {
-        title: 'ID',
-        dataIndex: 'id',
-        key: 'id',
-        align: 'right',
-        width: 60,
-        sorter: (a, b) => a.id - b.id,
-      },
       {
         title: t('pages.inbounds.operate'),
         key: 'action',
@@ -146,7 +156,8 @@ export function useInboundColumns({
         key: 'remark',
         align: 'center',
         width: 140,
-        sorter: (a, b) => compareText(a.remark, b.remark),
+        sorter: true,
+        sortOrder: sortOrderFor('remark'),
         render: (_, record) => {
           const hostRemarks = hostRemarksByInboundId.get(record.id) ?? [];
           if (hostRemarks.length === 0) {
@@ -171,7 +182,8 @@ export function useInboundColumns({
         key: 'node',
         align: 'center',
         width: 130,
-        sorter: (a, b) => compareText(nodeName(a), nodeName(b)),
+        sorter: true,
+        sortOrder: sortOrderFor('node'),
         render: (_, record) => {
           if (record.nodeId == null) {
             return <Tag color="default">{t('pages.inbounds.localPanel')}</Tag>;
@@ -196,7 +208,8 @@ export function useInboundColumns({
         key: 'subSortIndex',
         align: 'right',
         width: 90,
-        sorter: (a, b) => (a.subSortIndex ?? 1) - (b.subSortIndex ?? 1),
+        sorter: true,
+        sortOrder: sortOrderFor('subSortIndex'),
       });
     }
 
@@ -207,87 +220,39 @@ export function useInboundColumns({
         key: 'port',
         align: 'center',
         width: 80,
-        sorter: (a, b) => a.port - b.port,
+        sorter: true,
+        sortOrder: sortOrderFor('port'),
       },
       {
         title: t('pages.inbounds.protocol'),
         key: 'protocol',
         align: 'left',
-        width: 190,
-        sorter: (a, b) => compareText(a.protocol, b.protocol),
-        render: (_, record) => {
-          const tags: ReactElement[] = [
-            <Tag key="p" color="purple">
-              {record.protocol}
-            </Tag>,
-          ];
-          if (record.isWireguard || record.isAmneziawg || record.isHysteria || record.isTuic) {
-            tags.push(
-              <Tag key="n" color="green">
-                UDP
-              </Tag>,
-            );
-          } else if (record.isSS) {
-            const stream = readStreamHints(record.streamSettings);
-            tags.push(
-              <Tag key="n" color="green">
-                {shadowsocksNetworkLabel(record.settings)}
-              </Tag>,
-            );
-            if (stream.isTls)
-              tags.push(
-                <Tag key="tls" color="blue">
-                  TLS
-                </Tag>,
-              );
-          } else if (record.isTunnel) {
-            tags.push(
-              <Tag key="n" color="green">
-                {tunnelNetworkLabel(record.settings)}
-              </Tag>,
-            );
-          } else if (record.isMixed) {
-            tags.push(
-              <Tag key="n" color="green">
-                {mixedNetworkLabel(record.settings)}
-              </Tag>,
-            );
-          } else if (record.isVMess || record.isVLess || record.isTrojan) {
-            const stream = readStreamHints(record.streamSettings);
-            tags.push(
-              <Tag key="n" color="green">
-                {networkLabel(stream.network)}
-              </Tag>,
-            );
-            const l4 = networkL4(stream.network);
-            if (l4)
-              tags.push(
-                <Tag key="l4" color="green">
-                  {l4}
-                </Tag>,
-              );
-            if (stream.isTls)
-              tags.push(
-                <Tag key="tls" color="blue">
-                  TLS
-                </Tag>,
-              );
-            if (stream.isReality)
-              tags.push(
-                <Tag key="reality" color="blue">
-                  Reality
-                </Tag>,
-              );
-          }
-          return <div className="protocol-tags">{tags}</div>;
-        },
+        width: 110,
+        sorter: true,
+        sortOrder: sortOrderFor('protocol'),
+        render: (_, record) => <Tag color="purple">{record.protocol.toUpperCase()}</Tag>,
+      },
+      {
+        title: t('pages.inbounds.network'),
+        key: 'network',
+        align: 'left',
+        width: 110,
+        render: (_, record) => <span>{networkText(record)}</span>,
+      },
+      {
+        title: t('pages.rebecca.security'),
+        key: 'security',
+        align: 'left',
+        width: 108,
+        render: (_, record) => securityCell(record),
       },
       {
         title: t('clients'),
         key: 'clients',
         align: 'left',
         width: 200,
-        sorter: (a, b) => clientTotal(a) - clientTotal(b),
+        sorter: true,
+        sortOrder: sortOrderFor('clients'),
         render: (_, record) => {
           const cc = clientCount[record.id] || fallbackClientCount(record);
           if (!cc) return null;
@@ -395,7 +360,8 @@ export function useInboundColumns({
         key: 'traffic',
         align: 'center',
         width: 140,
-        sorter: (a, b) => a.up + a.down - (b.up + b.down),
+        sorter: true,
+        sortOrder: sortOrderFor('traffic'),
         render: (_, record) => (
           <Popover
             // Bug fix only (no design change): the popup renders inside the
@@ -437,7 +403,8 @@ export function useInboundColumns({
         key: 'speed',
         align: 'center',
         width: SPEED_COLUMN_WIDTH,
-        sorter: (a, b) => speedTotal(a) - speedTotal(b),
+        sorter: true,
+        sortOrder: sortOrderFor('speed'),
         render: (_, record) => {
           const speed = inboundSpeed[record.id];
           if (!isActiveSpeed(speed)) {
@@ -455,7 +422,8 @@ export function useInboundColumns({
         key: 'expiryTime',
         align: 'center',
         width: 100,
-        sorter: (a, b) => expirySortValue(a) - expirySortValue(b),
+        sorter: true,
+        sortOrder: sortOrderFor('expiryTime'),
         render: (_, record) => {
           if (record.expiryTime > 0) {
             return (
@@ -478,6 +446,26 @@ export function useInboundColumns({
       },
     );
 
+    const COLUMN_ORDER = [
+      'remark',
+      'enable',
+      'protocol',
+      'port',
+      'network',
+      'security',
+      'traffic',
+      'speed',
+      'clients',
+      'expiryTime',
+      'subSortIndex',
+      'node',
+      'action',
+    ];
+    cols.sort(
+      (a, b) =>
+        COLUMN_ORDER.indexOf(String(a.key)) - COLUMN_ORDER.indexOf(String(b.key)),
+    );
+
     return cols;
   }, [
     t,
@@ -494,5 +482,7 @@ export function useInboundColumns({
     datepicker,
     onRowAction,
     onSwitchEnable,
+    sortKey,
+    sortOrder,
   ]);
 }

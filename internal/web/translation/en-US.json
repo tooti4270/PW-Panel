@@ -3287,6 +3287,23 @@
       "i22Body": "The old core predates MASQUE, so while it is active, MASQUE inbounds on this server pause: they stay saved with all their accounts and come back on their own when you return to the new core. Everything else — and every MASQUE inbound on a node — keeps working as usual.",
       "i23Title": "Naive Certificates",
       "i23Body": "For Naive inbounds, the certificate must list the server name in its SANs and be valid for less than about 200 days — the sing-box (Cronet) client rejects certificates without a SAN or with very long validity. If your certificate is self-signed, the panel pins it in the subscription automatically, so clients trust it without any extra step."
+    },
+    "rebecca": {
+      "protocols": "Protocols",
+      "filtered": "Filtered: {count}",
+      "status": "Status",
+      "security": "Security",
+      "services": "Services",
+      "copySubLink": "Copy subscription link",
+      "listedUsage": "Listed users usage",
+      "filteredUsage": "Filtered usage",
+      "avgPerUser": "avg / user",
+      "percentOfTotal": "{percent}% of total",
+      "percentOfUsers": "{percent}% of users",
+      "onNodes": "On nodes",
+      "showInactiveHosts": "Show inactive hosts",
+      "sniffingEnabled": "Sniffing on",
+      "otherLabel": "Other"
     }
   },
   "tgbot": {

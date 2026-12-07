@@ -1,12 +1,17 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Popover, Space, Tag, Tooltip } from 'antd';
+import { Button, Dropdown, Popover, Space, Tag, Tooltip } from 'antd';
 import {
+  CheckCircleOutlined,
+  CheckOutlined,
   DeleteOutlined,
   EditOutlined,
   InfoCircleOutlined,
+  LinkOutlined,
+  MoreOutlined,
   QrcodeOutlined,
   RetweetOutlined,
+  StopOutlined,
 } from '@ant-design/icons';
 
 import { formatInboundLabel } from '@/lib/inbounds/label';
@@ -16,29 +21,75 @@ const ICON_BUTTON_STYLE = { fontSize: 16 } as const;
 
 interface ClientRowActionsProps {
   email: string;
+  enable: boolean;
+  subLink: string | null;
   onShowQr: (email: string) => void;
   onShowInfo: (email: string) => void;
   onResetTraffic: (email: string) => void;
   onEdit: (email: string) => void;
   onDelete: (email: string) => void;
+  onToggleEnable: (email: string, next: boolean) => void;
+  onShowSubLinks: (email: string) => void;
 }
 
-// Five Tooltip-wrapped buttons per row, none of which depend on traffic. Left
-// inline they re-ran rc-tooltip's alignment machinery for every visible row on
-// every traffic push — 125 Tooltips on a 25-row page, five seconds apart.
-// Keyed on the email rather than the row object, because a push replaces the row
-// object of every client whose counters moved; the page resolves the live row.
+// Rebecca-style row actions (mirrors Rebecca's Users table ActionButtons):
+// inline ghost icons — copy subscription link, QR, info, edit, delete — plus
+// a "…" overflow menu with the remaining actions (reset traffic, sub links,
+// enable/disable). Keyed on the email rather than the row object, because a
+// traffic push replaces the row object of every client whose counters moved;
+// the page resolves the live row.
 export const ClientRowActions = memo(function ClientRowActions({
   email,
+  enable,
+  subLink,
   onShowQr,
   onShowInfo,
   onResetTraffic,
   onEdit,
   onDelete,
+  onToggleEnable,
+  onShowSubLinks,
 }: ClientRowActionsProps) {
   const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    },
+    [],
+  );
+
+  const copySubLink = async () => {
+    if (!subLink) return;
+    try {
+      await navigator.clipboard.writeText(subLink);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = subLink;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopied(true);
+    copyTimer.current = setTimeout(() => setCopied(false), 1000);
+  };
+
   return (
     <Space size={4}>
+      {subLink ? (
+        <Tooltip title={t('pages.rebecca.copySubLink')}>
+          <Button
+            size="small"
+            type="text"
+            style={ICON_BUTTON_STYLE}
+            icon={copied ? <CheckOutlined aria-hidden /> : <LinkOutlined aria-hidden />}
+            aria-label={t('pages.rebecca.copySubLink')}
+            onClick={copySubLink}
+          />
+        </Tooltip>
+      ) : null}
       <Tooltip title={t('pages.clients.qrCode')}>
         <Button
           size="small"
@@ -57,16 +108,6 @@ export const ClientRowActions = memo(function ClientRowActions({
           icon={<InfoCircleOutlined aria-hidden />}
           aria-label={t('pages.clients.clientInfo')}
           onClick={() => onShowInfo(email)}
-        />
-      </Tooltip>
-      <Tooltip title={t('pages.inbounds.resetTraffic')}>
-        <Button
-          size="small"
-          type="text"
-          style={ICON_BUTTON_STYLE}
-          icon={<RetweetOutlined aria-hidden />}
-          aria-label={t('pages.inbounds.resetTraffic')}
-          onClick={() => onResetTraffic(email)}
         />
       </Tooltip>
       <Tooltip title={t('edit')}>
@@ -90,6 +131,49 @@ export const ClientRowActions = memo(function ClientRowActions({
           onClick={() => onDelete(email)}
         />
       </Tooltip>
+      <Dropdown
+        trigger={['click']}
+        placement="bottomRight"
+        menu={{
+          items: [
+            {
+              key: 'resetTraffic',
+              icon: <RetweetOutlined aria-hidden />,
+              label: t('pages.inbounds.resetTraffic'),
+              onClick: () => onResetTraffic(email),
+            },
+            {
+              key: 'subLinks',
+              icon: <LinkOutlined aria-hidden />,
+              label: t('pages.clients.subLinks'),
+              onClick: () => onShowSubLinks(email),
+            },
+            { type: 'divider' as const },
+            enable
+              ? {
+                  key: 'disable',
+                  icon: <StopOutlined aria-hidden />,
+                  label: t('pages.clients.disable'),
+                  danger: true,
+                  onClick: () => onToggleEnable(email, false),
+                }
+              : {
+                  key: 'enable',
+                  icon: <CheckCircleOutlined aria-hidden />,
+                  label: t('pages.clients.enable'),
+                  onClick: () => onToggleEnable(email, true),
+                },
+          ],
+        }}
+      >
+        <Button
+          size="small"
+          type="text"
+          style={ICON_BUTTON_STYLE}
+          icon={<MoreOutlined aria-hidden />}
+          aria-label={t('more')}
+        />
+      </Dropdown>
     </Space>
   );
 });
@@ -147,6 +231,55 @@ export const ClientInboundChips = memo(function ClientInboundChips({
           trigger="click"
           placement="bottomRight"
           content={<div style={OVERFLOW_LIST_STYLE}>{overflow.map(chip)}</div>}
+        >
+          <Tag color="default" style={OVERFLOW_CHIP_STYLE}>
+            +{overflow.length}
+          </Tag>
+        </Popover>
+      )}
+    </>
+  );
+});
+
+interface ClientServiceCellProps {
+  groupIds: number[];
+  groupNamesById: Map<number, string>;
+  fallback: React.ReactNode;
+}
+
+// The "Service" column (Rebecca's Users table): the inbound groups the
+// client belongs to — the PW analog of a Rebecca service. Shows the first
+// group name plus a +N popover with the rest; falls back to the inbound
+// chips when the client carries no group assignment (legacy rows).
+export const ClientServiceCell = memo(function ClientServiceCell({
+  groupIds,
+  groupNamesById,
+  fallback,
+}: ClientServiceCellProps) {
+  if (!groupIds || groupIds.length === 0) return <>{fallback}</>;
+  const names = groupIds.map((id) => groupNamesById.get(id) ?? `#${id}`);
+  const visible = names.slice(0, 1);
+  const overflow = names.slice(1);
+  return (
+    <>
+      {visible.map((name) => (
+        <Tag key={name} color="geekblue" style={CHIP_STYLE}>
+          {name}
+        </Tag>
+      ))}
+      {overflow.length > 0 && (
+        <Popover
+          trigger="click"
+          placement="bottomRight"
+          content={
+            <div style={OVERFLOW_LIST_STYLE}>
+              {overflow.map((name) => (
+                <Tag key={name} color="geekblue" style={CHIP_STYLE}>
+                  {name}
+                </Tag>
+              ))}
+            </div>
+          }
         >
           <Tag color="default" style={OVERFLOW_CHIP_STYLE}>
             +{overflow.length}

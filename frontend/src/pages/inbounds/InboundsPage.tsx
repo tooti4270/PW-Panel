@@ -10,17 +10,10 @@ import {
   Result,
   Row,
   Spin,
-  Statistic,
   message,
 } from 'antd';
 
 import { setMessageInstance } from '@/utils/messageBus';
-import {
-  ArrowUpOutlined,
-  ArrowDownOutlined,
-  PieChartOutlined,
-  BarsOutlined,
-} from '@ant-design/icons';
 
 import { HttpUtil, SizeFormatter, RandomUtil } from '@/utils';
 import { buildClonePayload } from '@/lib/xray/inbound-clone';
@@ -48,6 +41,10 @@ const PromptModal = lazy(() => import('@/components/feedback/PromptModal'));
 import { useInbounds } from './useInbounds';
 import { InboundList } from './list';
 import { LazyMount } from '@/components/utility';
+import OverviewBand, { type BandSegment } from '@/components/rebecca/OverviewBand';
+import HostSectionTabs from '@/components/rebecca/HostSectionTabs';
+
+const PROTOCOL_SEGMENT_COLORS = ['#1677ff', '#722ed1', '#eb2f96', '#13c2c2', '#fa8c16'];
 const InboundFormModal = lazy(() => import('./form/InboundFormModal'));
 const CloneInboundModal = lazy(() => import('./CloneInboundModal'));
 const InboundInfoModal = lazy(() => import('./info/InboundInfoModal'));
@@ -137,6 +134,35 @@ export default function InboundsPage() {
     [dbInbounds],
   );
   const showNodeInfo = hasNodeAttachedInbound || hasActiveNode;
+
+  // Rebecca-style overview band: protocol distribution (top 4 + "Other").
+  const protocolCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const inbound of dbInbounds) {
+      counts.set(inbound.protocol, (counts.get(inbound.protocol) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([protocol, count]) => ({ protocol, count }))
+      .sort((a, b) => b.count - a.count);
+  }, [dbInbounds]);
+
+  const protocolSegments = useMemo<BandSegment[]>(() => {
+    const top = protocolCounts.slice(0, 4);
+    const rest = protocolCounts.slice(4).reduce((sum, p) => sum + p.count, 0);
+    const segments: BandSegment[] = top.map((p, i) => ({
+      label: p.protocol,
+      count: p.count,
+      color: PROTOCOL_SEGMENT_COLORS[i % PROTOCOL_SEGMENT_COLORS.length],
+    }));
+    if (rest > 0) {
+      segments.push({
+        label: t('pages.rebecca.otherLabel'),
+        count: rest,
+        color: 'var(--ant-color-text-quaternary)',
+      });
+    }
+    return segments;
+  }, [protocolCounts, t]);
 
   // Ports already bound per clone target (0 = local panel, matching the
   // clients page node-filter sentinel), for the clone dialog's client-side
@@ -757,38 +783,36 @@ export default function InboundsPage() {
               ) : (
                 <Row gutter={[isMobile ? 8 : 16, 12]}>
                   <Col span={24}>
-                    <Card size="small" hoverable className="summary-card">
-                      <Row gutter={[16, 12]}>
-                        <Col xs={12} sm={12} md={8}>
-                          <Statistic
-                            title={t('pages.inbounds.totalDownUp')}
-                            value={0}
-                            formatter={() => (
-                              <span>
-                                <ArrowUpOutlined aria-hidden />{' '}
-                                {SizeFormatter.sizeFormat(totals.up)}
-                                {' / '}
-                                <ArrowDownOutlined aria-hidden />{' '}
-                                {SizeFormatter.sizeFormat(totals.down)}
-                              </span>
-                            )}
-                          />
-                        </Col>
-                        <Col xs={12} sm={12} md={8}>
-                          <Statistic
-                            title={t('pages.inbounds.totalUsage')}
-                            value={SizeFormatter.sizeFormat(totals.up + totals.down)}
-                            prefix={<PieChartOutlined aria-hidden />}
-                          />
-                        </Col>
-                        <Col xs={24} sm={24} md={8}>
-                          <Statistic
-                            title={t('pages.inbounds.inboundCount')}
-                            value={String(dbInbounds.length)}
-                            prefix={<BarsOutlined aria-hidden />}
-                          />
-                        </Col>
-                      </Row>
+                    <HostSectionTabs active="inbounds" />
+                  </Col>
+
+                  <Col span={24}>
+                    <Card size="small" hoverable styles={{ body: { padding: 0 } }}>
+                      <OverviewBand
+                        total={{
+                          label: t('menu.inbounds'),
+                          value: dbInbounds.length,
+                          caption: `${t('pages.rebecca.protocols')}: ${protocolCounts.length}`,
+                        }}
+                        rows={[
+                          {
+                            dotColor: 'var(--ant-color-success)',
+                            label: t('enabled'),
+                            value: dbInbounds.filter((i) => i.enable).length,
+                          },
+                          {
+                            dotColor: 'var(--ant-color-primary)',
+                            label: t('pages.rebecca.onNodes'),
+                            value: dbInbounds.filter((i) => i.nodeId != null).length,
+                          },
+                        ]}
+                        distribution={{ segments: protocolSegments }}
+                        extra={{
+                          label: t('pages.inbounds.totalUsage'),
+                          value: SizeFormatter.sizeFormat(totals.up + totals.down),
+                          caption: `↑ ${SizeFormatter.sizeFormat(totals.up)} / ↓ ${SizeFormatter.sizeFormat(totals.down)}`,
+                        }}
+                      />
                     </Card>
                   </Col>
 
@@ -808,6 +832,7 @@ export default function InboundsPage() {
                       hasActiveNode={showNodeInfo}
                       hosts={hosts}
                       onAddInbound={onAddInbound}
+                      onRefresh={() => void refresh()}
                       onGeneralAction={onGeneralAction}
                       onRowAction={({ key, dbInbound }) =>
                         onRowAction({ key, dbInbound: dbInbound as unknown as DBInbound })
@@ -831,6 +856,14 @@ export default function InboundsPage() {
             dbInbounds={dbInbounds}
             availableNodes={nodesList}
             availableNodesFetched={nodesFetched}
+            onDeleteRequest={(inbound) => {
+              setFormOpen(false);
+              onRowAction({ key: 'delete', dbInbound: inbound as unknown as DBInbound });
+            }}
+            onCloneRequest={(inbound) => {
+              setFormOpen(false);
+              onRowAction({ key: 'clone', dbInbound: inbound as unknown as DBInbound });
+            }}
           />
         </LazyMount>
         <LazyMount when={infoOpen}>

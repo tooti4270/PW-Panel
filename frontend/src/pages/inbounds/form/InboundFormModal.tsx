@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import dayjs from 'dayjs';
 import {
   Alert,
+  Button,
   ConfigProvider,
   Form,
   Input,
@@ -17,6 +18,8 @@ import {
   Tabs,
   message,
 } from 'antd';
+import { ApiOutlined } from '@ant-design/icons';
+import '@/components/rebecca/rebecca-dialog.css';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 
 import { HttpUtil, NumberFormatter, RandomUtil, SizeFormatter, Wireguard } from '@/utils';
@@ -196,6 +199,9 @@ interface InboundFormModalProps {
   dbInbounds: DBInbound[];
   availableNodes?: NodeRecord[];
   availableNodesFetched?: boolean;
+  /** Rebecca-style edit footer: page-level delete/clone flows. */
+  onDeleteRequest?: (inbound: DBInbound) => void;
+  onCloneRequest?: (inbound: DBInbound) => void;
 }
 
 function buildAddModeValues(): InboundFormValues {
@@ -254,6 +260,8 @@ export default function InboundFormModal({
   dbInbounds,
   availableNodes,
   availableNodesFetched = true,
+  onDeleteRequest,
+  onCloneRequest,
 }: InboundFormModalProps) {
   const { t } = useTranslation();
   const uid = useId();
@@ -1270,13 +1278,43 @@ export default function InboundFormModal({
       {modalContextHolder}
       <Modal
         open={open}
-        title={title}
-        okText={okText}
-        cancelText={t('close')}
-        confirmLoading={saving}
+        title={
+          <div className="rb-dialog-header">
+            <span className="rb-dialog-icon is-square">
+              <ApiOutlined aria-hidden />
+            </span>
+            <span className="rb-dialog-titles">
+              <span className="rb-dialog-title">{title}</span>
+              {protocol && <span className="rb-dialog-subtitle">{protocol.toUpperCase()}</span>}
+            </span>
+          </div>
+        }
+        footer={
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+            }}
+          >
+            {mode === 'edit' && dbInbound && onDeleteRequest && (
+              <Button danger onClick={() => onDeleteRequest(dbInbound)}>
+                {t('delete')}
+              </Button>
+            )}
+            {mode === 'edit' && dbInbound && onCloneRequest && (
+              <Button onClick={() => onCloneRequest(dbInbound)}>{t('pages.inbounds.clone')}</Button>
+            )}
+            <span style={{ flex: 1 }} />
+            <Button onClick={onClose}>{t('close')}</Button>
+            <Button type="primary" loading={saving} onClick={submit}>
+              {okText}
+            </Button>
+          </div>
+        }
         mask={{ closable: false }}
         width={780}
-        onOk={submit}
         onCancel={onClose}
         destroyOnHidden
         modalRender={(content) => (

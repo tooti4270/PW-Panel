@@ -19,7 +19,14 @@ import {
   Typography,
   message,
 } from 'antd';
-import { EyeOutlined, HistoryOutlined, ReloadOutlined, RetweetOutlined } from '@ant-design/icons';
+import {
+  EditOutlined,
+  EyeOutlined,
+  HistoryOutlined,
+  ReloadOutlined,
+  RetweetOutlined,
+  UserAddOutlined,
+} from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { FormProvider, useForm, useWatch, type FieldPath } from 'react-hook-form';
@@ -54,6 +61,7 @@ import { useAllSettings } from '@/api/queries/useAllSettings';
 import ClientRenewalFields from './ClientRenewalFields';
 import { ClientFormSchema, ClientCreateFormSchema, type ClientFormValues } from '@/schemas/client';
 import './ClientFormModal.css';
+import '@/components/rebecca/rebecca-dialog.css';
 
 const FLOW_OPTIONS = Object.values(TLS_FLOW_CONTROL);
 const VMESS_SECURITY_OPTIONS = ['auto', 'aes-128-gcm', 'chacha20-poly1305'] as const;
@@ -958,7 +966,21 @@ export default function ClientFormModal({
       {messageContextHolder}
       <Modal
         open={open}
-        title={isEdit ? t('pages.clients.editClient') : t('pages.clients.addClient')}
+        title={
+          <div className="rb-dialog-header">
+            <span className="rb-dialog-icon">
+              {isEdit ? <EditOutlined aria-hidden /> : <UserAddOutlined aria-hidden />}
+            </span>
+            <span className="rb-dialog-titles">
+              <span className="rb-dialog-title">
+                {isEdit ? t('pages.clients.editClient') : t('pages.clients.addClient')}
+              </span>
+              {isEdit && client?.email && (
+                <span className="rb-dialog-subtitle">{client.email}</span>
+              )}
+            </span>
+          </div>
+        }
         destroyOnHidden
         className="client-form-modal"
         width={720}

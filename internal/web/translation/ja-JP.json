@@ -2778,6 +2778,23 @@
       "summaryLifetime": "Lifetime",
       "summaryBroken": "Broken",
       "house": "House"
+    },
+    "rebecca": {
+      "protocols": "Protocols",
+      "filtered": "Filtered: {count}",
+      "status": "Status",
+      "security": "Security",
+      "services": "Services",
+      "copySubLink": "Copy subscription link",
+      "listedUsage": "Listed users usage",
+      "filteredUsage": "Filtered usage",
+      "avgPerUser": "avg / user",
+      "percentOfTotal": "{percent}% of total",
+      "percentOfUsers": "{percent}% of users",
+      "onNodes": "On nodes",
+      "showInactiveHosts": "Show inactive hosts",
+      "sniffingEnabled": "Sniffing on",
+      "otherLabel": "Other"
     }
   },
   "tgbot": {

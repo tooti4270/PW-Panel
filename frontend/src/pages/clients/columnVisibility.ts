@@ -8,8 +8,8 @@ const HIDDEN_COLUMNS_KEY = 'clientsHiddenColumns';
 // with nothing to tell them apart.
 const HIDEABLE_CLIENT_COLUMNS = [
   'actions',
-  'enable',
   'online',
+  'status',
   'group',
   'inboundIds',
   'traffic',

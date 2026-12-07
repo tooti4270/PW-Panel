@@ -385,3 +385,91 @@
 .column-picker-check {
   pointer-events: none;
 }
+
+/* ——— Rebecca-mirror layout (header card: overview band + toolbar) ——— */
+.rb-header-card .ant-card-body {
+  padding: 0;
+}
+
+.rb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+.rb-toolbar-spacer {
+  flex: 1 1 auto;
+}
+
+.rb-toolbar-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ant-color-text-secondary);
+  white-space: nowrap;
+}
+
+.rb-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -4px -4px 10px;
+  padding: 8px 10px;
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+}
+
+.rb-bulk-count {
+  font-weight: 600;
+  font-size: 13px;
+  margin-inline-end: 4px;
+}
+
+.online-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.online-cell .online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ant-color-text-quaternary);
+  flex: none;
+}
+
+.online-cell .online-dot.is-online {
+  background: var(--ant-color-success);
+}
+
+/* Rebecca renders status as plain coloured text, not a badge. */
+.client-status-text {
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.client-status-text.is-active {
+  color: var(--ant-color-success);
+}
+
+.client-status-text.is-depleted {
+  color: var(--ant-color-error);
+}
+
+.client-status-text.is-expiring {
+  color: var(--ant-color-warning);
+}
+
+.client-status-text.is-disabled {
+  color: var(--ant-color-text-tertiary);
+}
