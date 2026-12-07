@@ -14,6 +14,9 @@ afterEach(() => {
 });
 
 // rc-menu registers its items in a microtask after render; settle it inside act().
+// The stubbed matchMedia in the component setup reports no match for every
+// query, so the sidebar always lands in the wide band here, where the
+// stored manual preference rules.
 async function renderSidebar() {
   const view = renderWithProviders(
     <MemoryRouter>
@@ -24,49 +27,85 @@ async function renderSidebar() {
   return view;
 }
 
-test('keeps the sidebar expanded after pinning it from the header and restores the choice', async () => {
-  const first = await renderSidebar();
-  const sidebar = first.container.querySelector('.ant-layout-sider');
-  const sidebarRoot = first.container.querySelector('.ant-sidebar');
-
-  expect(sidebar?.classList.contains('ant-layout-sider-collapsed')).toBe(true);
-
-  fireEvent.mouseEnter(sidebarRoot!);
-
-  const pinButton = screen.getByRole('button', { name: 'Pin sidebar' });
-  expect(pinButton.closest('.brand-actions')).not.toBeNull();
-
-  fireEvent.click(pinButton);
-  fireEvent.mouseLeave(sidebarRoot!);
-
-  expect(sidebar?.classList.contains('ant-layout-sider-collapsed')).toBe(false);
-  expect(sidebarRoot?.getAttribute('style')).toContain('--sider-rail: 220px');
-  expect(localStorage.getItem('sidebar-pinned')).toBe('true');
-
-  first.unmount();
-
-  const second = await renderSidebar();
-  const restoredSidebar = second.container.querySelector('.ant-layout-sider');
-  const restoredSidebarRoot = second.container.querySelector('.ant-sidebar');
-
-  expect(restoredSidebar?.classList.contains('ant-layout-sider-collapsed')).toBe(false);
-  expect(restoredSidebarRoot?.getAttribute('style')).toContain('--sider-rail: 220px');
-  expect(screen.getByRole('button', { name: 'Pin sidebar' })).not.toBeNull();
-});
-
-test('returns to the compact rail after unpinning', async () => {
+test('starts expanded by default and collapses to the rail from the header toggle', async () => {
   const view = await renderSidebar();
   const sidebar = view.container.querySelector('.ant-layout-sider');
   const sidebarRoot = view.container.querySelector('.ant-sidebar');
 
-  fireEvent.mouseEnter(sidebarRoot!);
-  fireEvent.click(screen.getByRole('button', { name: 'Pin sidebar' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Pin sidebar' }));
-  fireEvent.mouseLeave(sidebarRoot!);
+  expect(sidebar?.classList.contains('ant-layout-sider-collapsed')).toBe(false);
+  expect(sidebarRoot?.getAttribute('style')).toContain('--sider-rail: 256px');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
 
   expect(sidebar?.classList.contains('ant-layout-sider-collapsed')).toBe(true);
-  expect(sidebarRoot?.getAttribute('style')).toContain('--sider-rail: 72px');
-  expect(localStorage.getItem('sidebar-pinned')).toBe('false');
+  expect(sidebarRoot?.getAttribute('style')).toContain('--sider-rail: 64px');
+  expect(localStorage.getItem('sidebar-mode')).toBe('rail');
+});
+
+test('restores the collapsed choice after a remount', async () => {
+  const first = await renderSidebar();
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+  first.unmount();
+
+  const second = await renderSidebar();
+  const restoredSidebar = second.container.querySelector('.ant-layout-sider');
+  const restoredRoot = second.container.querySelector('.ant-sidebar');
+
+  expect(restoredSidebar?.classList.contains('ant-layout-sider-collapsed')).toBe(true);
+  expect(restoredRoot?.getAttribute('style')).toContain('--sider-rail: 64px');
+  expect(screen.getByRole('button', { name: 'Expand sidebar' })).not.toBeNull();
+});
+
+test('expands again from the rail toggle and persists the choice', async () => {
+  localStorage.setItem('sidebar-mode', 'rail');
+  const view = await renderSidebar();
+  const sidebar = view.container.querySelector('.ant-layout-sider');
+
+  expect(sidebar?.classList.contains('ant-layout-sider-collapsed')).toBe(true);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+
+  expect(sidebar?.classList.contains('ant-layout-sider-collapsed')).toBe(false);
+  expect(localStorage.getItem('sidebar-mode')).toBe('expanded');
+});
+
+test('migrates the legacy pin preference into the sidebar mode', async () => {
+  localStorage.setItem('sidebar-pinned', 'false');
+  const view = await renderSidebar();
+  const sidebar = view.container.querySelector('.ant-layout-sider');
+  expect(sidebar?.classList.contains('ant-layout-sider-collapsed')).toBe(true);
+});
+
+test('groups the nav in Rebecca order: overview, then access, then platform', async () => {
+  const view = await renderSidebar();
+  const nav = view.container.querySelector('.sider-nav');
+  const text = nav?.textContent ?? '';
+
+  // Group labels, in order.
+  const overview = text.indexOf('Overview');
+  const access = text.indexOf('Access');
+  const platform = text.indexOf('Platform');
+  expect(overview).toBeGreaterThanOrEqual(0);
+  expect(access).toBeGreaterThan(overview);
+  expect(platform).toBeGreaterThan(access);
+
+  // Rebecca's sequence inside the groups: Clients closes the overview
+  // group; Admins opens access before Hosts/Nodes/Services; Settings
+  // opens platform and the Guide closes the whole menu.
+  const sequence = [
+    'Clients',
+    'Admins',
+    'Hosts',
+    'Nodes',
+    'Services',
+    'Panel Settings',
+    'Core Settings',
+    'Xray Configs',
+    'Guide',
+  ];
+  const positions = sequence.map((label) => text.indexOf(label));
+  positions.forEach((pos) => expect(pos).toBeGreaterThanOrEqual(0));
+  expect([...positions].sort((a, b) => a - b)).toEqual(positions);
 });
 
 test('labels the palette shortcut with the modifier the platform actually uses', async () => {

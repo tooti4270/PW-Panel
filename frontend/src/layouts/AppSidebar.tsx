@@ -16,11 +16,11 @@ import {
   GithubOutlined,
   LogoutOutlined,
   MailOutlined,
+  MenuFoldOutlined,
   MenuOutlined,
+  MenuUnfoldOutlined,
   MoonFilled,
   MoonOutlined,
-  PushpinFilled,
-  PushpinOutlined,
   SafetyCertificateOutlined,
   SafetyOutlined,
   SearchOutlined,
@@ -34,6 +34,7 @@ import { HttpUtil } from '@/utils';
 import { formatPanelVersion } from '@/lib/panel-version';
 import { pauseAnimationsUntilLeave, themeModeKey, useTheme } from '@/hooks/useTheme';
 import type { ThemeMode } from '@/hooks/useTheme';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useAllSettings } from '@/api/queries/useAllSettings';
 import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
 import { PANEL_ROUTES } from '@/routes/panelRoutes';
@@ -45,11 +46,26 @@ import './AppSidebar.css';
 const SHORTCUT_MODIFIER = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
 const REPO_URL = 'https://github.com/tooti4270/pw-panel';
 const LOGOUT_KEY = '__logout__';
-const RAIL_WIDTH = 72;
-const SIDER_WIDTH = 220;
-const SIDEBAR_PINNED_KEY = 'sidebar-pinned';
+// Rebecca's sidebar metrics: 16rem expanded, a slim icon rail. AntD's
+// collapsed menu needs a little more room than Rebecca's 3rem rail for its
+// item padding, so the rail is 64px; the expanded width matches exactly.
+const RAIL_WIDTH = 64;
+const SIDER_WIDTH = 256;
+// At or below this width the sidebar auto-collapses to the rail (Ali's
+// «automatic» behaviour); the manual toggle there opens it as an overlay
+// instead. At or below 768px it leaves the flow entirely (drawer), as before.
+const AUTO_RAIL_MAX = 1199;
+const SIDEBAR_MODE_KEY = 'sidebar-mode';
+const LEGACY_PINNED_KEY = 'sidebar-pinned';
 
-let hoveredAcrossRemounts = false;
+type SidebarMode = 'expanded' | 'rail';
+
+// The medium-band overlay is transient UI state, but the sidebar remounts on
+// every page navigation (each page renders its own), so the open flag is
+// kept at module level together with the path it was opened on: a remount
+// under a different path starts closed, which is what closes it on
+// navigation.
+let overlayMemory: { open: boolean; path: string } = { open: false, path: '' };
 
 function VersionBadge({ version, collapsed }: { version: string; collapsed?: boolean }) {
   if (!version) return null;
@@ -108,23 +124,59 @@ function ThemeCycleButton({
   );
 }
 
-function readSidebarPinned() {
+function readSidebarMode(): SidebarMode {
   try {
-    return localStorage.getItem(SIDEBAR_PINNED_KEY) === 'true';
-  } catch {
-    return false;
-  }
+    const saved = localStorage.getItem(SIDEBAR_MODE_KEY);
+    if (saved === 'expanded' || saved === 'rail') return saved;
+    // Migrate the old pin preference: pinned meant "keep it open".
+    const legacy = localStorage.getItem(LEGACY_PINNED_KEY);
+    if (legacy === 'true') return 'expanded';
+    if (legacy === 'false') return 'rail';
+  } catch {}
+  // Rebecca's provider defaults to open.
+  return 'expanded';
 }
 
-function saveSidebarPinned(pinned: boolean) {
+function saveSidebarMode(mode: SidebarMode) {
   try {
-    localStorage.setItem(SIDEBAR_PINNED_KEY, String(pinned));
+    localStorage.setItem(SIDEBAR_MODE_KEY, mode);
   } catch {}
 }
 
+// Rebecca's information architecture (config/nav.ts): Overview, Access,
+// Platform. PW's routes are mapped onto it in Rebecca's sequence; routes
+// with no Rebecca counterpart sit next to their closest relatives and are
+// listed in the sidebar rework notes. Any route missing from this table is
+// appended to the last group by the builder below, so a page can never
+// silently drop out of the menu.
+const NAV_GROUPS: { labelKey: string; paths: string[] }[] = [
+  {
+    labelKey: 'menu.navGroupOverview',
+    paths: ['/', '/clients', '/groups'],
+  },
+  {
+    labelKey: 'menu.navGroupAccess',
+    paths: ['/admins', '/resellers', '/hosts', '/nodes', '/inbounds', '/inbound-groups'],
+  },
+  {
+    labelKey: 'menu.navGroupPlatform',
+    paths: [
+      '/settings',
+      '/core-settings',
+      '/xray',
+      '/outbound',
+      '/routing',
+      '/api-docs',
+      '/sponsors',
+      '/sponsors/manage',
+      '/guide',
+    ],
+  },
+];
+
 export default function AppSidebar() {
   const { t } = useTranslation();
-  const { mode, isDark, isUltra, cycleTheme: advanceTheme } = useTheme();
+  const { mode: themeMode, isDark, isUltra, cycleTheme: advanceTheme } = useTheme();
   const { open: openCommandPalette } = useCommandPalette();
   const navigate = useNavigate();
   const { pathname, hash } = useLocation();
@@ -132,34 +184,80 @@ export default function AppSidebar() {
   const showSubFormats = !!(allSetting.subJsonEnable || allSetting.subClashEnable);
   const showSubBalancers = !!allSetting.subJsonEnable;
 
-  const [hovered, setHovered] = useState(() => hoveredAcrossRemounts);
-  const [pinned, setPinned] = useState(readSidebarPinned);
+  const [mode, setMode] = useState<SidebarMode>(readSidebarMode);
+  const [overlayOpen, setOverlayOpenState] = useState(
+    () => overlayMemory.path === pathname && overlayMemory.open,
+  );
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const railCollapsed = !hovered && !pinned;
+
+  // Viewport bands. The stubbed matchMedia in tests reports no match, which
+  // lands every test in the wide band where the manual preference rules.
+  const { isMobile: isPhone } = useMediaQuery(768);
+  const { isMobile: isMedium } = useMediaQuery(AUTO_RAIL_MAX);
+  const band = isPhone ? 'phone' : isMedium ? 'medium' : 'wide';
+
+  const setOverlayOpen = useCallback(
+    (value: boolean) => {
+      overlayMemory = { open: value, path: pathname };
+      setOverlayOpenState(value);
+    },
+    [pathname],
+  );
+
+  // Leaving the medium band closes the overlay; the stored preference takes
+  // over again on wide screens. Adjusted during render, the same pattern
+  // the open-keys state below uses.
+  const [bandAtRender, setBandAtRender] = useState(band);
+  if (band !== bandAtRender) {
+    setBandAtRender(band);
+    if (overlayOpen) setOverlayOpen(false);
+  }
+
+  // Wide screens honour the stored manual preference; the medium band is
+  // auto-railed unless the operator opened the overlay; phones hide the
+  // sider entirely (the drawer below takes over).
+  const visualExpanded = band === 'wide' ? mode === 'expanded' : band === 'medium' ? overlayOpen : false;
+  const railCollapsed = !visualExpanded;
+  const inFlowWidth = band === 'wide' ? (mode === 'expanded' ? SIDER_WIDTH : RAIL_WIDTH) : RAIL_WIDTH;
   const railStyle = useMemo(
-    () => ({ '--sider-rail': `${pinned ? SIDER_WIDTH : RAIL_WIDTH}px` }) as CSSProperties,
-    [pinned],
+    () => ({ '--sider-rail': `${inFlowWidth}px` }) as CSSProperties,
+    [inFlowWidth],
   );
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const updateHovered = useCallback((value: boolean) => {
-    hoveredAcrossRemounts = value;
-    setHovered(value);
-  }, []);
+  const toggleSidebar = useCallback(() => {
+    if (band === 'wide') {
+      const next: SidebarMode = mode === 'expanded' ? 'rail' : 'expanded';
+      saveSidebarMode(next);
+      setMode(next);
+    } else if (band === 'medium') {
+      setOverlayOpen(!overlayOpen);
+    } else {
+      setDrawerOpen(true);
+    }
+  }, [band, mode, overlayOpen, setOverlayOpen]);
 
-  const togglePinned = useCallback(() => {
-    const next = !pinned;
-    saveSidebarPinned(next);
-    setPinned(next);
-  }, [pinned]);
-
+  // Rebecca binds Ctrl/Cmd+B to the same toggle. The shortcut is ignored
+  // while typing: the panel's JSON editors use Ctrl+B for bold.
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const el = rootRef.current;
-      if (el) updateHovered(el.matches(':hover'));
-    }, 150);
-    return () => window.clearTimeout(timer);
-  }, [updateHovered]);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'b' || !(event.metaKey || event.ctrlKey)) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      toggleSidebar();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [toggleSidebar]);
 
   const currentTheme: 'light' | 'dark' = isDark ? 'dark' : 'light';
   const panelVersion = window.X_UI_CUR_VER || '';
@@ -279,29 +377,61 @@ export default function AppSidebar() {
     setOpenKeys([...openKeys, openSubmenu]);
   }
 
-  const toMenuItems = useCallback(
-    (items: typeof tabs): MenuProps['items'] =>
-      items.map((tab) => {
-        const Icon = tab.icon;
-        if (tab.key === '/settings') {
-          return {
-            key: tab.key,
-            icon: <Icon aria-hidden />,
-            label: tab.title,
-            children: settingsChildren,
-          };
-        }
-        if (tab.key === '/xray') {
-          return {
-            key: tab.key,
-            icon: <Icon aria-hidden />,
-            label: tab.title,
-            children: xrayChildren,
-          };
-        }
-        return { key: tab.key, icon: <Icon aria-hidden />, label: tab.title, title: '' };
-      }),
+  const toMenuItem = useCallback(
+    (tab: (typeof tabs)[number]): NonNullable<MenuProps['items']>[number] => {
+      const Icon = tab.icon;
+      if (tab.key === '/settings') {
+        return {
+          key: tab.key,
+          icon: <Icon aria-hidden />,
+          label: tab.title,
+          children: settingsChildren,
+        };
+      }
+      if (tab.key === '/xray') {
+        return {
+          key: tab.key,
+          icon: <Icon aria-hidden />,
+          label: tab.title,
+          children: xrayChildren,
+        };
+      }
+      // No explicit title: in the collapsed rail AntD falls back to the
+      // label for the hover tooltip, like Rebecca's collapsed tooltips.
+      return { key: tab.key, icon: <Icon aria-hidden />, label: tab.title };
+    },
     [settingsChildren, xrayChildren],
+  );
+
+  const groupedNavItems = useMemo<MenuProps['items']>(() => {
+    const byPath = new Map(navItems.map((tab) => [tab.key, tab]));
+    const used = new Set<string>();
+    const groups: NonNullable<MenuProps['items']> = NAV_GROUPS.map((group) => {
+      const children: NonNullable<MenuProps['items']> = [];
+      for (const path of group.paths) {
+        const tab = byPath.get(path);
+        if (!tab || used.has(path)) continue;
+        used.add(path);
+        children.push(toMenuItem(tab));
+      }
+      return { type: 'group' as const, label: t(group.labelKey), children };
+    });
+    // Safety net: a route added to PANEL_ROUTES but not to NAV_GROUPS still
+    // shows up, at the end of the last group, instead of vanishing.
+    const leftovers = navItems.filter((tab) => !used.has(tab.key));
+    if (leftovers.length) {
+      const last = groups[groups.length - 1] as { children?: MenuProps['items'] };
+      last.children = [
+        ...((last.children as MenuProps['items']) ?? []),
+        ...leftovers.map(toMenuItem),
+      ];
+    }
+    return groups;
+  }, [navItems, toMenuItem, t]);
+
+  const utilMenuItems = useMemo<MenuProps['items']>(
+    () => utilItems.map(toMenuItem),
+    [utilItems, toMenuItem],
   );
 
   const openLink = useCallback(
@@ -331,15 +461,14 @@ export default function AppSidebar() {
     [advanceTheme],
   );
 
-  const themeLabel = `${t('menu.theme')}: ${t(themeModeKey(mode, isUltra))}`;
+  const themeLabel = `${t('menu.theme')}: ${t(themeModeKey(themeMode, isUltra))}`;
+  const toggleLabel = visualExpanded ? t('menu.collapseSidebar') : t('menu.expandSidebar');
 
   return (
     <div
       ref={rootRef}
-      className={`ant-sidebar${pinned ? ' sidebar-pinned' : ''}`}
+      className={`ant-sidebar sb-band-${band}${visualExpanded ? ' sb-expanded' : ' sb-rail'}${band === 'medium' && overlayOpen ? ' sb-overlay' : ''}`}
       style={railStyle}
-      onMouseEnter={() => updateHovered(true)}
-      onMouseLeave={() => updateHovered(false)}
     >
       <Layout.Sider
         theme={currentTheme}
@@ -354,27 +483,39 @@ export default function AppSidebar() {
           </div>
           {!railCollapsed && (
             <div className="brand-actions">
-              <button
-                type="button"
-                className="sidebar-pin"
-                aria-label={t('menu.pinSidebar')}
-                aria-pressed={pinned}
-                title={t(pinned ? 'menu.unpinSidebar' : 'menu.pinSidebar')}
-                onClick={togglePinned}
-              >
-                {pinned ? <PushpinFilled aria-hidden /> : <PushpinOutlined aria-hidden />}
-              </button>
               <ThemeCycleButton
                 id="theme-cycle"
-                mode={mode}
+                mode={themeMode}
                 isDark={isDark}
                 isUltra={isUltra}
                 onCycle={() => cycleTheme('theme-cycle')}
                 ariaLabel={themeLabel}
               />
+              <button
+                type="button"
+                className="sidebar-toggle"
+                aria-label={toggleLabel}
+                aria-expanded={visualExpanded}
+                title={toggleLabel}
+                onClick={toggleSidebar}
+              >
+                <MenuFoldOutlined aria-hidden className="sidebar-toggle-icon" />
+              </button>
             </div>
           )}
         </div>
+        {railCollapsed && band !== 'phone' && (
+          <button
+            type="button"
+            className="sidebar-toggle sidebar-toggle-rail"
+            aria-label={toggleLabel}
+            aria-expanded={visualExpanded}
+            title={toggleLabel}
+            onClick={toggleSidebar}
+          >
+            <MenuUnfoldOutlined aria-hidden className="sidebar-toggle-icon" />
+          </button>
+        )}
         <Tooltip
           title={
             railCollapsed ? t('commandPalette.title') || 'Command Palette (Ctrl + K)' : undefined
@@ -406,7 +547,7 @@ export default function AppSidebar() {
           openKeys={railCollapsed ? undefined : openKeys}
           onOpenChange={(keys) => setOpenKeys(keys as string[])}
           className="sider-nav"
-          items={toMenuItems(navItems)}
+          items={groupedNavItems}
           onClick={onMenuClick}
         />
         <Menu
@@ -414,12 +555,21 @@ export default function AppSidebar() {
           mode="inline"
           selectedKeys={[selectedKey]}
           className="sider-utility"
-          items={toMenuItems(utilItems)}
+          items={utilMenuItems}
           onClick={onMenuClick}
         />
         <div className="sider-footer">
           <VersionBadge version={panelVersion} collapsed={railCollapsed} />
         </div>
+        {band !== 'phone' && (
+          <button
+            type="button"
+            className="sidebar-rail-strip"
+            aria-hidden="true"
+            tabIndex={-1}
+            onClick={toggleSidebar}
+          />
+        )}
       </Layout.Sider>
 
       <Drawer
@@ -427,7 +577,7 @@ export default function AppSidebar() {
         closable={false}
         open={drawerOpen}
         rootClassName={currentTheme}
-        size="min(82vw, 320px)"
+        size="min(82vw, 288px)"
         styles={{
           wrapper: { padding: 0 },
           body: { padding: 0, display: 'flex', flexDirection: 'column', height: '100%' },
@@ -443,7 +593,7 @@ export default function AppSidebar() {
           <div className="drawer-header-actions">
             <ThemeCycleButton
               id="theme-cycle-drawer"
-              mode={mode}
+              mode={themeMode}
               isDark={isDark}
               isUltra={isUltra}
               onCycle={() => cycleTheme('theme-cycle-drawer')}
@@ -485,7 +635,7 @@ export default function AppSidebar() {
           openKeys={openKeys}
           onOpenChange={(keys) => setOpenKeys(keys as string[])}
           className="drawer-menu drawer-nav"
-          items={toMenuItems(navItems)}
+          items={groupedNavItems}
           onClick={(info) => {
             onMenuClick(info);
             setDrawerOpen(false);
@@ -496,7 +646,7 @@ export default function AppSidebar() {
           mode="inline"
           selectedKeys={[selectedKey]}
           className="drawer-menu drawer-utility"
-          items={toMenuItems(utilItems)}
+          items={utilMenuItems}
           onClick={(info) => {
             onMenuClick(info);
             setDrawerOpen(false);

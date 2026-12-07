@@ -1,19 +1,67 @@
+/* Rebecca-shaped sidebar (2026-12-07 rework): 256px expanded / 64px icon
+   rail, grouped nav with micro-labels, neutral accent states, and a
+   distinct sidebar surface in both themes. The wrapper's flex basis is the
+   in-flow width (--sider-rail); in the medium band the sider may visually
+   expand past it as an overlay. */
 .ant-sidebar {
-  flex: 0 0 var(--sider-rail, 72px);
-  width: var(--sider-rail, 72px);
+  flex: 0 0 var(--sider-rail, 256px);
+  width: var(--sider-rail, 256px);
   position: relative;
   z-index: 210;
+  transition:
+    flex-basis 0.2s ease,
+    width 0.2s ease;
 }
 
+/* Every surface and text colour in this file comes from the panel's AntD
+   design tokens — no hard-coded whites/blacks — so the sidebar follows
+   whichever theme (light, dark, ultra-dark) the panel is in. */
 .ant-sidebar > .ant-layout-sider {
   position: sticky;
   top: 0;
   height: 100vh;
   align-self: flex-start;
+  background: var(--ant-layout-sider-bg, var(--ant-color-bg-container));
+  border-inline-end: 1px solid var(--ant-color-border-secondary);
 }
 
-.ant-sidebar:not(.sidebar-pinned) > .ant-layout-sider:not(.ant-layout-sider-collapsed) {
-  box-shadow: 0 0 32px rgba(0, 0, 0, 0.22);
+.ant-sidebar.sb-overlay > .ant-layout-sider {
+  box-shadow: var(--ant-box-shadow-secondary);
+  z-index: 220;
+}
+
+.ant-sidebar .ant-layout-sider .ant-menu {
+  background: transparent;
+}
+
+/* The edge strip is Rebecca's SidebarRail: an invisible click target on
+   the sidebar's outer edge that toggles it, with a hairline on hover. */
+.sidebar-rail-strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-end: -7px;
+  width: 14px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: col-resize;
+  z-index: 230;
+}
+
+.sidebar-rail-strip::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: 50%;
+  width: 2px;
+  background: transparent;
+  transition: background-color 0.15s;
+}
+
+.sidebar-rail-strip:hover::after {
+  background: var(--ant-color-border);
 }
 
 .sider-nav .ant-menu-item .anticon,
@@ -22,11 +70,10 @@
   font-size: 16px;
 }
 
+/* ---- Brand row: Rebecca's AppTitle — 32px mark, 15px name, ghost actions. */
 .sider-brand,
 .drawer-brand {
   font-weight: 600;
-  font-size: 18px;
-  letter-spacing: 0.5px;
   color: var(--ant-color-text);
 }
 
@@ -35,102 +82,54 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 58px;
-  padding: 0 16px 0 24px;
-  border-bottom: 1px solid var(--ant-color-border-secondary);
+  height: 56px;
+  padding: 10px 12px;
   user-select: none;
   white-space: nowrap;
   overflow: hidden;
 }
 
+.ant-layout-sider-collapsed .sider-brand {
+  justify-content: center;
+  padding: 10px 0;
+}
+
 .brand-block {
   display: inline-flex;
   align-items: center;
+  gap: 10px;
   min-width: 0;
   line-height: 1.1;
+}
+
+.brand-text {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex: none;
 }
 
 .brand-actions {
   display: inline-flex;
   align-items: center;
-  gap: 0;
+  gap: 2px;
   flex-shrink: 0;
 }
 
-.brand-actions .sidebar-pin,
-.brand-actions .sidebar-docs,
-.brand-actions .sidebar-donate,
-.brand-actions .sidebar-theme-cycle {
-  width: 26px;
-  height: 26px;
-}
-
-.sidebar-donate {
-  background: transparent;
-  border: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ant-color-text-secondary);
-  text-decoration: none;
-  flex-shrink: 0;
-  transition:
-    background-color 0.2s,
-    transform 0.15s,
-    color 0.2s;
-}
-
-.sidebar-donate:hover,
-.sidebar-donate:focus-visible {
-  background-color: rgba(236, 72, 153, 0.12);
-  color: #ec4899;
-  transform: scale(1.08);
-  outline: none;
-}
-
-.sidebar-donate .anticon {
-  font-size: 16px;
-}
-
-.sidebar-docs {
-  background: transparent;
-  border: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ant-color-text-secondary);
-  text-decoration: none;
-  flex-shrink: 0;
-  transition:
-    background-color 0.2s,
-    transform 0.15s,
-    color 0.2s;
-}
-
-.sidebar-docs:hover,
-.sidebar-docs:focus-visible {
-  background-color: color-mix(in srgb, var(--ant-color-primary) 12%, transparent);
-  color: var(--ant-color-primary);
-  transform: scale(1.08);
-  outline: none;
-}
-
-.sidebar-docs .anticon {
-  font-size: 16px;
-}
-
+.sidebar-toggle,
 .sidebar-theme-cycle {
   background: transparent;
   border: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -139,36 +138,208 @@
   padding: 0;
   flex-shrink: 0;
   transition:
-    background-color 0.2s,
-    transform 0.15s,
-    color 0.2s;
+    background-color 0.15s,
+    color 0.15s;
 }
 
+.sidebar-toggle:hover,
+.sidebar-toggle:focus-visible,
 .sidebar-theme-cycle:hover,
 .sidebar-theme-cycle:focus-visible {
-  background-color: color-mix(in srgb, var(--ant-color-primary) 12%, transparent);
-  color: var(--ant-color-primary);
-  transform: scale(1.08);
+  background-color: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text);
   outline: none;
 }
 
+.sidebar-toggle .anticon,
 .sidebar-theme-cycle .anticon {
-  font-size: 16px;
+  font-size: 15px;
 }
 
-.drawer-header-actions {
-  display: inline-flex;
+.sidebar-toggle-rail {
+  margin: 0 auto 4px;
+}
+
+/* Fold/unfold arrows point at the sidebar's edge in LTR; mirror them for
+   the Arabic-script locales, where the sidebar sits on the other side. */
+html[lang^='fa'] .sidebar-toggle-icon,
+html[lang^='ar'] .sidebar-toggle-icon {
+  transform: scaleX(-1);
+}
+
+/* ---- Search trigger: Rebecca's sidebar input look (h-32, hairline). */
+.ant-sidebar .sidebar-command-trigger {
+  height: 32px;
+  margin: 2px 12px 6px;
+  width: calc(100% - 24px);
+  border-radius: 6px;
+}
+
+.ant-sidebar .sidebar-command-trigger.collapsed {
+  width: 32px;
+  margin: 2px auto 6px;
+}
+
+/* ---- Nav: Rebecca item metrics — 32px rows, 6px radius, quiet labels. */
+.sider-nav {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+  padding: 2px 0 8px;
+  border-inline-end: none;
+}
+
+.sider-nav .ant-menu-item,
+.sider-nav .ant-menu-submenu-title {
+  height: 32px;
+  line-height: 32px;
+  margin: 1px 8px;
+  width: calc(100% - 16px);
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.sider-nav .ant-menu-sub .ant-menu-item {
+  height: 30px;
+  line-height: 30px;
+  font-size: 13px;
+}
+
+.sider-nav .ant-menu-item-group-title {
+  padding: 16px 16px 5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ant-color-text-tertiary);
+}
+
+.sider-nav .ant-menu-item-group:first-child > .ant-menu-item-group-title {
+  padding-top: 6px;
+}
+
+/* Uppercase tracking is Rebecca's label treatment; it only applies to
+   Latin-script locales — Arabic script is cursive and letter-spacing
+   would disconnect its letters. */
+html[lang^='en'] .sider-nav .ant-menu-item-group-title,
+html[lang^='en'] .drawer-nav .ant-menu-item-group-title {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.drawer-nav .ant-menu-item-group-title {
+  padding: 14px 16px 5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ant-color-text-tertiary);
+}
+
+/* Collapsed rail: square-ish icon buttons, group labels hidden (AntD
+   clips them; keep them fully out of the tab/visual order). */
+.ant-layout-sider-collapsed .sider-nav .ant-menu-item,
+.ant-layout-sider-collapsed .sider-nav .ant-menu-submenu-title {
+  margin: 1px auto;
+}
+
+.ant-layout-sider-collapsed .sider-nav .ant-menu-item-group-title {
+  display: none;
+}
+
+/* ---- States: Rebecca's neutral accent, not the primary tint. */
+.sider-nav .ant-menu-item-selected,
+.sider-utility .ant-menu-item-selected,
+.drawer-menu .ant-menu-item-selected {
+  background-color: var(--ant-color-fill-secondary) !important;
+  color: var(--ant-color-text) !important;
+  font-weight: 500;
+}
+
+.sider-nav .ant-menu-item-active:not(.ant-menu-item-selected),
+.sider-utility .ant-menu-item-active:not(.ant-menu-item-selected),
+.drawer-menu .ant-menu-item-active:not(.ant-menu-item-selected),
+.sider-nav .ant-menu-item:not(.ant-menu-item-selected):not(.ant-menu-item-disabled):hover,
+.sider-utility .ant-menu-item:not(.ant-menu-item-selected):not(.ant-menu-item-disabled):hover,
+.drawer-menu .ant-menu-item:not(.ant-menu-item-selected):not(.ant-menu-item-disabled):hover,
+.sider-nav .ant-menu-submenu-title:hover {
+  background-color: var(--ant-color-fill-tertiary) !important;
+  color: var(--ant-color-text) !important;
+}
+
+.sider-nav .ant-menu-submenu-selected > .ant-menu-submenu-title,
+.drawer-menu .ant-menu-submenu-selected > .ant-menu-submenu-title {
+  color: var(--ant-color-text);
+  font-weight: 500;
+}
+
+/* ---- Footer: logout row + version, Rebecca footer padding, no divider. */
+.sider-utility {
+  flex: 0 0 auto;
+  padding-top: 2px;
+}
+
+.sider-utility .ant-menu-item {
+  height: 40px;
+  line-height: 40px;
+  margin: 1px 8px;
+  width: calc(100% - 16px);
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.ant-layout-sider-collapsed .sider-utility .ant-menu-item {
+  margin: 1px auto;
+}
+
+.sider-footer {
+  flex: 0 0 auto;
+  padding: 4px 8px 10px;
+}
+
+.sider-version {
+  display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  color: var(--ant-color-text-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-decoration: none;
+  transition: color 0.2s;
 }
 
+.ant-layout-sider-collapsed .sider-version {
+  justify-content: center;
+  padding: 6px 0;
+}
+
+.sider-version .anticon {
+  font-size: 15px;
+}
+
+.sider-version:hover,
+.sider-version:focus-visible {
+  color: var(--ant-color-text);
+  outline: none;
+}
+
+.ant-sidebar > .ant-layout-sider .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---- Drawer (phone): Rebecca's 18rem sheet with the same grouped menu. */
 .drawer-handle {
   position: fixed;
   top: 12px;
   left: 12px;
   z-index: 1100;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
+  background: var(--ant-color-bg-mask);
+  color: var(--ant-color-white);
   border: none;
   width: 40px;
   height: 40px;
@@ -178,15 +349,25 @@
   align-items: center;
   justify-content: center;
   font-size: 18px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--ant-box-shadow);
 }
 
 .drawer-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--ant-color-border-secondary);
+  padding: 12px 16px;
+}
+
+.drawer-brand {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.drawer-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .drawer-close {
@@ -208,109 +389,36 @@
   background: var(--ant-color-fill-tertiary);
 }
 
-.drawer-menu .ant-menu-item {
-  height: 48px;
-  line-height: 48px;
-  margin: 0;
-  border-radius: 0;
+.drawer-nav {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+  padding: 2px 0 8px;
 }
 
-.drawer-menu .ant-menu-item .anticon {
+.drawer-menu .ant-menu-item,
+.drawer-menu .ant-menu-submenu-title {
+  height: 40px;
+  line-height: 40px;
+  margin: 1px 8px;
+  width: calc(100% - 16px);
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.drawer-menu .ant-menu-item .anticon,
+.drawer-menu .ant-menu-submenu-title .anticon {
   font-size: 16px;
 }
 
 .drawer-utility {
   margin-top: auto;
-  border-top: 1px solid var(--ant-color-border-secondary);
-}
-
-.ant-sidebar > .ant-layout-sider .ant-layout-sider-children {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.sider-nav {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  overflow-x: hidden;
-  min-height: 0;
-}
-
-.sider-utility {
-  flex: 0 0 auto;
-  border-top: 1px solid var(--ant-color-border-secondary);
-}
-
-.sider-footer {
-  flex: 0 0 auto;
-  padding: 8px 8px 12px;
-}
-
-.sidebar-pin {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ant-color-text-secondary);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition:
-    background-color 0.2s,
-    transform 0.15s,
-    color 0.2s;
-}
-
-.sidebar-pin:hover,
-.sidebar-pin:focus-visible {
-  background-color: color-mix(in srgb, var(--ant-color-primary) 10%, transparent);
-  color: var(--ant-color-primary);
-  transform: scale(1.08);
-  outline: none;
-}
-
-.sidebar-pin .anticon {
-  font-size: 16px;
-}
-
-.sider-version {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 16px;
-  color: var(--ant-color-text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  text-decoration: none;
-  transition: color 0.2s;
-}
-
-.ant-layout-sider-collapsed .sider-version {
-  justify-content: center;
-  padding: 8px 0;
-}
-
-.sider-version .anticon {
-  font-size: 16px;
-}
-
-.sider-version:hover,
-.sider-version:focus-visible {
-  color: var(--ant-color-primary);
-  outline: none;
 }
 
 .drawer-footer {
   flex: 0 0 auto;
-  padding: 8px 8px 12px;
+  padding: 4px 8px 10px;
 }
 
 @media (max-width: 768px) {
@@ -327,6 +435,7 @@
     max-width: 0 !important;
     min-width: 0 !important;
     width: 0 !important;
+    border-inline-end: none;
   }
 
   .ant-sidebar {
@@ -337,12 +446,7 @@
 
 body.dark .ant-drawer-content,
 body.dark .ant-drawer-body {
-  background-color: #15161a;
-}
-
-html[data-theme='ultra-dark'] body.dark .ant-drawer-content,
-html[data-theme='ultra-dark'] body.dark .ant-drawer-body {
-  background-color: #050507;
+  background-color: var(--ant-color-bg-elevated);
 }
 
 body.dark .ant-drawer-body .drawer-menu,
@@ -351,29 +455,4 @@ body.dark .ant-drawer-body .drawer-menu .ant-menu-item,
 body.dark .ant-drawer-body .drawer-menu .ant-menu-sub,
 body.dark .ant-drawer-body .drawer-menu .ant-menu-item-group-list {
   background-color: transparent;
-}
-
-.sider-nav .ant-menu-item-selected,
-.sider-utility .ant-menu-item-selected,
-.drawer-menu .ant-menu-item-selected {
-  background-color: color-mix(in srgb, var(--ant-color-primary) 20%, transparent) !important;
-  color: var(--ant-color-primary) !important;
-}
-
-.sider-nav .ant-menu-item-active:not(.ant-menu-item-selected),
-.sider-utility .ant-menu-item-active:not(.ant-menu-item-selected),
-.drawer-menu .ant-menu-item-active:not(.ant-menu-item-selected),
-.sider-nav .ant-menu-item:not(.ant-menu-item-selected):not(.ant-menu-item-disabled):hover,
-.sider-utility .ant-menu-item:not(.ant-menu-item-selected):not(.ant-menu-item-disabled):hover,
-.drawer-menu .ant-menu-item:not(.ant-menu-item-selected):not(.ant-menu-item-disabled):hover {
-  background-color: color-mix(in srgb, var(--ant-color-primary) 10%, transparent) !important;
-  color: var(--ant-color-primary) !important;
-}
-
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  object-fit: cover;
-  flex: none;
 }

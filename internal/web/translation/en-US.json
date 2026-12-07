@@ -143,7 +143,12 @@
     "inboundGroups": "Services",
     "sponsorsManage": "Manage Sponsors",
     "guide": "Guide",
-    "coreSettings": "Core Settings"
+    "coreSettings": "Core Settings",
+    "navGroupOverview": "Overview",
+    "navGroupAccess": "Access",
+    "navGroupPlatform": "Platform",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar"
   },
   "pages": {
     "login": {

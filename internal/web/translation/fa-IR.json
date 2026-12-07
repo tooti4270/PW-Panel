@@ -143,7 +143,12 @@
     "inboundGroups": "سرویس‌ها",
     "sponsorsManage": "مدیریت اسپانسرها",
     "guide": "راهنما",
-    "coreSettings": "تنظیمات هسته"
+    "coreSettings": "تنظیمات هسته",
+    "navGroupOverview": "نمای کلی",
+    "navGroupAccess": "دسترسی",
+    "navGroupPlatform": "پلتفرم",
+    "collapseSidebar": "بستن نوار کناری",
+    "expandSidebar": "باز کردن نوار کناری"
   },
   "pages": {
     "login": {
