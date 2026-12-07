@@ -59,7 +59,10 @@ import (
 
 // OvpnReasonEmergencyExhausted is the mid-window edge reason: the
 // client HAD emergency volume and it ran out while connected.
-const OvpnReasonEmergencyExhausted = "حجم اضطراری شما به پایان رسیده است"
+// Ali's order (2026-12-07): it carries the SAME text as the auth
+// gate's OvpnReasonEmergency — one «emergency volume is finished»
+// message with the renewal contact, whichever path delivers it.
+const OvpnReasonEmergencyExhausted = "حجم اضطراری شما تموم شده است؛ برای تمدید: @AliPW2"
 
 // OpenVPNSessionDirective is the panel's current order for one live
 // session: the speed that applies to it now (Mbps, 0 = unlimited /
@@ -71,12 +74,12 @@ type OpenVPNSessionDirective struct {
 	Reason     string
 }
 
-// evaluateSessionDirective is the pure Phase 3 decision. The reason
-// distinguishes the two disconnect cases by the client's emergency
-// QUOTA: a client who never had emergency volume gets the
-// window-start reason («در ساعات اضطراری نیاز به حجم اضطراری
-// دارید», the Phase 2 gate's text); a client whose granted pool is
-// spent gets the exhausted reason. A third case sits outside the
+// evaluateSessionDirective is the pure Phase 3 decision. The two
+// in-window disconnect cases are still selected by the client's
+// emergency QUOTA (never had volume vs granted pool spent), but
+// since Ali's 2026-12-07 order both constants carry the SAME
+// «emergency volume is finished» text, so the delivered message is
+// identical either way. A third case sits outside the
 // window: normalEmpty (OpenVPNNormalPoolEmpty — emergency switch
 // on, normal total 0) means the session's client has no normal
 // pool to be running on at all, so it is dropped with the plain

@@ -85,11 +85,15 @@ const (
 	OvpnReasonBadCredentials = "نام کاربری یا رمز عبور اشتباه است"
 	OvpnReasonDisabled       = "اشتراک شما غیرفعال است"
 	OvpnReasonExpired        = "اشتراک شما منقضی شده است"
-	OvpnReasonExhausted      = "حجم اشتراک شما به پایان رسیده است"
-	OvpnReasonCap            = "اشتراک شما به حداکثر اتصال همزمان خود رسیده است"
+	OvpnReasonExhausted      = "حجم اشتراک شما به پایان رسیده است؛ برای تمدید: @AliPW2"
+	OvpnReasonCap            = "به سقف تعداد کاربر اشتراک خود رسیده‌اید؛ برای اضافه کردن کاربر با @AliPW2 در تماس باشید"
 	// OvpnReasonEmergency is the Phase 2 window gate: inside the
 	// emergency window a connect needs emergency volume remaining.
-	OvpnReasonEmergency = "در ساعات اضطراری نیاز به حجم اضطراری دارید"
+	// Ali's order (2026-12-07): the in-window no-volume denial is
+	// ONE message — whether the client never had emergency volume
+	// or had it and spent it — identical to the enforcer's
+	// OvpnReasonEmergencyExhausted text, with the renewal contact.
+	OvpnReasonEmergency = "حجم اضطراری شما تموم شده است؛ برای تمدید: @AliPW2"
 )
 
 type openvpnSettings struct {

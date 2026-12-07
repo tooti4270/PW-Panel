@@ -35,8 +35,13 @@ func TestEvaluateSessionDirective(t *testing.T) {
 				tc.name, d, tc.wantSpeed, tc.wantDrop, tc.wantReason)
 		}
 	}
-	if OvpnReasonEmergencyExhausted != "حجم اضطراری شما به پایان رسیده است" {
+	if OvpnReasonEmergencyExhausted != "حجم اضطراری شما تموم شده است؛ برای تمدید: @AliPW2" {
 		t.Errorf("exhausted reason drifted: %q", OvpnReasonEmergencyExhausted)
+	}
+	// Ali's order (2026-12-07): the gate and the enforcer deliver
+	// the SAME emergency-finished text — never two variants.
+	if OvpnReasonEmergency != OvpnReasonEmergencyExhausted {
+		t.Errorf("emergency reasons diverged: gate %q vs enforcer %q", OvpnReasonEmergency, OvpnReasonEmergencyExhausted)
 	}
 }
 

@@ -139,8 +139,13 @@ func TestEvaluateOpenVPNAuth(t *testing.T) {
 		}
 	}
 	// The cap reason is the exact string Ali specified.
-	if OvpnReasonCap != "اشتراک شما به حداکثر اتصال همزمان خود رسیده است" {
+	if OvpnReasonCap != "به سقف تعداد کاربر اشتراک خود رسیده‌اید؛ برای اضافه کردن کاربر با @AliPW2 در تماس باشید" {
 		t.Errorf("cap reason drifted: %q", OvpnReasonCap)
+	}
+	// The exhausted reason keeps its meaning and carries the
+	// renewal contact Ali ordered (2026-12-07).
+	if OvpnReasonExhausted != "حجم اشتراک شما به پایان رسیده است؛ برای تمدید: @AliPW2" {
+		t.Errorf("exhausted reason drifted: %q", OvpnReasonExhausted)
 	}
 }
 
@@ -279,7 +284,7 @@ func TestEvaluateOpenVPNAuthEmergencyGate(t *testing.T) {
 			t.Errorf("%s: got (%v, %q), want (%v, %q)", tc.name, allow, reason, tc.allow, tc.reason)
 		}
 	}
-	if OvpnReasonEmergency != "در ساعات اضطراری نیاز به حجم اضطراری دارید" {
+	if OvpnReasonEmergency != "حجم اضطراری شما تموم شده است؛ برای تمدید: @AliPW2" {
 		t.Errorf("emergency reason drifted: %q", OvpnReasonEmergency)
 	}
 }
