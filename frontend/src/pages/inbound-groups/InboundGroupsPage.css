@@ -1,0 +1,142 @@
+/* Services (inbound groups) page — Rebecca layout furniture.
+   The table itself uses fixed column widths + scroll-x (set in the
+   component), so these rules only cover the header band, the summary
+   band, the card toolbar/pagination, and cell internals that must
+   truncate instead of wrap. */
+
+.svc-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Summary band: four stats, divider-separated on wide screens,
+   a 2×2 grid on phones. */
+.svc-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px 0;
+}
+.svc-stat {
+  min-width: 0;
+  padding-inline-start: 24px;
+}
+.svc-stat:first-child {
+  padding-inline-start: 0;
+}
+@media (min-width: 768px) {
+  .svc-stat + .svc-stat {
+    border-inline-start: 1px solid var(--ant-color-split, rgba(5, 5, 5, 0.06));
+  }
+}
+@media (max-width: 767px) {
+  .svc-stat {
+    padding-inline-start: 0;
+  }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .svc-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 639px) {
+  /* Rebecca stacks the four stats in one column on phones. */
+  .svc-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.svc-stat-label {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.45));
+}
+.svc-stat-value {
+  margin-top: 6px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.svc-stat-hint {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.45));
+}
+
+/* Table card toolbar + pagination bar (Rebecca: inside the card,
+   separated by hairlines). */
+.svc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ant-color-split, rgba(5, 5, 5, 0.06));
+}
+.svc-showing {
+  margin-inline-start: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.svc-pagination {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 12px;
+  border-top: 1px solid var(--ant-color-split, rgba(5, 5, 5, 0.06));
+}
+
+/* Name cell: the name truncates with an ellipsis on one line; it must
+   never wrap character-by-character (the phone-width bug). Tags sit
+   beside it and never shrink it below readability — the column has a
+   fixed width and the table scrolls horizontally at phone widths
+   instead of crushing any column. */
+.svc-name-cell {
+  min-width: 0;
+}
+.svc-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.svc-name-text {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.svc-name-tag {
+  flex: none;
+  margin: 0;
+}
+.svc-note-text {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+/* Usage / pool cells: Rebecca's two-line shape (figures, then a thin
+   progress bar). */
+.svc-usage-cell {
+  min-width: 0;
+}
+.svc-usage-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.svc-usage-cell .ant-progress {
+  display: block;
+  margin-top: 4px;
+  line-height: 1;
+}
