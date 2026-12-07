@@ -2,6 +2,8 @@ package controller
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -316,6 +318,19 @@ func (a *NodeController) certFingerprint(c *gin.Context) {
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.test"), err)
 		return
+	}
+	if runtimeNode.IsAgent() {
+		// The panel pin is base64, but the agent fingerprint the form
+		// (and NormalizeCertFP) speaks is lowercase hex — convert so the
+		// fetched value can be saved as-is. The agent's TLS handshake
+		// happens before any HTTP status, so the fetch works even though
+		// the agent answers 404 on the panel status path.
+		raw, derr := base64.StdEncoding.DecodeString(fp)
+		if derr != nil {
+			jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.test"), derr)
+			return
+		}
+		fp = hex.EncodeToString(raw)
 	}
 	jsonObj(c, fp, nil)
 }

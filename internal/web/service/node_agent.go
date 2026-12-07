@@ -752,10 +752,13 @@ func (s *NodeService) SyncAgentNode(ctx context.Context, node *model.Node) ([]st
 	} else if traffic != nil {
 		// The node's raw served volume this fetch, summed BEFORE the
 		// multiplier scaling: the DataLimit quota is charged with what
-		// the node really carried.
-		var rawTotal int64
+		// the node really carried. The agent reports up/down separately,
+		// so the directional split is charged alongside the total.
+		var rawTotal, rawUp, rawDown int64
 		for _, t := range traffic.InboundTraffics {
 			rawTotal += t.Up + t.Down
+			rawUp += t.Up
+			rawDown += t.Down
 		}
 		clientTraffics := traffic.ClientTraffics
 		if len(traffic.AuxClientTraffics) > 0 {
@@ -767,6 +770,8 @@ func (s *NodeService) SyncAgentNode(ctx context.Context, node *model.Node) ([]st
 				// The emergency share was split out of Up/Down but is
 				// still volume the node really carried.
 				rawTotal += d.Up + d.Down + d.EmergencyUp + d.EmergencyDown
+				rawUp += d.Up + d.EmergencyUp
+				rawDown += d.Down + d.EmergencyDown
 			}
 			clientTraffics = append(clientTraffics, deltas...)
 		}
@@ -787,10 +792,16 @@ func (s *NodeService) SyncAgentNode(ctx context.Context, node *model.Node) ([]st
 		}
 		if rawTotal > 0 {
 			if uerr := db.Model(model.Node{}).Where("id = ?", node.Id).
-				UpdateColumn("used_traffic", gorm.Expr("used_traffic + ?", rawTotal)).Error; uerr != nil {
+				Updates(map[string]any{
+					"used_traffic": gorm.Expr("used_traffic + ?", rawTotal),
+					"used_up":      gorm.Expr("used_up + ?", rawUp),
+					"used_down":    gorm.Expr("used_down + ?", rawDown),
+				}).Error; uerr != nil {
 				logger.Warningf("agent sync: charging node %d (%s) usage failed: %v", node.Id, node.Name, uerr)
 			}
 			node.UsedTraffic += rawTotal
+			node.UsedUp += rawUp
+			node.UsedDown += rawDown
 		}
 	}
 

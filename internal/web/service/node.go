@@ -40,7 +40,12 @@ type HeartbeatPatch struct {
 	Guid               string
 	CpuPct             float64
 	MemPct             float64
-	UptimeSecs         uint64
+	// MemUsed/MemTotal are the byte counts behind MemPct from the remote
+	// panel's status document. Zero when the node reports no memory
+	// sample (agent nodes never do) — the UI hides the byte readout.
+	MemUsed    uint64
+	MemTotal   uint64
+	UptimeSecs uint64
 	UnavailableMetrics []string
 	// NetUp/NetDown are the node's current interface throughput (bytes/sec),
 	// summed over non-virtual interfaces, read from its status response.
@@ -612,6 +617,7 @@ func (s *NodeService) Update(id int, in *model.Node) error {
 	updates := map[string]any{
 		"name":                  in.Name,
 		"remark":                in.Remark,
+		"note":                  in.Note,
 		"scheme":                in.Scheme,
 		"address":               in.Address,
 		"port":                  in.Port,
@@ -675,6 +681,7 @@ func (s *NodeService) UpdateFromRequest(id int, req *NodeMutationRequest) error 
 	updates := map[string]any{
 		"name":                  in.Name,
 		"remark":                in.Remark,
+		"note":                  in.Note,
 		"scheme":                in.Scheme,
 		"address":               in.Address,
 		"port":                  in.Port,
@@ -1118,6 +1125,8 @@ func (s *NodeService) UpdateHeartbeat(id int, p HeartbeatPatch) error {
 		"panel_version":       p.PanelVersion,
 		"cpu_pct":             p.CpuPct,
 		"mem_pct":             p.MemPct,
+		"mem_used":            p.MemUsed,
+		"mem_total":           p.MemTotal,
 		"uptime_secs":         p.UptimeSecs,
 		"net_up":              p.NetUp,
 		"net_down":            p.NetDown,
@@ -1521,6 +1530,8 @@ func (s *NodeService) probe(ctx context.Context, n *model.Node, proxyURL string)
 	patch.UnavailableMetrics = o.UnavailableMetrics
 	if o.Mem.Total > 0 {
 		patch.MemPct = float64(o.Mem.Current) * 100.0 / float64(o.Mem.Total)
+		patch.MemUsed = o.Mem.Current
+		patch.MemTotal = o.Mem.Total
 	}
 	patch.XrayVersion = o.Xray.Version
 	patch.XrayState = o.Xray.State
@@ -1555,6 +1566,8 @@ type ProbeResultUI struct {
 	PanelVersion       string   `json:"panelVersion" example:"v3.x.x"`
 	CpuPct             float64  `json:"cpuPct" example:"12.5"`
 	MemPct             float64  `json:"memPct" example:"45.2"`
+	MemUsed            uint64   `json:"memUsed" example:"536870912"`
+	MemTotal           uint64   `json:"memTotal" example:"4294967296"`
 	UptimeSecs         uint64   `json:"uptimeSecs" example:"86400"`
 	UnavailableMetrics []string `json:"unavailableMetrics,omitempty"`
 	Error              string   `json:"error"`
@@ -1571,6 +1584,8 @@ func (p HeartbeatPatch) ToUI(ok bool) ProbeResultUI {
 		PanelVersion:       p.PanelVersion,
 		CpuPct:             p.CpuPct,
 		MemPct:             p.MemPct,
+		MemUsed:            p.MemUsed,
+		MemTotal:           p.MemTotal,
 		UptimeSecs:         p.UptimeSecs,
 		UnavailableMetrics: p.UnavailableMetrics,
 		Error:              FriendlyProbeError(p.LastError),

@@ -36,6 +36,12 @@ type NodeView struct {
 	PanelVersion        string   `json:"panelVersion" example:"v3.x.x"`
 	CpuPct              float64  `json:"cpuPct" example:"12.5"`
 	MemPct              float64  `json:"memPct" example:"45.2"`
+	MemUsed             uint64   `json:"memUsed" example:"536870912"`
+	MemTotal            uint64   `json:"memTotal" example:"4294967296"`
+	// Limited is the derived quota state: DataLimit > 0 and the charged
+	// UsedTraffic has reached it. When a limited node is otherwise
+	// online, Status is reported as "limited" (Rebecca's third state).
+	Limited bool `json:"limited" example:"false"`
 	UptimeSecs          uint64   `json:"uptimeSecs" example:"86400"`
 	UnavailableMetrics  []string `json:"unavailableMetrics,omitempty"`
 	NetUp               uint64   `json:"netUp" example:"2097152"`
@@ -69,7 +75,11 @@ type NodeView struct {
 	Multiplier      int    `json:"multiplier" example:"1"`
 	DataLimit       int64  `json:"dataLimit" example:"0"`
 	UsedTraffic     int64  `json:"usedTraffic" example:"0"`
-	Note            string `json:"note" example:""`
+	UsedUp          int64  `json:"usedUp" example:"0"`
+	UsedDown        int64  `json:"usedDown" example:"0"`
+	// Note is kept for API compatibility only: it carries the same
+	// merged value as Remark since the remark/note merge (wave-1).
+	Note string `json:"note" example:""`
 	Tags            string `json:"tags" example:""`
 	ProxyEnabled    bool   `json:"proxyEnabled" example:"false"`
 	ProxyType       string `json:"proxyType" example:"socks"`
@@ -84,14 +94,48 @@ type NodeView struct {
 	AgentLastSeen   int64  `json:"agentLastSeen" example:"0"`
 }
 
+// mergeNodeRemark is the single surviving free-text value for a node:
+// the universal remark with the legacy agent-only note folded in. A
+// non-empty note is appended with "; " (or wins when remark is empty).
+// The agent protocol (/node/v1/*) carries neither field — both are
+// panel-side operator bookkeeping — so remark, the field every node
+// kind has and the list displays, is the survivor.
+func mergeNodeRemark(remark, note string) string {
+	remark = strings.TrimSpace(remark)
+	note = strings.TrimSpace(note)
+	if note == "" {
+		return remark
+	}
+	if remark == "" {
+		return note
+	}
+	if remark == note {
+		return remark
+	}
+	return remark + "; " + note
+}
+
+// nodeLimited reports the derived quota state: an agent node whose
+// charged raw traffic has reached its DataLimit renders an empty
+// config and serves nobody — Rebecca surfaces this as "limited".
+func nodeLimited(n *model.Node) bool {
+	return n != nil && n.DataLimit > 0 && n.UsedTraffic >= n.DataLimit
+}
+
 func toNodeView(n *model.Node) *NodeView {
 	if n == nil {
 		return nil
 	}
+	mergedRemark := mergeNodeRemark(n.Remark, n.Note)
+	status := n.Status
+	limited := nodeLimited(n)
+	if limited && status == "online" {
+		status = "limited"
+	}
 	return &NodeView{
 		Id:                  n.Id,
 		Name:                n.Name,
-		Remark:              n.Remark,
+		Remark:              mergedRemark,
 		Scheme:              n.Scheme,
 		Address:             n.Address,
 		Port:                n.Port,
@@ -105,13 +149,16 @@ func toNodeView(n *model.Node) *NodeView {
 		InboundTags:         n.InboundTags,
 		OutboundTag:         n.OutboundTag,
 		Guid:                n.Guid,
-		Status:              n.Status,
+		Status:              status,
+		Limited:             limited,
 		LastHeartbeat:       n.LastHeartbeat,
 		LatencyMs:           n.LatencyMs,
 		XrayVersion:         n.XrayVersion,
 		PanelVersion:        n.PanelVersion,
 		CpuPct:              n.CpuPct,
 		MemPct:              n.MemPct,
+		MemUsed:             n.MemUsed,
+		MemTotal:            n.MemTotal,
 		UptimeSecs:          n.UptimeSecs,
 		UnavailableMetrics:  n.UnavailableMetrics,
 		NetUp:               n.NetUp,
@@ -140,7 +187,9 @@ func toNodeView(n *model.Node) *NodeView {
 		Multiplier:          n.Multiplier,
 		DataLimit:           n.DataLimit,
 		UsedTraffic:         n.UsedTraffic,
-		Note:                n.Note,
+		UsedUp:              n.UsedUp,
+		UsedDown:            n.UsedDown,
+		Note:                mergedRemark,
 		Tags:                n.Tags,
 		ProxyEnabled:        n.ProxyEnabled,
 		ProxyType:           n.ProxyType,
@@ -261,9 +310,11 @@ func (r *NodeMutationRequest) validateCredentials(create bool) error {
 
 func (r *NodeMutationRequest) toNode() *model.Node {
 	n := &model.Node{
-		Id:                  r.Id,
-		Name:                r.Name,
-		Remark:              r.Remark,
+		Id:   r.Id,
+		Name: r.Name,
+		// One free-text field: a note sent by an older client is folded
+		// into remark here, and the note column is written empty.
+		Remark:              mergeNodeRemark(r.Remark, r.Note),
 		Scheme:              r.Scheme,
 		Address:             r.Address,
 		Port:                r.Port,
@@ -301,7 +352,7 @@ func (r *NodeMutationRequest) toNode() *model.Node {
 			n.Multiplier = 1
 		}
 		n.DataLimit = r.DataLimit
-		n.Note = r.Note
+		n.Note = ""
 		n.Tags = r.Tags
 		n.ProxyEnabled = r.ProxyEnabled
 		n.ProxyType = r.ProxyType

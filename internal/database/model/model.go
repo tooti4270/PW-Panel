@@ -1037,7 +1037,17 @@ type Node struct {
 	// unlimited); UsedTraffic is the running raw total the sync charges.
 	DataLimit   int64  `json:"dataLimit" form:"dataLimit" gorm:"column:data_limit;default:0"`
 	UsedTraffic int64  `json:"usedTraffic" gorm:"column:used_traffic;default:0"`
-	Note        string `json:"note" form:"note" gorm:"column:note"`
+	// UsedUp/UsedDown are the directional split of UsedTraffic. The agent
+	// reports up/down separately (xray.Traffic), so the sync charges the
+	// split alongside the total. Rows charged before the split existed
+	// carry their volume in UsedTraffic only (split stays 0).
+	UsedUp   int64 `json:"usedUp" gorm:"column:used_up;default:0"`
+	UsedDown int64 `json:"usedDown" gorm:"column:used_down;default:0"`
+	// Note is the legacy agent-only free-text field. It is folded into
+	// Remark at the service layer (service.mergeNodeRemark) and by the
+	// mergeNodeNoteIntoRemark backfill; the column survives only so old
+	// rows and old API clients keep working. New writes leave it empty.
+	Note string `json:"note" form:"note" gorm:"column:note"`
 	// Tags is the operator's comma-separated bookkeeping string (the
 	// fork's shape — one text column, no label subsystem).
 	Tags string `json:"tags" form:"tags" gorm:"column:tags"`
@@ -1078,6 +1088,12 @@ type Node struct {
 	PanelVersion  string  `json:"panelVersion" gorm:"column:panel_version" example:"v3.x.x"`
 	CpuPct        float64 `json:"cpuPct" example:"23.5"`
 	MemPct        float64 `json:"memPct" example:"45.1"`
+	// MemUsed/MemTotal are the byte counts behind MemPct, reported by a
+	// panel-kind node's status document (mem.current/mem.total). Agent
+	// nodes report no memory at all, so both stay 0 there and the UI
+	// hides the byte readout (graceful absence).
+	MemUsed    uint64 `json:"memUsed" gorm:"column:mem_used" example:"536870912"`
+	MemTotal   uint64 `json:"memTotal" gorm:"column:mem_total" example:"4294967296"`
 	UptimeSecs    uint64  `json:"uptimeSecs" example:"86400"`
 	// Nil on legacy rows and responses: zero remains a valid measured value.
 	UnavailableMetrics []string `json:"unavailableMetrics,omitempty" gorm:"serializer:json;column:unavailable_metrics"`

@@ -345,6 +345,9 @@ func initModels() error {
 	if err := backfillAgentNodeKind(db); err != nil {
 		return err
 	}
+	if err := mergeNodeNoteIntoRemark(db); err != nil {
+		return err
+	}
 	if err := seedSuperAdmin(); err != nil {
 		return err
 	}
@@ -4224,6 +4227,32 @@ func backfillAgentNodeKind(db *gorm.DB) error {
 	// works for migrated rows too.
 	if err := db.Exec(`UPDATE nodes SET guid = 'agent-' || id
 		WHERE kind = 'agent' AND (guid IS NULL OR guid = '')`).Error; err != nil {
+		return err
+	}
+	return nil
+}
+
+// mergeNodeNoteIntoRemark folds the legacy agent-only nodes.note column
+// into the universal remark column (wave-1 nodes cleanup: one free-text
+// field per node, matching Rebecca's single note). A non-empty note is
+// appended to a non-empty remark with "; " between them, or moved when
+// the remark is empty; the note column is then cleared. Idempotent: rows
+// with an empty note are untouched, so re-runs match nothing. The note
+// column itself is kept for API compatibility (the service layer folds
+// any note a client still sends into remark on write).
+func mergeNodeNoteIntoRemark(db *gorm.DB) error {
+	migrator := db.Migrator()
+	if !migrator.HasTable(&model.Node{}) || !migrator.HasColumn(&model.Node{}, "note") {
+		return nil
+	}
+	if err := db.Exec(`UPDATE nodes SET remark = note, note = ''
+		WHERE note IS NOT NULL AND note != ''
+		AND (remark IS NULL OR remark = '')`).Error; err != nil {
+		return err
+	}
+	if err := db.Exec(`UPDATE nodes SET remark = remark || '; ' || note, note = ''
+		WHERE note IS NOT NULL AND note != ''
+		AND remark IS NOT NULL AND remark != ''`).Error; err != nil {
 		return err
 	}
 	return nil
