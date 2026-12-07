@@ -661,18 +661,48 @@ type openVPNAuthFacts struct {
 	// reproduced exactly for the zero value.
 	InWindow           bool
 	EmergencyRemaining int64 // bytes; <= 0 means no emergency volume
+	// GroupPoolCutoff is true when the client sits in the recorded
+	// disabled set of a group whose shared-pool cutoff is active
+	// (groups.cutoff_active + cutoff_clients, written by
+	// GroupService.applyGroupCutoff): the client is off because the
+	// GROUP pool ran out, which the denial names as volume
+	// exhaustion, not a plain disable.
+	GroupPoolCutoff bool
 }
 
 // evaluateOpenVPNAuth maps facts to (allow, Persian reason). Order
 // matters: credential failures report as bad credentials even for a
 // disabled account (the caller proved nothing yet), then account
-// state, then the cap last — the cap is only meaningful for an
-// otherwise-valid login.
+// state — with a depletion-switched client re-routed to the volume
+// reason inside the disabled branch — then the cap last: the cap is
+// only meaningful for an otherwise-valid login.
 func evaluateOpenVPNAuth(f openVPNAuthFacts) (bool, string) {
 	if !f.Found || !f.Attached || !f.PasswordOK {
 		return false, OvpnReasonBadCredentials
 	}
 	if !f.Enabled {
+		// A client the panel itself switched off because a pool ran
+		// dry must not read as a plain «غیرفعال است» to its user —
+		// the denial names the pool that blocks it NOW (Ali's order,
+		// 2026-12-07). The depletion judgement is durable state,
+		// never a guess about who flipped the switch: Exhausted is
+		// the traffic-row-vs-quota predicate the panel's own
+		// lifecycle uses (disableInvalidClients / ClientResetCycle.
+		// Depleted, plus the emergency model's configured-empty
+		// normal pool), and GroupPoolCutoff is the cutoff's own
+		// recorded marker. A manual disable with volume remaining
+		// has neither and keeps the plain disabled reason; so does
+		// the total=0 emergency-off client, whose 0 means unlimited
+		// (Exhausted stays false there by construction).
+		// Inside the emergency window the emergency pool is the
+		// live gate, so its message takes precedence whenever it
+		// is the pool that is empty right now.
+		if f.InWindow && f.EmergencyRemaining <= 0 {
+			return false, OvpnReasonEmergency
+		}
+		if f.Exhausted || f.GroupPoolCutoff {
+			return false, OvpnReasonExhausted
+		}
 		return false, OvpnReasonDisabled
 	}
 	if f.Expired {
@@ -783,6 +813,11 @@ func DecideOpenVPNAuth(inboundId int, username, password string) (bool, string) 
 		}
 		f.EmergencyRemaining = traffic.EmergencyRemainingBytes()
 	}
+	if !f.Enabled {
+		// The group-pool fact is only consulted for a switched-off
+		// client, so the allow path pays no extra query for it.
+		f.GroupPoolCutoff = OpenVPNGroupPoolCutoff(username)
+	}
 	// Emergency window (rework): is THIS CLIENT inside its effective
 	// emergency window right now (the force window while the panel
 	// force switch is on, else the client's own window)?
@@ -792,6 +827,43 @@ func DecideOpenVPNAuth(inboundId int, username, password string) (bool, string) 
 		f.LiveSessions = CountLiveOpenVPNSessions(username)
 	}
 	return evaluateOpenVPNAuth(f)
+}
+
+// OpenVPNGroupPoolCutoff reports whether the client is currently
+// switched off by a group's shared-pool cutoff: some group with
+// cutoff_active set recorded this email in its cutoff_clients set
+// when its pool ran out (GroupService.applyGroupCutoff writes both,
+// restoreGroupCutoff clears them together). The marker is durable
+// DB state written by the cutoff itself, so a manual disable is
+// never misread as a pool cutoff — an email the cutoff did not
+// record, or a group whose cutoff is no longer active, does not
+// count.
+func OpenVPNGroupPoolCutoff(email string) bool {
+	db := database.GetDB()
+	if db == nil {
+		return false
+	}
+	var rows []model.Group
+	if err := db.Model(&model.Group{}).Select("cutoff_clients").
+		Where("cutoff_active = ?", true).Find(&rows).Error; err != nil {
+		logger.Warning("openvpn auth: group cutoff lookup failed:", err)
+		return false
+	}
+	for _, g := range rows {
+		if strings.TrimSpace(g.CutoffClients) == "" {
+			continue
+		}
+		var emails []string
+		if err := json.Unmarshal([]byte(g.CutoffClients), &emails); err != nil {
+			continue
+		}
+		for _, e := range emails {
+			if e == email {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // OpenVPNHookNodeID resolves the node a hook event belongs to: the

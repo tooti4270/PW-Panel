@@ -289,6 +289,64 @@ func TestEvaluateOpenVPNAuthEmergencyGate(t *testing.T) {
 	}
 }
 
+// --- Depletion disable: the reason names the pool that ran dry ----------------
+
+// A client the panel switched off because a pool ran out must hear
+// "volume finished" (with the renewal contact), not «غیرفعال است» —
+// while a client switched off by hand with volume remaining keeps
+// the plain disabled reason (Ali's order, 2026-12-07).
+func TestEvaluateOpenVPNAuthDepletionDisable(t *testing.T) {
+	base := openVPNAuthFacts{Found: true, Attached: true, PasswordOK: true, Enabled: false}
+	cases := []struct {
+		name   string
+		mutate func(*openVPNAuthFacts)
+		reason string
+	}{
+		{"manual disable with volume remaining", func(f *openVPNAuthFacts) {}, OvpnReasonDisabled},
+		{"disable for expiry only stays disabled", func(f *openVPNAuthFacts) {
+			f.Expired = true
+		}, OvpnReasonDisabled},
+		{"depletion disable: own quota spent", func(f *openVPNAuthFacts) {
+			f.Exhausted = true
+		}, OvpnReasonExhausted},
+		{"depletion disable inside window, emergency pool empty: emergency names it", func(f *openVPNAuthFacts) {
+			f.Exhausted = true
+			f.InWindow = true
+			f.EmergencyRemaining = 0
+		}, OvpnReasonEmergency},
+		{"depletion disable inside window, emergency volume remains: normal pool names it", func(f *openVPNAuthFacts) {
+			f.Exhausted = true
+			f.InWindow = true
+			f.EmergencyRemaining = 1024
+		}, OvpnReasonExhausted},
+		{"group pool cutoff disable", func(f *openVPNAuthFacts) {
+			f.GroupPoolCutoff = true
+		}, OvpnReasonExhausted},
+		{"group cutoff inside window, emergency pool empty: emergency names it", func(f *openVPNAuthFacts) {
+			f.GroupPoolCutoff = true
+			f.InWindow = true
+			f.EmergencyRemaining = 0
+		}, OvpnReasonEmergency},
+		{"group cutoff inside window, emergency volume remains", func(f *openVPNAuthFacts) {
+			f.GroupPoolCutoff = true
+			f.InWindow = true
+			f.EmergencyRemaining = 1024
+		}, OvpnReasonExhausted},
+		{"group cutoff does not rescue a wrong password", func(f *openVPNAuthFacts) {
+			f.GroupPoolCutoff = true
+			f.PasswordOK = false
+		}, OvpnReasonBadCredentials},
+	}
+	for _, tc := range cases {
+		f := base
+		tc.mutate(&f)
+		allow, reason := evaluateOpenVPNAuth(f)
+		if allow || reason != tc.reason {
+			t.Errorf("%s: got (%v, %q), want (false, %q)", tc.name, allow, reason, tc.reason)
+		}
+	}
+}
+
 // --- Emergency rework: per-client window resolution ---------------------------
 
 func TestResolveEmergencyWindowPerClientAndForce(t *testing.T) {
