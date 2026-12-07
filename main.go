@@ -124,6 +124,17 @@ func runWebServer() {
 		log.Printf("No panel user existed, so one was generated. Username: %s  Password: %s  (shown once; change it in Panel Settings)", username, password)
 	}
 
+	// Default local node: consume the installer's enrolment hand-off
+	// (install.sh / the Docker entrypoint install the pw-panel-node
+	// agent on this host and drop local-node.json in the DB folder).
+	// A fresh install thereby comes up with its own host already
+	// registered as a node; existing installs never see the file and
+	// are untouched. Never fatal — a panel without a local node is
+	// still a working panel.
+	if err := service.EnsureLocalNode(); err != nil {
+		logger.Warning("local node enrolment: ", err)
+	}
+
 	// §4 Core Settings: seed the on-demand component state from disk
 	// (first run after the port) and honour the recorded core choice
 	// before Xray first starts.

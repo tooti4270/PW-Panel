@@ -68,6 +68,20 @@ tar -xzf "${MTG_PKG}.tar.gz"
 mv "${MTG_PKG}/mtg-multi" "${MTG_BIN}"
 rm -rf "${MTG_PKG}" "${MTG_PKG}.tar.gz"
 chmod +x "${MTG_BIN}"
+# The node agent for the panel's default LOCAL node (DockerEntrypoint.sh
+# starts it beside the panel on a fresh install): a separate binary
+# published with the panel releases as pw-panel-node-linux-<arch>.
+# Best-effort, like node.sh's engine fetches — an image built where the
+# asset is unreachable simply has no local node; the panel itself does
+# not depend on it. Placed at build/ level so the final image carries
+# it as /app/pw-panel-node, next to the panel binary.
+if curl -sfLRO "https://github.com/tooti4270/pw-panel/releases/latest/download/pw-panel-node-linux-${PLATFORM}"; then
+    mv "pw-panel-node-linux-${PLATFORM}" ../pw-panel-node
+    chmod +x ../pw-panel-node
+else
+    rm -f "pw-panel-node-linux-${PLATFORM}"
+    echo "DockerInit: no pw-panel-node asset for ${PLATFORM}; the local node is unavailable in this image"
+fi
 curl -sfLRO https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
 curl -sfLRO https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
 curl -sfLRo geoip_IR.dat https://github.com/chocolate4u/Iran-v2ray-rules/releases/latest/download/geoip.dat

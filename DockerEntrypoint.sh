@@ -78,5 +78,40 @@ if [ -f /root/.acme.sh/acme.sh ]; then
     crond
 fi
 
+# Default local node (fresh installs): the image carries the
+# pw-panel-node agent (DockerInit.sh). Its home lives inside the DB
+# volume so the node's identity (cert + token hash) survives container
+# recreation together with the database that holds its panel record.
+# On a truly fresh volume (no database yet) the agent is installed
+# with a loopback bind and an enrolment file is left for the panel's
+# first start — the same hand-off install.sh performs (see
+# internal/web/service/local_node.go). An existing database is never
+# enrolled from here. Failures only cost the local node, never the
+# panel: everything is best-effort.
+NODE_HOME="/etc/pw-panel/node-agent"
+if [ -x /app/pw-panel-node ]; then
+    mkdir -p "$NODE_HOME/bin"
+    for f in /app/bin/xray-linux-* /app/bin/geoip.dat /app/bin/geosite.dat /app/bin/geoip_IR.dat /app/bin/geosite_IR.dat /app/bin/geoip_RU.dat /app/bin/geosite_RU.dat; do
+        [ -e "$f" ] && ln -sf "$f" "$NODE_HOME/bin/$(basename "$f")"
+    done
+    [ -f "$NODE_HOME/bin/speedlimits.json" ] || printf '%s\n' '{"users": []}' > "$NODE_HOME/bin/speedlimits.json"
+    if [ ! -f "$NODE_HOME/node.json" ] && [ ! -f /etc/pw-panel/pw-panel.db ] && [ ! -f /etc/pw-panel/local-node.json ]; then
+        SUMMARY=$(PWPANEL_NODE_HOME="$NODE_HOME" /app/pw-panel-node install --port 23889 --host 127.0.0.1 --bind 127.0.0.1 2> /dev/null)
+        TOKEN=$(printf '%s\n' "$SUMMARY" | sed -n 's/^Token: //p')
+        FP=$(printf '%s\n' "$SUMMARY" | sed -n 's/^Cert-Fingerprint: //p')
+        if [ ${#TOKEN} -eq 64 ] && [ ${#FP} -eq 64 ]; then
+            printf '{\n  "name": "لوکال",\n  "host": "127.0.0.1",\n  "port": 23889,\n  "token": "%s",\n  "certFingerprint": "%s"\n}\n' "$TOKEN" "$FP" > /etc/pw-panel/local-node.json.tmp
+            chmod 600 /etc/pw-panel/local-node.json.tmp
+            mv /etc/pw-panel/local-node.json.tmp /etc/pw-panel/local-node.json
+            echo "DockerEntrypoint: local node agent installed on 127.0.0.1:23889; the panel will register it as «لوکال» on first start"
+        else
+            echo "DockerEntrypoint: local node summary unparsable; skipping enrolment"
+        fi
+    fi
+    if [ -f "$NODE_HOME/node.json" ]; then
+        PWPANEL_NODE_HOME="$NODE_HOME" nohup /app/pw-panel-node serve > "$NODE_HOME/agent.log" 2>&1 &
+    fi
+fi
+
 # Run pw-panel
 exec /app/pw-panel

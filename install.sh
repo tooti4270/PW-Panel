@@ -1762,6 +1762,177 @@ require_repo_files() {
     done
 }
 
+# install_local_node <tag_version> <fresh:0|1> — the default LOCAL node.
+#
+# A fresh panel comes up Sanaei-style: its own host is already a
+# working node, not Rebecca-style where the operator must add a node
+# by hand before any node-engine inbound can exist. This step installs
+# the pw-panel-node agent on this host — the same agent binary and
+# /node/v1/* wire protocol as a remote node (node.sh's layout) — bound
+# to loopback only, and leaves an enrolment file in the panel's DB
+# folder. The panel consumes it on its first start and registers the
+# node through the ordinary node-creation path (see
+# internal/web/service/local_node.go). The agent token exists in
+# plaintext only in that file, which the panel deletes on consumption.
+#
+# The installer ASKS first (Ali's flow): "install the node on this
+# same server?" — an interactive operator can decline and keep the
+# add-nodes-by-hand behaviour; the default (and the unattended
+# answer, overridable via PWPANEL_LOCAL_NODE) is yes, because a fresh
+# panel is meant to come up with its own node already working.
+#
+# Upgrade safety / idempotency:
+#   - not fresh (an update or repair: the panel binary or the database
+#     already existed) → returns immediately; an existing install
+#     NEVER gains a local node from the installer;
+#   - an existing enrolment file is left exactly as written;
+#   - an existing agent identity (/opt/pw-panel-node/node.json) is
+#     never rotated: its token cannot be recovered from the stored
+#     hash, so enrolment is skipped with instructions instead of
+#     silently breaking that node's panel connection.
+# Every failure here is a warning, never a failed install: the panel
+# itself is fully usable without the local node.
+install_local_node() {
+    local tag_version="$1" fresh="$2"
+    local node_home="/opt/pw-panel-node"
+    local node_port=23889
+    local db_folder="${XUI_DB_FOLDER:-/etc/pw-panel}"
+    local enrol_file="${db_folder}/local-node.json"
+
+    if [[ "$fresh" != "1" ]]; then
+        return 0
+    fi
+    # Ali's question, asked step-by-step like the rest of the Sanaei
+    # flow (config_after_install's prompts): on THIS server or not?
+    # Empty answer = yes. A "no" skips everything below — no agent,
+    # no enrolment; nodes can still be added from the Nodes page.
+    local want_local_node=""
+    prompt_or_default want_local_node "Install the local node on this same server? (the panel can then run inbounds on this host) [Y/n]: " "y" PWPANEL_LOCAL_NODE
+    case "${want_local_node}" in
+        n | N | no | NO | No)
+            echo -e "${yellow}Local node: skipped at your request — no node was installed on this server. You can add nodes later from the panel's Nodes page.${plain}"
+            return 0
+            ;;
+    esac
+    if [[ -f "$enrol_file" ]]; then
+        echo -e "${green}Local node: an enrolment is already prepared (${enrol_file}); leaving it for the panel's first start.${plain}"
+        return 0
+    fi
+    if [[ -f "${node_home}/node.json" ]]; then
+        echo -e "${yellow}Local node: an agent identity already exists in ${node_home}, and its token cannot be recovered from the stored hash — no enrolment was written and the identity was NOT rotated.${plain}"
+        echo -e "${yellow}To enrol this host later: run '${node_home}/pw-panel-node token reset', then add the node in the panel's Nodes page with the printed summary.${plain}"
+        return 0
+    fi
+
+    local agent_url="https://github.com/tooti4270/pw-panel/releases/download/${tag_version}/pw-panel-node-linux-$(arch)"
+    mkdir -p "${node_home}/bin"
+    echo -e "${green}Installing the local node agent (pw-panel-node) ...${plain}"
+    curl -fLR --retry 5 --retry-delay 3 --connect-timeout 15 --speed-limit 1 --speed-time 300 -o "${node_home}/pw-panel-node" "${agent_url}"
+    if [[ $? -ne 0 || ! -s "${node_home}/pw-panel-node" ]]; then
+        echo -e "${yellow}Local node: could not download the agent binary (${agent_url}); skipping — the panel works without it, and a node can be added later from the Nodes page.${plain}"
+        rm -f "${node_home}/pw-panel-node"
+        return 0
+    fi
+    verify_release_checksum "${agent_url}" "${node_home}/pw-panel-node"
+    chmod +x "${node_home}/pw-panel-node"
+
+    # The agent supervises its own Xray core beside it. Link its bin/
+    # to the assets this install just extracted into the panel folder —
+    # the same pinned core build and geo data, with no second copy to
+    # drift on updates (the panel folder is re-extracted under the same
+    # names). Engine binaries the panel extracts on first start appear
+    # through the links as soon as they exist; a missing one only
+    # narrows what the local node can serve, and the agent reports the
+    # engines it actually carries. speedlimits.json is the agent's own
+    # state file, so it is a real file, seeded the way node.sh seeds it.
+    local xray_name="xray-linux-$(arch)"
+    if [[ $(arch) == "armv5" || $(arch) == "armv6" || $(arch) == "armv7" ]]; then
+        xray_name="xray-linux-arm32"
+    fi
+    ln -sf "${xui_folder}/bin/${xray_name}" "${node_home}/bin/${xray_name}"
+    local f
+    for f in geoip.dat geosite.dat geoip_IR.dat geosite_IR.dat geoip_RU.dat geosite_RU.dat \
+        sing-box-linux-$(arch) mita-linux-$(arch) trusttunnel-endpoint-linux-$(arch) libcronet.so; do
+        ln -sf "${xui_folder}/bin/$f" "${node_home}/bin/$f"
+    done
+    if [[ ! -f "${node_home}/bin/speedlimits.json" ]]; then
+        printf '%s\n' '{"users": []}' > "${node_home}/bin/speedlimits.json"
+    fi
+
+    # Mint the agent identity: loopback host AND loopback bind — the
+    # panel is the only client this agent will ever have, so its API
+    # is not exposed on any external interface.
+    local summary token fingerprint
+    summary=$(PWPANEL_NODE_HOME="${node_home}" "${node_home}/pw-panel-node" install --port ${node_port} --host 127.0.0.1 --bind 127.0.0.1)
+    if [[ $? -ne 0 ]]; then
+        echo -e "${yellow}Local node: 'pw-panel-node install' failed; skipping enrolment. The agent files are in ${node_home} — see 'pw-panel-node status' there.${plain}"
+        return 0
+    fi
+    echo "$summary"
+    token=$(printf '%s\n' "$summary" | awk -F': ' '/^Token: / {print $2}')
+    fingerprint=$(printf '%s\n' "$summary" | awk -F': ' '/^Cert-Fingerprint: / {print $2}')
+    if [[ ! "$token" =~ ^[0-9a-f]{64}$ || ! "$fingerprint" =~ ^[0-9a-f]{64}$ ]]; then
+        echo -e "${yellow}Local node: could not parse the agent summary (token/fingerprint); skipping enrolment. Add the node from the Nodes page with the summary printed above.${plain}"
+        return 0
+    fi
+
+    # Service registration: systemd unit (the same shape node.sh
+    # writes for a remote node), or an OpenRC runscript on Alpine.
+    if [[ $release == "alpine" ]]; then
+        cat > /etc/init.d/pw-panel-node << EOF
+#!/sbin/openrc-run
+
+command="${node_home}/pw-panel-node"
+command_args="serve"
+command_background=true
+pidfile="/run/pw-panel-node.pid"
+description="pw-panel node agent (local node)"
+procname="pw-panel-node"
+depend() {
+    need net
+}
+start_pre(){
+    export PWPANEL_NODE_HOME="${node_home}"
+    cd ${node_home}
+}
+EOF
+        chmod +x /etc/init.d/pw-panel-node
+        rc-update add pw-panel-node > /dev/null 2>&1 || true
+        rc-service pw-panel-node restart > /dev/null 2>&1 || true
+    else
+        cat > /etc/systemd/system/pw-panel-node.service << EOF
+[Unit]
+Description=pw-panel node agent (local node)
+After=network.target
+
+[Service]
+ExecStart=${node_home}/pw-panel-node serve
+Restart=on-failure
+Environment=PWPANEL_NODE_HOME=${node_home}
+
+[Install]
+WantedBy=multi-user.target
+EOF
+        systemctl daemon-reload
+        systemctl enable --now pw-panel-node > /dev/null 2>&1 || true
+    fi
+    if ! PWPANEL_NODE_HOME="${node_home}" "${node_home}/pw-panel-node" status 2> /dev/null | grep -q "API: accepting connections"; then
+        echo -e "${yellow}Local node: the agent service is not accepting connections yet — check 'systemctl status pw-panel-node'. The enrolment below is still written; the node will show online once the agent is up.${plain}"
+    fi
+
+    # The enrolment hand-off: the panel registers the node from this
+    # file on its first start and deletes it. 0600 — it carries the
+    # plaintext agent token until then, exactly like the summary block
+    # an operator pastes into the Add Node form.
+    mkdir -p "${db_folder}"
+    local enrol_tmp="${enrol_file}.tmp.$$"
+    printf '{\n  "name": "لوکال",\n  "host": "127.0.0.1",\n  "port": %d,\n  "token": "%s",\n  "certFingerprint": "%s"\n}\n' \
+        "${node_port}" "${token}" "${fingerprint}" > "${enrol_tmp}"
+    chmod 600 "${enrol_tmp}"
+    mv -f "${enrol_tmp}" "${enrol_file}"
+    echo -e "${green}Local node: agent installed on 127.0.0.1:${node_port} (loopback only); the panel will register it as «لوکال» on its first start.${plain}"
+}
+
 install_pw-panel() {
     cd ${xui_folder%/pw-panel}/
     local fail2ban_mode=install
@@ -1769,6 +1940,15 @@ install_pw-panel() {
         fail2ban_mode=update
     fi
     load_xui_env
+
+    # Freshness for the local-node enrolment, judged NOW — before
+    # config_after_install creates the database through the panel CLI.
+    # A host with a panel binary or a database already has its panel
+    # identity; the enrolment is a fresh-install default only.
+    local local_node_fresh=0
+    if [[ "$fail2ban_mode" == "install" && ! -f "${XUI_DB_FOLDER:-/etc/pw-panel}/pw-panel.db" ]]; then
+        local_node_fresh=1
+    fi
 
     # Download resources
     if [ $# == 0 ]; then
@@ -1986,6 +2166,11 @@ install_pw-panel() {
             echo -e "${green}Created /etc/.gitignore and added pw-panel.db for etckeeper${plain}"
         fi
     fi
+
+    # Default local node (fresh installs only): install the loopback
+    # agent + enrolment BEFORE the panel service is (re)started below,
+    # so the panel's very first start already registers it.
+    install_local_node "${tag_version}" "${local_node_fresh}"
 
     if [[ $release == "alpine" ]]; then
         xui_rc_temp="/etc/init.d/pw-panel.tmp.$$"

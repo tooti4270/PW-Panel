@@ -210,11 +210,16 @@ func (s *NodeService) NodeEnginesDocument(node *model.Node) (*agentEnginesDoc, [
 	for _, ib := range ovpnSet {
 		// Node renders reference basenames (the agent writes the files
 		// into the daemon's workdir); the hook scripts call the panel
-		// URL the inbound's settings carry.
+		// URL the inbound's settings carry. The local node needs no
+		// operator-supplied URL: its agent runs on this host, so an
+		// unset hookBaseUrl falls back to the panel's own loopback
+		// hook URL, exactly like the panel-local lane.
 		st := parseOpenVPNSettings(ib)
 		hookURL := ""
 		if st.HookBaseURL != "" {
 			hookURL = strings.TrimSuffix(st.HookBaseURL, "/") + "/openvpn/hook"
+		} else if IsLoopbackNode(node) {
+			hookURL = LocalHookURL()
 		}
 		files, rerr := RenderOpenVPNFiles(ib, "", hookURL)
 		if rerr != nil {
