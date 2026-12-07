@@ -3,7 +3,6 @@ import type {
   SubProfileMode,
   SubHostSortMode,
   NetworkTrafficMode,
-  WechatMode,
 } from '@/schemas/setting';
 
 export class AllSetting {
@@ -39,6 +38,8 @@ export class AllSetting {
     '🚫 {{EMAIL}} | Traffic Depleted | {{TRAFFIC_USED}}/{{TRAFFIC_TOTAL}}';
   subDisabledTemplate = '🚫 {{EMAIL}} | Subscription Disabled';
   apiDocsEnabled = true;
+  recordNodeUsage = true;
+  recordNodeUserUsage = true;
   speedLimitEnabled = true;
   subReadOnly = false;
   datepicker: 'gregorian' | 'jalalian' = 'gregorian';
@@ -82,7 +83,6 @@ export class AllSetting {
   externalTrafficInformInterval = 5;
   externalTrafficInformURI = '';
   restartXrayOnClientDisable = true;
-  restartXrayOnClientDepleted = true;
   nodeTrafficFetchTimeout = 4;
   mcpEnable = false;
   subCertFile = '';
@@ -179,27 +179,6 @@ export class AllSetting {
   openvpnEmergencyWindowStart = '';
   openvpnEmergencyWindowEnd = '';
 
-  ldapEnable = false;
-  ldapHost = '';
-  ldapPort = 389;
-  ldapUseTLS = false;
-  ldapInsecureSkipVerify = false;
-  ldapBindDN = '';
-  ldapPassword = '';
-  ldapBaseDN = '';
-  ldapUserFilter = '(objectClass=person)';
-  ldapUserAttr = 'mail';
-  ldapVlessField = 'vless_enabled';
-  ldapSyncCron = '@every 1m';
-  ldapFlagField = '';
-  ldapTruthyValues = 'true,1,yes,on';
-  ldapInvertFlag = false;
-  ldapInboundTags = '';
-  ldapAutoCreate = false;
-  ldapAutoDelete = false;
-  ldapDefaultTotalGB = 0;
-  ldapDefaultExpiryDays = 0;
-  ldapDefaultLimitIP = 0;
   tgEnabledEvents = 'login.attempt,cpu.high';
   smtpEnable = false;
   smtpHost = '';
@@ -217,13 +196,11 @@ export class AllSetting {
   nodeDownThreshold = 1;
   hasTgBotToken = false;
   hasTwoFactorToken = false;
-  hasLdapPassword = false;
   hasApiToken = false;
   hasWarpSecret = false;
   hasNordSecret = false;
   hasSmtpPassword = false;
   clearTgBotToken = false;
-  clearLdapPassword = false;
   clearSmtpPassword = false;
   discordBotEnable = false;
   discordBotToken = '';
@@ -237,20 +214,6 @@ export class AllSetting {
   discordEnabledEvents = 'login.attempt,cpu.high';
   hasDiscordBotToken = false;
   clearDiscordBotToken = false;
-  wechatEnable = false;
-  wechatMode: WechatMode = 'wecom';
-  wechatWebhookURL = '';
-  hasWechatWebhookURL = false;
-  clearWechatWebhookURL = false;
-  wechatToken = '';
-  hasWechatToken = false;
-  clearWechatToken = false;
-  wechatLang = 'en-US';
-  wechatReportEnable = false;
-  wechatRunTime = '@daily';
-  wechatEnabledEvents = 'login.attempt,cpu.high';
-  wechatCpu = 80;
-  wechatMemory = 80;
 
   constructor(data?: unknown) {
     if (data != null) {

@@ -25,7 +25,6 @@ import {
   SafetyOutlined,
   SettingOutlined,
   TelegramFilled,
-  WechatOutlined,
 } from '@ant-design/icons';
 
 import { HttpUtil, PromiseUtil } from '@/utils';
@@ -41,7 +40,6 @@ import SecurityTab from './SecurityTab';
 import TelegramTab from './TelegramTab';
 import EmailTab from './EmailTab';
 import DiscordTab from './DiscordTab';
-import WechatTab from './WechatTab';
 import SubscriptionGeneralTab from './SubscriptionGeneralTab';
 import SubscriptionFormatsTab from './SubscriptionFormatsTab';
 import SubscriptionBalancersTab from './SubscriptionBalancersTab';
@@ -56,7 +54,7 @@ interface ApiMsg {
 
 // Rebecca-style tab order (Settings mirror, 2026-12-07): Panel,
 // Telegram, Subscriptions, SSL first — Rebecca's own settings tabs —
-// then PW's extra tabs (Security, Email, Discord, Wechat) in the same
+// then PW's extra tabs (Security, Email, Discord) in the same
 // visual language. The three former subscription tabs stack as
 // sections inside the single Subscriptions tab, like Rebecca's
 // stacked cards.
@@ -68,7 +66,6 @@ const tabSlugs = [
   'security',
   'email',
   'discord',
-  'wechat',
 ];
 
 // Hash slugs from before the mirror keep working: #general is the
@@ -253,11 +250,6 @@ export default function SettingsPage() {
         label: t('pages.settings.discordSettings'),
         icon: <DiscordOutlined aria-hidden />,
       },
-      {
-        value: 'wechat',
-        label: t('pages.settings.wechatSettings'),
-        icon: <WechatOutlined aria-hidden />,
-      },
     ],
     [t],
   );
@@ -278,14 +270,6 @@ export default function SettingsPage() {
         return <EmailTab allSetting={allSetting} updateSetting={updateSetting} />;
       case 'discord':
         return <DiscordTab allSetting={allSetting} updateSetting={updateSetting} />;
-      case 'wechat':
-        return (
-          <WechatTab
-            allSetting={allSetting}
-            updateSetting={updateSetting}
-            hasPendingChanges={!saveDisabled}
-          />
-        );
       case 'ssl':
         return <SslTab allSetting={allSetting} updateSetting={updateSetting} />;
       case 'subscriptions':

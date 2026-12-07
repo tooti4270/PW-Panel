@@ -13,8 +13,6 @@ export type SubProfileMode = z.infer<typeof SubProfileModeSchema>;
 export const SubHostSortModeSchema = z.enum(['inbound-first', 'hosts-first']);
 export type SubHostSortMode = z.infer<typeof SubHostSortModeSchema>;
 
-export const WechatModeSchema = z.enum(['wecom', 'webhook']);
-export type WechatMode = z.infer<typeof WechatModeSchema>;
 
 export const AllSettingFieldsSchema = z
   .object({
@@ -93,7 +91,8 @@ export const AllSettingFieldsSchema = z
     externalTrafficInformURI: z.string().optional(),
     externalTrafficInformInterval: z.number().int().min(5).max(3600).optional(),
     restartXrayOnClientDisable: z.boolean().optional(),
-    restartXrayOnClientDepleted: z.boolean().optional(),
+    recordNodeUsage: z.boolean().optional(),
+    recordNodeUserUsage: z.boolean().optional(),
     nodeTrafficFetchTimeout: z.number().int().min(1).max(30).optional(),
     mcpEnable: z.boolean().optional(),
     subCertFile: z.string().optional(),
@@ -181,30 +180,8 @@ export const AllSettingFieldsSchema = z
     openvpnEmergencyForceEnabled: z.boolean().optional(),
     openvpnEmergencyWindowStart: z.string().optional(),
     openvpnEmergencyWindowEnd: z.string().optional(),
-    ldapEnable: z.boolean().optional(),
-    ldapHost: z.string().optional(),
-    ldapPort: port.optional(),
-    ldapUseTLS: z.boolean().optional(),
-    ldapInsecureSkipVerify: z.boolean().optional(),
-    ldapBindDN: z.string().optional(),
-    ldapPassword: z.string().optional(),
-    ldapBaseDN: z.string().optional(),
-    ldapUserFilter: z.string().optional(),
-    ldapUserAttr: z.string().optional(),
-    ldapVlessField: z.string().optional(),
-    ldapSyncCron: z.string().optional(),
-    ldapFlagField: z.string().optional(),
-    ldapTruthyValues: z.string().optional(),
-    ldapInvertFlag: z.boolean().optional(),
-    ldapInboundTags: z.string().optional(),
-    ldapAutoCreate: z.boolean().optional(),
-    ldapAutoDelete: z.boolean().optional(),
-    ldapDefaultTotalGB: nonNegativeInt.optional(),
-    ldapDefaultExpiryDays: nonNegativeInt.optional(),
-    ldapDefaultLimitIP: nonNegativeInt.optional(),
     hasTgBotToken: z.boolean().optional(),
     hasTwoFactorToken: z.boolean().optional(),
-    hasLdapPassword: z.boolean().optional(),
     hasApiToken: z.boolean().optional(),
     hasWarpSecret: z.boolean().optional(),
     hasNordSecret: z.boolean().optional(),
@@ -220,20 +197,6 @@ export const AllSettingFieldsSchema = z
     discordMemory: z.number().int().min(0).max(100).optional(),
     discordLang: z.string().optional(),
     discordEnabledEvents: z.string().optional(),
-    wechatEnable: z.boolean().optional(),
-    wechatMode: WechatModeSchema.optional(),
-    wechatWebhookURL: z.string().optional(),
-    hasWechatWebhookURL: z.boolean().optional(),
-    clearWechatWebhookURL: z.boolean().optional(),
-    wechatToken: z.string().optional(),
-    hasWechatToken: z.boolean().optional(),
-    clearWechatToken: z.boolean().optional(),
-    wechatLang: z.string().optional(),
-    wechatReportEnable: z.boolean().optional(),
-    wechatRunTime: z.string().optional(),
-    wechatEnabledEvents: z.string().optional(),
-    wechatCpu: z.number().int().min(0).max(100).optional(),
-    wechatMemory: z.number().int().min(0).max(100).optional(),
   })
   .loose();
 
