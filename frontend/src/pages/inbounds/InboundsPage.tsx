@@ -68,7 +68,7 @@ type RowAction =
   | 'addToGroup'
   | 'clone';
 
-type GeneralAction = 'import' | 'export' | 'subs' | 'resetInbounds';
+type GeneralAction = 'import' | 'resetInbounds';
 
 interface ClientMatchTarget {
   id?: string;
@@ -444,37 +444,6 @@ export default function InboundsPage() {
     [subSettings, openText, t],
   );
 
-  const exportAllLinks = useCallback(async () => {
-    const msg = await HttpUtil.get('/panel/api/inbounds/allLinks');
-    const links = msg?.success && Array.isArray(msg.obj) ? (msg.obj as string[]) : [];
-    openText({
-      title: t('pages.inbounds.exportAllLinksTitle'),
-      content: links.join('\r\n'),
-      fileName: t('pages.inbounds.exportAllLinksFileName'),
-    });
-  }, [openText, t]);
-
-  const exportAllSubs = useCallback(async () => {
-    const hydrated = await Promise.all(
-      dbInbounds.map((ib) => hydrateInbound(ib.id).then((r) => r ?? ib)),
-    );
-    const out: string[] = [];
-    for (const ib of hydrated) {
-      const settings = coerceInboundJsonField(ib.settings) as { clients?: { subId?: string }[] };
-      const clients = settings.clients || [];
-      for (const c of clients) {
-        if (c.subId && subSettings.subURI) {
-          out.push(subSettings.subURI + c.subId);
-        }
-      }
-    }
-    openText({
-      title: t('pages.inbounds.exportAllSubsTitle'),
-      content: [...new Set(out)].join('\r\n'),
-      fileName: t('pages.inbounds.exportAllSubsFileName'),
-    });
-  }, [dbInbounds, hydrateInbound, subSettings, openText, t]);
-
   const importInbound = useCallback(() => {
     openPrompt({
       title: t('pages.inbounds.importInbound'),
@@ -635,12 +604,6 @@ export default function InboundsPage() {
         case 'import':
           importInbound();
           break;
-        case 'export':
-          exportAllLinks();
-          break;
-        case 'subs':
-          exportAllSubs();
-          break;
         case 'resetInbounds':
           modal.confirm({
             title: t('pages.inbounds.resetAllTrafficTitle'),
@@ -656,7 +619,7 @@ export default function InboundsPage() {
           messageApi.info(`General action "${key}" — coming in a later 5f subphase`);
       }
     },
-    [modal, importInbound, exportAllLinks, exportAllSubs, refresh, messageApi, t],
+    [modal, importInbound, refresh, messageApi, t],
   );
 
   const onRowAction = useCallback(

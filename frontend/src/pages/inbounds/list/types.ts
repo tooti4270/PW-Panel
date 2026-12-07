@@ -63,7 +63,10 @@ export type RowAction =
   | 'delAllClients'
   | 'clone';
 
-export type GeneralAction = 'import' | 'export' | 'subs' | 'resetInbounds';
+// Toolbar general actions: export/export-subs used to duplicate the row
+// menu's export here — removed (export lives on the row); import and
+// reset-all stay.
+export type GeneralAction = 'import' | 'resetInbounds';
 
 export interface InboundListProps {
   dbInbounds: DBInboundRecord[];

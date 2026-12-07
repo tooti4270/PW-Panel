@@ -18,7 +18,6 @@ import {
   PlusOutlined,
   MenuOutlined,
   MoreOutlined,
-  ExportOutlined,
   ImportOutlined,
   ReloadOutlined,
   InfoCircleOutlined,
@@ -31,6 +30,7 @@ import { HttpUtil } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
 
 import { buildRowActionsMenu } from './RowActions';
+import { InboundDiagnostics } from './InboundDiagnostics';
 import { useInboundColumns } from './useInboundColumns';
 import { buildHostRemarksByInboundId, formatHostRemarksLabel } from './helpers';
 import InboundStatsModal from './InboundStatsModal';
@@ -258,16 +258,6 @@ export default function InboundList({
         icon: <ImportOutlined aria-hidden />,
         label: t('pages.inbounds.importInbound'),
       },
-      { key: 'export', icon: <ExportOutlined aria-hidden />, label: t('pages.inbounds.export') },
-      ...(subEnable
-        ? [
-            {
-              key: 'subs',
-              icon: <ExportOutlined aria-hidden />,
-              label: `${t('pages.inbounds.export')} — ${t('pages.settings.subSettings')}`,
-            },
-          ]
-        : []),
       {
         key: 'resetInbounds',
         icon: <ReloadOutlined aria-hidden />,
@@ -410,6 +400,7 @@ export default function InboundList({
                       <span className="tag-name">
                         <span className="inbound-remark">{record.remark}</span>
                         <HostRemarksSuffix remarks={hostRemarksByInboundId.get(record.id) ?? []} />
+                        <InboundDiagnostics record={record} />
                       </span>
                       <div className="card-actions">
                         <Tooltip title={t('pages.inbounds.inboundInfo')}>
