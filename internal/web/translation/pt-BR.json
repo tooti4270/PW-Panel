@@ -1538,38 +1538,6 @@
       "trustedProxyCidrsDesc": "IPs/CIDRs separados por vírgula que podem definir os cabeçalhos host, proto e IP do cliente encaminhados.",
       "realityScanCandidates": "Candidatos de varredura Reality",
       "realityScanCandidatesDesc": "Lista de alvos host:port (ou CIDRs) separados por vírgula usada como padrão quando Procurar alvos roda com a busca vazia. Personalize com destinos que você usa com frequência.",
-      "ldap": {
-        "enable": "Habilitar sincronização LDAP",
-        "host": "Host LDAP",
-        "port": "Porta LDAP",
-        "useTls": "Usar TLS (LDAPS)",
-        "skipTlsVerify": "Pular verificação de certificado TLS",
-        "skipTlsVerifyDesc": "Inseguro — desativa a validação do certificado do servidor. Use apenas com CAs internos/não confiáveis.",
-        "bindDn": "Bind DN",
-        "passwordConfigured": "Configurada; deixe em branco para manter a senha atual.",
-        "passwordUnconfigured": "Não configurada.",
-        "passwordPlaceholder": "Configurada — digite um novo valor para substituir",
-        "baseDn": "Base DN",
-        "userFilter": "Filtro de usuário",
-        "userAttr": "Atributo de usuário (username/email)",
-        "vlessField": "Atributo flag VLESS",
-        "flagField": "Atributo flag genérico (opcional)",
-        "flagFieldDesc": "Se definido, sobrescreve o flag VLESS — ex. shadowInactive.",
-        "truthyValues": "Valores truthy",
-        "truthyValuesDesc": "Separados por vírgula; padrão: true,1,yes,on",
-        "invertFlag": "Inverter flag",
-        "invertFlagDesc": "Habilite quando o atributo significar «desabilitado» (ex. shadowInactive).",
-        "syncSchedule": "Agendamento da sincronização",
-        "syncScheduleDesc": "String tipo cron, ex. @every 1m",
-        "inboundTags": "Tags de entradas",
-        "inboundTagsDesc": "Entradas nas quais a sincronização LDAP pode auto-criar ou auto-excluir clientes.",
-        "noInbounds": "Nenhuma entrada encontrada. Crie uma em Entradas primeiro.",
-        "autoCreate": "Criar clientes automaticamente",
-        "autoDelete": "Excluir clientes automaticamente",
-        "defaultTotalGb": "Total padrão (GB)",
-        "defaultExpiryDays": "Expiração padrão (dias)",
-        "defaultIpLimit": "Limite de IP padrão"
-      },
       "subFormats": {
         "finalMask": "Final Mask",
         "finalMaskDesc": "Injeta máscaras TCP/UDP do finalmask do Xray e parâmetros QUIC em cada perfil Xray JSON gerado. Requer um aplicativo compatível com assinaturas Xray JSON e um núcleo Xray recente.",
@@ -2044,33 +2012,7 @@
       "subHostSortMode": "Ordem dos nós da assinatura",
       "subHostSortInbound": "Ordem das entradas (padrão)",
       "subHostSortHosts": "Ordem dos hosts",
-      "subHostSortModeDesc": "Segue a ordem da página de hosts entre diferentes entradas. Define a ordem emitida pelo servidor; os aplicativos clientes podem aplicar sua própria ordenação.",
-      "wechatSettings": "Notificações do WeChat",
-      "wechatEnable": "Ativar notificações do WeChat",
-      "wechatEnableDesc": "Envie alertas por um robô de grupo do WeCom ou gateway webhook compatível.",
-      "wechatMode": "Modo de envio",
-      "wechatModeDesc": "Escolha o formato aceito pelo destino.",
-      "wechatModeWecom": "Robô de grupo do WeCom",
-      "wechatModeWebhook": "Gateway webhook personalizado",
-      "wechatPersonalGateway": "O WeChat pessoal exige um gateway compatível. O robô do WeCom envia para grupos do WeCom, não diretamente ao WeChat pessoal.",
-      "wechatWebhookURL": "URL do webhook",
-      "wechatWebhookURLConfigured": "Uma URL está salva. Deixe em branco para mantê-la.",
-      "wechatWebhookURLDesc": "Use um destino HTTPS. A URL pode conter um segredo e o painel não retorna o valor salvo.",
-      "wechatSecretPlaceholder": "Deixe em branco para manter o valor salvo",
-      "wechatToken": "Token Bearer",
-      "wechatTokenConfigured": "Um token está salvo. Deixe em branco para mantê-lo.",
-      "wechatTokenDesc": "Autenticação opcional do gateway. Deixe em branco se não for necessária.",
-      "wechatLanguage": "Idioma das mensagens",
-      "wechatSaveBeforeTest": "Salve as alterações antes de testar. O teste usa a configuração salva.",
-      "wechatTest": "Enviar notificação de teste",
-      "wechatTestSuccess": "Notificação de teste enviada com sucesso",
-      "wechatTestFailed": "Falha ao enviar notificação de teste",
-      "wechatReportEnable": "Relatórios agendados",
-      "wechatReportEnableDesc": "Envie resumos de texto periódicos separados dos alertas. Não anexa bancos de dados ou arquivos de configuração.",
-      "wechatReportTime": "Agendamento do relatório",
-      "wechatReportTimeDesc": "Use uma expressão cron ou uma opção como @daily.",
-      "wechatEvents": "Alertas de eventos",
-      "wechatEventsDesc": "Escolha os eventos que enviam notificações e os limites de alerta."
+      "subHostSortModeDesc": "Segue a ordem da página de hosts entre diferentes entradas. Define a ordem emitida pelo servidor; os aplicativos clientes podem aplicar sua própria ordenação."
     },
     "xray": {
       "importRules": "Importar regras",
@@ -3193,18 +3135,5 @@
     "restartXray": "Reiniciar serviço Xray",
     "restartXraySuccess": "O serviço Xray foi reiniciado com sucesso",
     "settings": "Configurações"
-  },
-  "wechat": {
-    "test": {
-      "title": "Teste de notificação WeChat do PW-Panel",
-      "body": "Esta é uma notificação de teste do PW-Panel. Nenhum arquivo de banco de dados ou configuração está incluído."
-    },
-    "report": {
-      "title": "Relatório de status do PW-Panel",
-      "counts": "Total: {{ .Total }} | Desativados: {{ .Disabled }} | Expirados: {{ .Expired }} | Esgotados: {{ .Depleted }}",
-      "trafficUsed": "Tráfego usado do PW-Panel",
-      "trafficRemaining": "Tráfego restante do PW-Panel",
-      "trafficQuotaUnset": "Cota não configurada"
-    }
   }
 }

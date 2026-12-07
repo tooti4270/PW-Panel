@@ -1538,38 +1538,6 @@
       "trustedProxyCidrsDesc": "允許設定轉發 host、proto 與客戶端 IP 標頭的 IP/CIDR(逗號分隔)。",
       "realityScanCandidates": "Reality 掃描候選清單",
       "realityScanCandidatesDesc": "以逗號分隔的 host:port 目標（或 CIDR），作為「尋找目標」在搜尋框為空時的預設清單。可依常用目標自訂。",
-      "ldap": {
-        "enable": "啟用 LDAP 同步",
-        "host": "LDAP host",
-        "port": "LDAP 連接埠",
-        "useTls": "使用 TLS (LDAPS)",
-        "skipTlsVerify": "略過 TLS 憑證驗證",
-        "skipTlsVerifyDesc": "不安全 — 停用伺服器憑證驗證。僅用於內部/不受信任的 CA。",
-        "bindDn": "Bind DN",
-        "passwordConfigured": "已設定;留空以保留目前密碼。",
-        "passwordUnconfigured": "未設定。",
-        "passwordPlaceholder": "已設定 - 輸入新值以取代",
-        "baseDn": "Base DN",
-        "userFilter": "使用者篩選",
-        "userAttr": "使用者屬性 (username/email)",
-        "vlessField": "VLESS flag 屬性",
-        "flagField": "通用 flag 屬性 (選用)",
-        "flagFieldDesc": "若設定,將覆寫 VLESS flag — 如 shadowInactive。",
-        "truthyValues": "Truthy 值",
-        "truthyValuesDesc": "以逗號分隔;預設: true,1,yes,on",
-        "invertFlag": "反轉 flag",
-        "invertFlagDesc": "當屬性表示已停用時啟用 (如 shadowInactive)。",
-        "syncSchedule": "同步排程",
-        "syncScheduleDesc": "類 cron 字串,如 @every 1m",
-        "inboundTags": "入站標籤",
-        "inboundTagsDesc": "允許 LDAP 同步自動建立或刪除客戶端的入站。",
-        "noInbounds": "未找到入站。請先在「入站」中建立。",
-        "autoCreate": "自動建立客戶端",
-        "autoDelete": "自動刪除客戶端",
-        "defaultTotalGb": "預設總流量 (GB)",
-        "defaultExpiryDays": "預設到期 (天)",
-        "defaultIpLimit": "預設 IP 限制"
-      },
       "subFormats": {
         "finalMask": "Final Mask",
         "finalMaskDesc": "將 Xray finalmask TCP/UDP 遮罩和 QUIC 參數注入每個產生的 Xray JSON 設定。需要支援 Xray JSON 訂閱的用戶端應用程式和較新的 Xray 核心。",
@@ -2044,33 +2012,7 @@
       "subHostSortMode": "訂閱節點排序",
       "subHostSortInbound": "入站順序（預設）",
       "subHostSortHosts": "主機順序",
-      "subHostSortModeDesc": "跨入站使用主機頁面中的排序。此設定決定伺服器輸出順序；用戶端應用程式仍可能自行排序。",
-      "wechatSettings": "微信通知",
-      "wechatEnable": "啟用微信通知",
-      "wechatEnableDesc": "透過企業微信群組機器人或相容的 Webhook 閘道傳送面板警報。",
-      "wechatMode": "傳送方式",
-      "wechatModeDesc": "選擇接收端支援的訊息格式。",
-      "wechatModeWecom": "企業微信群組機器人",
-      "wechatModeWebhook": "自訂 Webhook 閘道",
-      "wechatPersonalGateway": "個人微信需要相容的閘道。企業微信機器人只向企業微信群組傳送訊息，無法直接傳送到個人微信。",
-      "wechatWebhookURL": "Webhook 位址",
-      "wechatWebhookURLConfigured": "已儲存 Webhook 位址，留空可保留原值。",
-      "wechatWebhookURLDesc": "使用 HTTPS 接收位址。位址可能包含金鑰，面板不會傳回已儲存的原值。",
-      "wechatSecretPlaceholder": "留空可保留已儲存的值",
-      "wechatToken": "Bearer 權杖",
-      "wechatTokenConfigured": "已儲存 Bearer 權杖，留空可保留原值。",
-      "wechatTokenDesc": "自訂閘道的選用驗證；接收端不需要時請留空。",
-      "wechatLanguage": "訊息語言",
-      "wechatSaveBeforeTest": "請先儲存修改再測試。測試使用伺服器已儲存的設定。",
-      "wechatTest": "傳送測試通知",
-      "wechatTestSuccess": "測試通知發送成功",
-      "wechatTestFailed": "測試通知發送失敗",
-      "wechatReportEnable": "定時報告",
-      "wechatReportEnableDesc": "獨立於事件警報傳送定期文字摘要，不附加資料庫或設定檔。",
-      "wechatReportTime": "報告時間",
-      "wechatReportTimeDesc": "使用 Cron 運算式或 @daily 等預設。",
-      "wechatEvents": "事件警報",
-      "wechatEventsDesc": "選擇需要傳送微信通知的面板事件，並設定警報門檻。"
+      "subHostSortModeDesc": "跨入站使用主機頁面中的排序。此設定決定伺服器輸出順序；用戶端應用程式仍可能自行排序。"
     },
     "xray": {
       "save": "儲存",
@@ -3193,18 +3135,5 @@
     "restartXray": "重啟 Xray 服務",
     "restartXraySuccess": "Xray 服務已成功重啟",
     "settings": "設定"
-  },
-  "wechat": {
-    "test": {
-      "title": "PW-Panel 微信通知測試",
-      "body": "這是一則來自 PW-Panel 的測試通知，不包含資料庫或設定檔。"
-    },
-    "report": {
-      "title": "PW-Panel 狀態報告",
-      "counts": "總計：{{ .Total }} | 已停用：{{ .Disabled }} | 已到期：{{ .Expired }} | 流量耗盡：{{ .Depleted }}",
-      "trafficUsed": "PW-Panel 已用流量",
-      "trafficRemaining": "PW-Panel 剩餘流量",
-      "trafficQuotaUnset": "未設定額度"
-    }
   }
 }

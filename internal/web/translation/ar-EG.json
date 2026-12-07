@@ -1538,38 +1538,6 @@
       "trustedProxyCidrsDesc": "IPs/CIDRs مفصولة بفواصل يُسمح لها بتعيين ترويسات host، proto و client IP المعاد توجيهها.",
       "realityScanCandidates": "مرشحو فحص Reality",
       "realityScanCandidatesDesc": "قائمة أهداف host:port (أو CIDR) مفصولة بفواصل تُستخدم كقائمة افتراضية عند تشغيل «البحث عن الأهداف» ببحث فارغ. خصّصها للأهداف التي تستخدمها كثيرًا.",
-      "ldap": {
-        "enable": "تفعيل مزامنة LDAP",
-        "host": "مضيف LDAP",
-        "port": "منفذ LDAP",
-        "useTls": "استخدام TLS (LDAPS)",
-        "skipTlsVerify": "تخطي التحقق من شهادة TLS",
-        "skipTlsVerifyDesc": "غير آمن — يعطل التحقق من شهادة الخادم. استخدم فقط مع CA الداخلية/غير الموثوقة.",
-        "bindDn": "Bind DN",
-        "passwordConfigured": "مهيأة؛ اترك فارغاً للاحتفاظ بكلمة المرور الحالية.",
-        "passwordUnconfigured": "غير مهيأة.",
-        "passwordPlaceholder": "مهيأة — أدخل قيمة جديدة لاستبدالها",
-        "baseDn": "Base DN",
-        "userFilter": "مرشح المستخدم",
-        "userAttr": "خاصية المستخدم (username/email)",
-        "vlessField": "خاصية VLESS flag",
-        "flagField": "خاصية flag عامة (اختياري)",
-        "flagFieldDesc": "إذا تم تعيينها، تتجاوز VLESS flag — مثل shadowInactive.",
-        "truthyValues": "قيم Truthy",
-        "truthyValuesDesc": "مفصولة بفواصل؛ الافتراضي: true,1,yes,on",
-        "invertFlag": "عكس flag",
-        "invertFlagDesc": "فعّل عندما تعني الخاصية «معطل» (مثل shadowInactive).",
-        "syncSchedule": "جدول المزامنة",
-        "syncScheduleDesc": "سلسلة شبيهة بـ cron، مثل @every 1m",
-        "inboundTags": "وسوم الواردات",
-        "inboundTagsDesc": "الواردات التي يمكن لمزامنة LDAP إنشاء/حذف العملاء فيها تلقائياً.",
-        "noInbounds": "لم يتم العثور على واردات. أنشئ واحداً في الواردات أولاً.",
-        "autoCreate": "إنشاء عملاء تلقائياً",
-        "autoDelete": "حذف عملاء تلقائياً",
-        "defaultTotalGb": "الإجمالي الافتراضي (GB)",
-        "defaultExpiryDays": "الانتهاء الافتراضي (أيام)",
-        "defaultIpLimit": "حد IP الافتراضي"
-      },
       "subFormats": {
         "finalMask": "Final Mask",
         "finalMaskDesc": "يضيف أقنعة TCP/UDP الخاصة بـ Xray finalmask ومعلمات QUIC إلى كل ملف Xray JSON يتم إنشاؤه. يتطلب تطبيقًا يدعم اشتراكات Xray JSON وإصدارًا حديثًا من نواة Xray.",
@@ -2044,33 +2012,7 @@
       "subHostSortMode": "ترتيب عقد الاشتراك",
       "subHostSortInbound": "ترتيب الاتصالات الواردة (الافتراضي)",
       "subHostSortHosts": "ترتيب المضيفين",
-      "subHostSortModeDesc": "يتبع ترتيب المضيفين صفحة المضيفين عبر جميع الاتصالات الواردة. يحدد هذا ترتيب مخرجات الخادم؛ وقد تطبق تطبيقات العميل ترتيبًا آخر.",
-      "wechatSettings": "إشعارات WeChat",
-      "wechatEnable": "تفعيل إشعارات WeChat",
-      "wechatEnableDesc": "إرسال تنبيهات عبر روبوت مجموعة WeCom أو بوابة webhook متوافقة.",
-      "wechatMode": "طريقة الإرسال",
-      "wechatModeDesc": "اختر تنسيق الرسائل الذي تدعمه الوجهة.",
-      "wechatModeWecom": "روبوت مجموعة WeCom",
-      "wechatModeWebhook": "بوابة webhook مخصصة",
-      "wechatPersonalGateway": "يتطلب WeChat الشخصي بوابة متوافقة. يرسل روبوت WeCom إلى مجموعات WeCom وليس مباشرة إلى WeChat الشخصي.",
-      "wechatWebhookURL": "عنوان webhook",
-      "wechatWebhookURLConfigured": "تم حفظ العنوان. اترك الحقل فارغًا للاحتفاظ به.",
-      "wechatWebhookURLDesc": "استخدم وجهة HTTPS. قد يحتوي العنوان على سر ولا تعيد اللوحة القيمة المحفوظة.",
-      "wechatSecretPlaceholder": "اتركه فارغًا للاحتفاظ بالقيمة المحفوظة",
-      "wechatToken": "رمز Bearer",
-      "wechatTokenConfigured": "تم حفظ الرمز. اترك الحقل فارغًا للاحتفاظ به.",
-      "wechatTokenDesc": "مصادقة اختيارية للبوابة. اتركه فارغًا إذا لم تكن مطلوبة.",
-      "wechatLanguage": "لغة الرسائل",
-      "wechatSaveBeforeTest": "احفظ التغييرات قبل الاختبار. يستخدم الاختبار الإعدادات المحفوظة.",
-      "wechatTest": "إرسال إشعار تجريبي",
-      "wechatTestSuccess": "تم إرسال الإشعار التجريبي بنجاح",
-      "wechatTestFailed": "تعذر إرسال الإشعار التجريبي",
-      "wechatReportEnable": "تقارير مجدولة",
-      "wechatReportEnableDesc": "إرسال ملخصات نصية دورية مستقلة عن التنبيهات. لا تُرفق قواعد البيانات أو ملفات الإعداد.",
-      "wechatReportTime": "جدول التقارير",
-      "wechatReportTimeDesc": "استخدم تعبير cron أو إعدادًا مثل @daily.",
-      "wechatEvents": "تنبيهات الأحداث",
-      "wechatEventsDesc": "اختر الأحداث التي ترسل إشعارات واضبط حدود التنبيه."
+      "subHostSortModeDesc": "يتبع ترتيب المضيفين صفحة المضيفين عبر جميع الاتصالات الواردة. يحدد هذا ترتيب مخرجات الخادم؛ وقد تطبق تطبيقات العميل ترتيبًا آخر."
     },
     "xray": {
       "save": "احفظ",
@@ -3193,18 +3135,5 @@
     "restartXray": "إعادة تشغيل خدمة Xray",
     "restartXraySuccess": "تمت إعادة تشغيل خدمة Xray بنجاح",
     "settings": "الإعدادات"
-  },
-  "wechat": {
-    "test": {
-      "title": "اختبار إشعارات WeChat من PW-Panel",
-      "body": "هذا إشعار تجريبي من PW-Panel. لا يتضمن أي ملفات لقاعدة البيانات أو الإعدادات."
-    },
-    "report": {
-      "title": "تقرير حالة PW-Panel",
-      "counts": "الإجمالي: {{ .Total }} | معطل: {{ .Disabled }} | منتهي الصلاحية: {{ .Expired }} | مستنفد: {{ .Depleted }}",
-      "trafficUsed": "حركة البيانات المستخدمة في PW-Panel",
-      "trafficRemaining": "حركة البيانات المتبقية في PW-Panel",
-      "trafficQuotaUnset": "لم يتم إعداد الحصة"
-    }
   }
 }

@@ -1538,38 +1538,6 @@
       "trustedProxyCidrsDesc": "IPs/CIDRs cách nhau bằng dấu phẩy được phép đặt header host, proto và IP client chuyển tiếp.",
       "realityScanCandidates": "Danh sách ứng viên quét Reality",
       "realityScanCandidatesDesc": "Danh sách host:port (hoặc CIDR) cách nhau bằng dấu phẩy dùng làm mặc định khi Tìm mục tiêu chạy với ô tìm kiếm trống. Tuỳ chỉnh theo các đích bạn dùng thường xuyên.",
-      "ldap": {
-        "enable": "Bật đồng bộ LDAP",
-        "host": "LDAP host",
-        "port": "Cổng LDAP",
-        "useTls": "Dùng TLS (LDAPS)",
-        "skipTlsVerify": "Bỏ qua xác minh chứng chỉ TLS",
-        "skipTlsVerifyDesc": "Không an toàn — tắt xác thực chứng chỉ máy chủ. Chỉ dùng với CA nội bộ/không đáng tin.",
-        "bindDn": "Bind DN",
-        "passwordConfigured": "Đã cấu hình; để trống để giữ mật khẩu hiện tại.",
-        "passwordUnconfigured": "Chưa cấu hình.",
-        "passwordPlaceholder": "Đã cấu hình — nhập giá trị mới để thay thế",
-        "baseDn": "Base DN",
-        "userFilter": "Bộ lọc user",
-        "userAttr": "Thuộc tính user (username/email)",
-        "vlessField": "Thuộc tính flag VLESS",
-        "flagField": "Thuộc tính flag chung (tùy chọn)",
-        "flagFieldDesc": "Nếu đặt, sẽ ghi đè VLESS flag — ví dụ shadowInactive.",
-        "truthyValues": "Giá trị truthy",
-        "truthyValuesDesc": "Cách nhau bằng dấu phẩy; mặc định: true,1,yes,on",
-        "invertFlag": "Đảo flag",
-        "invertFlagDesc": "Bật khi thuộc tính có nghĩa «đã tắt» (ví dụ shadowInactive).",
-        "syncSchedule": "Lịch đồng bộ",
-        "syncScheduleDesc": "Chuỗi kiểu cron, ví dụ @every 1m",
-        "inboundTags": "Tag inbound",
-        "inboundTagsDesc": "Các inbound mà đồng bộ LDAP có thể tự tạo hoặc tự xóa client.",
-        "noInbounds": "Không tìm thấy inbound. Hãy tạo một inbound trong mục Inbound trước.",
-        "autoCreate": "Tự động tạo client",
-        "autoDelete": "Tự động xóa client",
-        "defaultTotalGb": "Tổng mặc định (GB)",
-        "defaultExpiryDays": "Hết hạn mặc định (ngày)",
-        "defaultIpLimit": "Giới hạn IP mặc định"
-      },
       "subFormats": {
         "finalMask": "Final Mask",
         "finalMaskDesc": "Thêm mask TCP/UDP của Xray finalmask và tham số QUIC vào mỗi hồ sơ Xray JSON được tạo. Yêu cầu ứng dụng hỗ trợ đăng ký Xray JSON và lõi Xray mới.",
@@ -2044,33 +2012,7 @@
       "subHostSortMode": "Thứ tự nút đăng ký",
       "subHostSortInbound": "Thứ tự kết nối vào (mặc định)",
       "subHostSortHosts": "Thứ tự máy chủ",
-      "subHostSortModeDesc": "Theo thứ tự trên trang Máy chủ giữa các kết nối vào. Thiết lập này quyết định thứ tự do máy chủ xuất ra; ứng dụng khách có thể tự sắp xếp lại.",
-      "wechatSettings": "Thông báo WeChat",
-      "wechatEnable": "Bật thông báo WeChat",
-      "wechatEnableDesc": "Gửi cảnh báo qua robot nhóm WeCom hoặc cổng webhook tương thích.",
-      "wechatMode": "Phương thức gửi",
-      "wechatModeDesc": "Chọn định dạng tin nhắn mà đích hỗ trợ.",
-      "wechatModeWecom": "Robot nhóm WeCom",
-      "wechatModeWebhook": "Cổng webhook tùy chỉnh",
-      "wechatPersonalGateway": "WeChat cá nhân cần cổng tương thích. Robot WeCom gửi tới nhóm WeCom, không gửi trực tiếp tới WeChat cá nhân.",
-      "wechatWebhookURL": "URL webhook",
-      "wechatWebhookURLConfigured": "URL đã được lưu. Để trống để giữ giá trị cũ.",
-      "wechatWebhookURLDesc": "Dùng địa chỉ HTTPS. URL có thể chứa bí mật và bảng điều khiển không trả lại giá trị đã lưu.",
-      "wechatSecretPlaceholder": "Để trống để giữ giá trị đã lưu",
-      "wechatToken": "Mã Bearer",
-      "wechatTokenConfigured": "Mã đã được lưu. Để trống để giữ lại.",
-      "wechatTokenDesc": "Xác thực tùy chọn cho cổng. Để trống nếu không cần.",
-      "wechatLanguage": "Ngôn ngữ tin nhắn",
-      "wechatSaveBeforeTest": "Lưu thay đổi trước khi thử. Phép thử dùng cấu hình đã lưu.",
-      "wechatTest": "Gửi thông báo thử",
-      "wechatTestSuccess": "Đã gửi thông báo thử nghiệm",
-      "wechatTestFailed": "Không thể gửi thông báo thử nghiệm",
-      "wechatReportEnable": "Báo cáo định kỳ",
-      "wechatReportEnableDesc": "Gửi tóm tắt văn bản định kỳ độc lập với cảnh báo. Không đính kèm cơ sở dữ liệu hay tệp cấu hình.",
-      "wechatReportTime": "Lịch báo cáo",
-      "wechatReportTimeDesc": "Dùng biểu thức cron hoặc giá trị như @daily.",
-      "wechatEvents": "Cảnh báo sự kiện",
-      "wechatEventsDesc": "Chọn sự kiện gửi thông báo và đặt ngưỡng cảnh báo."
+      "subHostSortModeDesc": "Theo thứ tự trên trang Máy chủ giữa các kết nối vào. Thiết lập này quyết định thứ tự do máy chủ xuất ra; ứng dụng khách có thể tự sắp xếp lại."
     },
     "xray": {
       "importRules": "Nhập quy tắc",
@@ -3193,18 +3135,5 @@
     "restartXray": "Khởi động lại dịch vụ Xray",
     "restartXraySuccess": "Dịch vụ Xray đã được khởi động lại thành công",
     "settings": "Cài đặt"
-  },
-  "wechat": {
-    "test": {
-      "title": "Kiểm tra thông báo WeChat của PW-Panel",
-      "body": "Đây là thông báo thử nghiệm từ PW-Panel. Không bao gồm tệp cơ sở dữ liệu hoặc cấu hình."
-    },
-    "report": {
-      "title": "Báo cáo trạng thái PW-Panel",
-      "counts": "Tổng: {{ .Total }} | Đã tắt: {{ .Disabled }} | Hết hạn: {{ .Expired }} | Hết lưu lượng: {{ .Depleted }}",
-      "trafficUsed": "Lưu lượng PW-Panel đã dùng",
-      "trafficRemaining": "Lưu lượng PW-Panel còn lại",
-      "trafficQuotaUnset": "Chưa đặt hạn mức"
-    }
   }
 }

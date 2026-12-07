@@ -1538,38 +1538,6 @@
       "trustedProxyCidrsDesc": "IP/CIDR через запятую, которым разрешено устанавливать заголовки forwarded host, proto и client IP.",
       "realityScanCandidates": "Кандидаты сканирования Reality",
       "realityScanCandidatesDesc": "Список host:port (или CIDR) через запятую — используется по умолчанию в «Найти цели», если поиск пуст. Настройте под часто используемые цели.",
-      "ldap": {
-        "enable": "Включить LDAP-синхронизацию",
-        "host": "LDAP-хост",
-        "port": "Порт LDAP",
-        "useTls": "Использовать TLS (LDAPS)",
-        "skipTlsVerify": "Пропустить проверку сертификата TLS",
-        "skipTlsVerifyDesc": "Небезопасно — отключает проверку сертификата сервера. Используйте только с внутренними/недоверенными CA.",
-        "bindDn": "Bind DN",
-        "passwordConfigured": "Настроено; оставьте пустым, чтобы сохранить текущий пароль.",
-        "passwordUnconfigured": "Не настроено.",
-        "passwordPlaceholder": "Настроено — введите новое значение для замены",
-        "baseDn": "Base DN",
-        "userFilter": "Фильтр пользователя",
-        "userAttr": "Атрибут пользователя (username/email)",
-        "vlessField": "Атрибут VLESS-флага",
-        "flagField": "Общий атрибут флага (опц.)",
-        "flagFieldDesc": "Если задано, переопределяет флаг VLESS — напр. shadowInactive.",
-        "truthyValues": "Truthy-значения",
-        "truthyValuesDesc": "Через запятую; по умолчанию: true,1,yes,on",
-        "invertFlag": "Инвертировать флаг",
-        "invertFlagDesc": "Включите, когда атрибут означает «отключено» (напр. shadowInactive).",
-        "syncSchedule": "Расписание синхронизации",
-        "syncScheduleDesc": "Строка типа cron, напр. @every 1m",
-        "inboundTags": "Теги входящих",
-        "inboundTagsDesc": "Входящие, на которых LDAP-синхронизация может авто-создавать или авто-удалять клиентов.",
-        "noInbounds": "Входящие не найдены. Сначала создайте входящий.",
-        "autoCreate": "Авто-создание клиентов",
-        "autoDelete": "Авто-удаление клиентов",
-        "defaultTotalGb": "Объём по умолчанию (ГБ)",
-        "defaultExpiryDays": "Срок по умолчанию (дни)",
-        "defaultIpLimit": "Лимит IP по умолчанию"
-      },
       "subFormats": {
         "finalMask": "Final Mask",
         "finalMaskDesc": "Добавляет TCP/UDP-маски finalmask Xray и параметры QUIC в каждый созданный профиль Xray JSON. Требуется приложение с поддержкой подписок Xray JSON и свежая версия ядра Xray.",
@@ -2044,33 +2012,7 @@
       "subHostSortMode": "Порядок узлов подписки",
       "subHostSortInbound": "Порядок входящих подключений (по умолчанию)",
       "subHostSortHosts": "Порядок хостов",
-      "subHostSortModeDesc": "Используется порядок со страницы хостов для всех входящих подключений. Настройка задаёт порядок выдачи сервером; клиентские приложения могут сортировать узлы самостоятельно.",
-      "wechatSettings": "Уведомления WeChat",
-      "wechatEnable": "Включить уведомления WeChat",
-      "wechatEnableDesc": "Отправка оповещений через бота группы WeCom или совместимый webhook-шлюз.",
-      "wechatMode": "Способ доставки",
-      "wechatModeDesc": "Выберите формат сообщений, поддерживаемый получателем.",
-      "wechatModeWecom": "Бот группы WeCom",
-      "wechatModeWebhook": "Собственный webhook-шлюз",
-      "wechatPersonalGateway": "Для личного WeChat нужен совместимый шлюз. Бот WeCom отправляет сообщения в группы WeCom, а не напрямую в личный WeChat.",
-      "wechatWebhookURL": "URL webhook",
-      "wechatWebhookURLConfigured": "URL сохранён. Оставьте поле пустым, чтобы сохранить его.",
-      "wechatWebhookURLDesc": "Используйте адрес HTTPS. URL может содержать секрет; сохранённое значение не возвращается панелью.",
-      "wechatSecretPlaceholder": "Оставьте пустым, чтобы сохранить значение",
-      "wechatToken": "Токен Bearer",
-      "wechatTokenConfigured": "Токен сохранён. Оставьте поле пустым, чтобы сохранить его.",
-      "wechatTokenDesc": "Необязательная авторизация шлюза. Оставьте пустым, если она не нужна.",
-      "wechatLanguage": "Язык сообщений",
-      "wechatSaveBeforeTest": "Сохраните изменения перед проверкой. Проверка использует сохранённую конфигурацию.",
-      "wechatTest": "Отправить тестовое уведомление",
-      "wechatTestSuccess": "Тестовое уведомление успешно отправлено",
-      "wechatTestFailed": "Не удалось отправить тестовое уведомление",
-      "wechatReportEnable": "Отчёты по расписанию",
-      "wechatReportEnableDesc": "Периодические текстовые сводки независимо от оповещений. Базы данных и файлы конфигурации не прикрепляются.",
-      "wechatReportTime": "Расписание отчётов",
-      "wechatReportTimeDesc": "Используйте выражение cron или шаблон, например @daily.",
-      "wechatEvents": "Оповещения о событиях",
-      "wechatEventsDesc": "Выберите события для уведомлений и пороговые значения."
+      "subHostSortModeDesc": "Используется порядок со страницы хостов для всех входящих подключений. Настройка задаёт порядок выдачи сервером; клиентские приложения могут сортировать узлы самостоятельно."
     },
     "xray": {
       "importRules": "Импорт правил",
@@ -3193,18 +3135,5 @@
     "restartXray": "Перезапустить службу Xray",
     "restartXraySuccess": "Служба Xray успешно перезапущена",
     "settings": "Настройки"
-  },
-  "wechat": {
-    "test": {
-      "title": "Тест уведомлений WeChat от PW-Panel",
-      "body": "Это тестовое уведомление от PW-Panel. Файлы базы данных и конфигурации не прилагаются."
-    },
-    "report": {
-      "title": "Отчёт о состоянии PW-Panel",
-      "counts": "Всего: {{ .Total }} | Отключено: {{ .Disabled }} | Истекло: {{ .Expired }} | Исчерпано: {{ .Depleted }}",
-      "trafficUsed": "Использованный трафик PW-Panel",
-      "trafficRemaining": "Оставшийся трафик PW-Panel",
-      "trafficQuotaUnset": "Лимит не задан"
-    }
   }
 }
