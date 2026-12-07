@@ -38,6 +38,10 @@ interface OverviewActionBarProps {
   onOpenXrayMetrics: () => void;
   onOpenPanelUpdate: () => void;
   onOpenVersionSwitch: () => void;
+  // When the page header already renders the Xray status badge (Rebecca-style
+  // overview header), the bar drops its own pill and keeps only a plain
+  // Xray-version button so the version-switch action is not lost.
+  hideStatePill?: boolean;
 }
 
 interface BarAction {
@@ -75,6 +79,7 @@ export default function OverviewActionBar({
   onOpenXrayMetrics,
   onOpenPanelUpdate,
   onOpenVersionSwitch,
+  hideStatePill = false,
 }: OverviewActionBarProps) {
   const { t } = useTranslation();
   const [modal, modalContextHolder] = Modal.useModal();
@@ -184,7 +189,15 @@ export default function OverviewActionBar({
   return (
     <div className="ov-bar">
       {modalContextHolder}
-      {status.xray.errorMsg ? (
+      {hideStatePill ? (
+        hasVersion ? (
+          <Tooltip title={t('pages.index.xraySwitch')}>
+            <button type="button" className="ov-panel-version ov-mono" onClick={onOpenVersionSwitch}>
+              {`Xray v${status.xray.version}`}
+            </button>
+          </Tooltip>
+        ) : null
+      ) : status.xray.errorMsg ? (
         <Tooltip title={<span className="ov-error-detail">{status.xray.errorMsg}</span>}>
           {statePill}
         </Tooltip>
@@ -192,7 +205,7 @@ export default function OverviewActionBar({
         statePill
       )}
 
-      {status.xray.state === 'running' && status.xray.errorMsg ? (
+      {!hideStatePill && status.xray.state === 'running' && status.xray.errorMsg ? (
         <Tooltip title={<span className="ov-error-detail">{status.xray.errorMsg}</span>}>
           <Tag color="error">{t('pages.index.xrayStatusError')}</Tag>
         </Tooltip>

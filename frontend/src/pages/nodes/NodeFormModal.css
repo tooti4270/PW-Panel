@@ -20,3 +20,15 @@
 .test-result {
   width: 100%;
 }
+
+.node-form-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 4px 0 12px;
+}
+
+.node-form-section-title:not(:first-child) {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+}

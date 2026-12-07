@@ -1,0 +1,244 @@
+/* Rebecca-style management pages (Admins / Resellers): page header, fused
+   summary band, table card with search toolbar, sectioned dialogs.
+   Layout mirrors Rebecca's dashboard-next admins arrangement; PW tokens only. */
+
+.mgmt-page {
+  min-height: 100vh;
+}
+
+.mgmt-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.mgmt-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.mgmt-head-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mgmt-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.mgmt-subtitle {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ant-color-text-secondary);
+}
+
+.mgmt-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mgmt-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  overflow: hidden;
+}
+
+.mgmt-summary-cell {
+  padding: 12px 16px;
+  min-width: 0;
+}
+
+.mgmt-summary-cell + .mgmt-summary-cell {
+  border-inline-start: 1px solid var(--ant-color-border-secondary);
+}
+
+.mgmt-summary-label {
+  font-size: 0.72rem;
+  font-weight: 550;
+  color: var(--ant-color-text-secondary);
+}
+
+.mgmt-summary-value {
+  margin-top: 4px;
+  font-size: 1.45rem;
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.mgmt-summary-hint {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  color: var(--ant-color-text-tertiary);
+}
+
+.mgmt-card {
+  overflow: hidden;
+}
+
+.mgmt-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+  flex-wrap: wrap;
+}
+
+.mgmt-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.mgmt-toolbar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  margin-inline-end: 4px;
+}
+
+.mgmt-search {
+  width: 240px;
+  max-width: 100%;
+}
+
+.mgmt-showing {
+  font-size: 0.78rem;
+  color: var(--ant-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mgmt-user-cell {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.mgmt-user-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mgmt-user-sub {
+  font-size: 0.75rem;
+  color: var(--ant-color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dialog chrome (legacy Rebecca AdminDialog / NodeFormModal arrangement):
+   icon tile + title/subtitle header, sectioned boxes, footer actions. */
+.mgmt-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mgmt-dialog-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--ant-color-primary);
+  color: var(--ant-color-white, #fff);
+  font-size: 15px;
+  flex: none;
+}
+
+.mgmt-dialog-titles {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.mgmt-dialog-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.mgmt-dialog-subtitle {
+  font-size: 0.75rem;
+  color: var(--ant-color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mgmt-section {
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+  background: var(--ant-color-fill-quaternary);
+}
+
+.mgmt-section-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.mgmt-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+
+.mgmt-form-grid .ant-form-item {
+  margin-bottom: 14px;
+}
+
+@media (max-width: 900px) {
+  .mgmt-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .mgmt-summary-cell:nth-child(odd) {
+    border-inline-start: none;
+  }
+
+  .mgmt-summary-cell:nth-child(n + 3) {
+    border-top: 1px solid var(--ant-color-border-secondary);
+  }
+}
+
+@media (max-width: 560px) {
+  .mgmt-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .mgmt-summary-cell + .mgmt-summary-cell {
+    border-inline-start: none;
+    border-top: 1px solid var(--ant-color-border-secondary);
+  }
+
+  .mgmt-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mgmt-search {
+    width: 100%;
+  }
+}

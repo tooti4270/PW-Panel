@@ -3,16 +3,19 @@ import { useTranslation } from 'react-i18next';
 import {
   Alert,
   Button,
+  Checkbox,
   Col,
   Form,
   Input,
   InputNumber,
   Modal,
   Row,
+  Segmented,
   Select,
   Switch,
   message,
 } from 'antd';
+import { CloudServerOutlined } from '@ant-design/icons';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { selectTagRender } from '@/components/form';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
@@ -21,6 +24,8 @@ import type { Msg } from '@/utils';
 import { NodeFormSchema, type NodeFormValues, type ProbeResult } from '@/schemas/node';
 import { FormField, rhfZodValidate } from '@/components/form/rhf';
 import { useOutboundTagGroups } from '@/api/queries/useOutboundTags';
+import NodeBundleDialog from './NodeBundleDialog';
+import '../management.css';
 import './NodeFormModal.css';
 
 type Mode = 'add' | 'edit';
@@ -90,6 +95,7 @@ export default function NodeFormModal({
   const [fetchingPin, setFetchingPin] = useState(false);
   const [fetchingInbounds, setFetchingInbounds] = useState(false);
   const [inboundOptions, setInboundOptions] = useState<RemoteInboundOption[]>([]);
+  const [bundle, setBundle] = useState<{ name: string; text: string } | null>(null);
   const [testResult, setTestResult] = useState<ProbeResult | null>(null);
   const scheme = useWatch({ control: methods.control, name: 'scheme' }) ?? 'https';
   const tlsVerifyMode = useWatch({ control: methods.control, name: 'tlsVerifyMode' }) ?? 'verify';
@@ -148,9 +154,20 @@ export default function NodeFormModal({
     setTestResult(null);
   }
 
-  const title = useMemo(
-    () => (mode === 'edit' ? t('pages.nodes.editNode') : t('pages.nodes.addNode')),
-    [mode, t],
+  const title = (
+    <span className="mgmt-dialog-header">
+      <span className="mgmt-dialog-icon">
+        <CloudServerOutlined aria-hidden />
+      </span>
+      <span className="mgmt-dialog-titles">
+        <span className="mgmt-dialog-title">
+          {mode === 'edit' ? t('pages.nodes.editNode') : t('pages.nodes.addNode')}
+        </span>
+        {mode === 'edit' && node?.name ? (
+          <span className="mgmt-dialog-subtitle">{node.name}</span>
+        ) : null}
+      </span>
+    </span>
   );
 
   const editingWithToken = mode === 'edit' && Boolean(node?.hasApiToken);
@@ -290,6 +307,28 @@ export default function NodeFormModal({
       setTestResult(probe);
       const msg = await save(payload);
       if (msg?.success) {
+        if (mode === 'add') {
+          // Rebecca's ceremony: creating a node ends with a bundle dialog.
+          // PW generates no certificate, so the bundle is the non-secret
+          // connection summary; the token is never included.
+          const lines = [
+            `name: ${payload.name ?? ''}`,
+            `kind: ${payload.kind ?? 'panel'}`,
+            `address: ${payload.address ?? ''}`,
+            `port: ${payload.port ?? ''}`,
+          ];
+          if (payload.kind === 'agent') {
+            if (payload.certFingerprint) lines.push(`certFingerprint: ${payload.certFingerprint}`);
+            if (payload.multiplier) lines.push(`multiplier: ${payload.multiplier}`);
+            if (payload.dataLimit) lines.push(`dataLimit: ${payload.dataLimit}`);
+          } else {
+            lines.push(`scheme: ${payload.scheme ?? 'https'}`);
+            lines.push(`basePath: ${payload.basePath ?? '/'}`);
+            lines.push(`tlsVerifyMode: ${payload.tlsVerifyMode ?? 'verify'}`);
+            if (payload.pinnedCertSha256) lines.push(`pinnedCertSha256: ${payload.pinnedCertSha256}`);
+          }
+          setBundle({ name: payload.name ?? '', text: `${lines.join('\n')}\n` });
+        }
         onOpenChange(false);
       }
     } finally {
@@ -317,6 +356,7 @@ export default function NodeFormModal({
       >
         <FormProvider {...methods}>
           <Form layout="vertical">
+            <div className="node-form-section-title">{t('pages.nodes.form.connection')}</div>
             <Row gutter={16}>
               <Col xs={24} md={12}>
                 <FormField
@@ -335,13 +375,22 @@ export default function NodeFormModal({
             </Row>
 
             <FormField label={t('pages.nodes.kind')} name="kind">
-              <Select
+              <Segmented
+                block
                 options={[
                   { value: 'panel', label: t('pages.nodes.kindPanel') },
                   { value: 'agent', label: t('pages.nodes.kindAgent') },
                 ]}
               />
             </FormField>
+
+            {mode === 'add' && (
+              <div style={{ marginBottom: 16 }}>
+                <Checkbox checked disabled>
+                  {t('pages.nodes.form.summaryAfterCreate')}
+                </Checkbox>
+              </div>
+            )}
 
             {kind === 'agent' ? (
               <Row gutter={16}>
@@ -399,6 +448,7 @@ export default function NodeFormModal({
             </Row>
 
             )}
+            <div className="node-form-section-title">{t('pages.nodes.form.access')}</div>
             <Row gutter={16}>
               <Col xs={24} md={12}>
                 <FormField label={t('pages.nodes.basePath')} name="basePath">
@@ -493,6 +543,7 @@ export default function NodeFormModal({
 
             {kind === 'agent' && (
               <>
+                <div className="node-form-section-title">{t('pages.nodes.form.agent')}</div>
                 <FormField
                   label={t('pages.nodes.certFingerprint')}
                   name="certFingerprint"
@@ -524,6 +575,7 @@ export default function NodeFormModal({
                     </FormField>
                   </Col>
                 </Row>
+                <div className="node-form-section-title">{t('pages.nodes.form.proxy')}</div>
                 <FormField
                   label={t('pages.nodes.proxyEnabled')}
                   name="proxyEnabled"
@@ -666,6 +718,12 @@ export default function NodeFormModal({
           </Form>
         </FormProvider>
       </Modal>
+      <NodeBundleDialog
+        open={!!bundle}
+        name={bundle?.name ?? ''}
+        text={bundle?.text ?? ''}
+        onClose={() => setBundle(null)}
+      />
     </>
   );
 }

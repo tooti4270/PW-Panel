@@ -12,18 +12,11 @@ import {
   Layout,
   Modal,
   Result,
-  Row,
   Spin,
-  Statistic,
   Typography,
   message,
 } from 'antd';
-import {
-  CheckCircleOutlined,
-  CloseCircleOutlined,
-  CloudServerOutlined,
-  ThunderboltOutlined,
-} from '@ant-design/icons';
+import { ReloadOutlined } from '@ant-design/icons';
 
 import { useTheme } from '@/hooks/useTheme';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -34,7 +27,8 @@ import AppSidebar from '@/layouts/AppSidebar';
 import NodeList from './NodeList';
 import NodeFormModal from './NodeFormModal';
 import { setMessageInstance } from '@/utils/messageBus';
-import { HttpUtil } from '@/utils';
+import { HttpUtil, SizeFormatter } from '@/utils';
+import '../management.css';
 import type { PanelUpdateInfo } from '../index/PanelUpdateModal';
 
 // Confirm-dialog body that lets the operator pick the stable or dev channel for
@@ -323,6 +317,13 @@ export default function NodesPage() {
     });
   }, [modal, t, nodes, selectedIds, runUpdate, messageApi]);
 
+  const connectedPct = totals.total > 0 ? Math.round((totals.online / totals.total) * 100) : 0;
+  const bandwidth = nodes.reduce(
+    (sum, n) => sum + (n.status === 'online' ? (n.netUp || 0) + (n.netDown || 0) : 0),
+    0,
+  );
+  const usedTraffic = nodes.reduce((sum, n) => sum + (n.usedTraffic || 0), 0);
+
   const pageClass = useMemo(() => {
     const classes = ['nodes-page'];
     if (isDark) classes.push('is-dark');
@@ -360,51 +361,52 @@ export default function NodesPage() {
                   }
                 />
               ) : (
-                <Row gutter={[isMobile ? 8 : 16, isMobile ? 8 : 12]}>
-                  <Col span={24}>
-                    <Card size="small" hoverable className="summary-card">
-                      <Row gutter={[16, isMobile ? 16 : 12]}>
-                        <Col xs={12} sm={12} md={6}>
-                          <Statistic
-                            title={t('pages.nodes.totalNodes')}
-                            value={String(totals.total)}
-                            prefix={<CloudServerOutlined aria-hidden />}
-                          />
-                        </Col>
-                        <Col xs={12} sm={12} md={6}>
-                          <Statistic
-                            title={t('pages.nodes.onlineNodes')}
-                            value={String(totals.online)}
-                            prefix={
-                              <CheckCircleOutlined
-                                aria-hidden
-                                style={{ color: 'var(--ant-color-success)' }}
-                              />
-                            }
-                          />
-                        </Col>
-                        <Col xs={12} sm={12} md={6}>
-                          <Statistic
-                            title={t('pages.nodes.offlineNodes')}
-                            value={String(totals.offline)}
-                            prefix={
-                              <CloseCircleOutlined
-                                aria-hidden
-                                style={{ color: 'var(--ant-color-error)' }}
-                              />
-                            }
-                          />
-                        </Col>
-                        <Col xs={12} sm={12} md={6}>
-                          <Statistic
-                            title={t('pages.nodes.avgLatency')}
-                            value={totals.avgLatency > 0 ? `${totals.avgLatency} ms` : '-'}
-                            prefix={<ThunderboltOutlined aria-hidden />}
-                          />
-                        </Col>
-                      </Row>
-                    </Card>
-                  </Col>
+                <div className="mgmt-stack">
+                  <div className="mgmt-head">
+                    <div className="mgmt-head-text">
+                      <h1 className="mgmt-title">{t('menu.nodes')}</h1>
+                    </div>
+                    <div className="mgmt-head-actions">
+                      <Button
+                        icon={<ReloadOutlined aria-hidden />}
+                        loading={loading}
+                        onClick={() => refetch()}
+                      >
+                        {t('refresh')}
+                      </Button>
+                    </div>
+                  </div>
+
+                  <Card size="small" styles={{ body: { padding: 0 } }}>
+                    <div className="mgmt-summary">
+                      <div className="mgmt-summary-cell">
+                        <div className="mgmt-summary-label">{t('pages.nodes.onlineNodes')}</div>
+                        <div className="mgmt-summary-value">{totals.online.toLocaleString()}</div>
+                        <div className="mgmt-summary-hint">{connectedPct}%</div>
+                      </div>
+                      <div className="mgmt-summary-cell">
+                        <div className="mgmt-summary-label">
+                          {t('pages.nodes.summaryBandwidth')}
+                        </div>
+                        <div className="mgmt-summary-value">
+                          {SizeFormatter.speedFormat(bandwidth)}
+                        </div>
+                      </div>
+                      <div className="mgmt-summary-cell">
+                        <div className="mgmt-summary-label">{t('pages.nodes.summaryTraffic')}</div>
+                        <div className="mgmt-summary-value">
+                          {SizeFormatter.sizeFormat(usedTraffic)}
+                        </div>
+                      </div>
+                      <div className="mgmt-summary-cell">
+                        <div className="mgmt-summary-label">{t('pages.nodes.totalNodes')}</div>
+                        <div className="mgmt-summary-value">{totals.total.toLocaleString()}</div>
+                        <div className="mgmt-summary-hint">
+                          {totals.offline.toLocaleString()} {t('pages.nodes.offlineNodes')}
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
 
                   <Col span={24}>
                     <NodeList
@@ -427,7 +429,7 @@ export default function NodesPage() {
                       restartingIds={restartingIds}
                     />
                   </Col>
-                </Row>
+                </div>
               )}
             </Spin>
           </Layout.Content>

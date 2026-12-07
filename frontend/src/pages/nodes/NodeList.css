@@ -158,3 +158,39 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+/* Rebecca-mirror node rows: meter bars + quiet sublines under each value. */
+.node-meter {
+  display: block;
+  height: 6px;
+  width: 84px;
+  border-radius: 999px;
+  background: var(--ant-color-fill-tertiary);
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.node-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.node-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--ant-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+.node-main {
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

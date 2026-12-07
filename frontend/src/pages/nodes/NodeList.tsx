@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Card, Dropdown, Modal, Space, Switch, Table, Tag, Tooltip } from 'antd';
+import { Badge, Button, Card, Dropdown, Input, Modal, Space, Switch, Table, Tag, Tooltip } from 'antd';
+import type { MenuProps } from 'antd';
 import type { BadgeProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -14,6 +15,7 @@ import {
   EyeOutlined,
   InfoCircleOutlined,
   MoreOutlined,
+  SearchOutlined,
   PlusOutlined,
   ReloadOutlined,
   RightOutlined,
@@ -27,6 +29,7 @@ import NodeNetworkSpeed from './NodeNetworkSpeed';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
 import { isPanelUpdateAvailable } from '@/lib/panel-version';
 import { activateOnKey } from '@/utils/a11y';
+import { ClipboardManager, SizeFormatter } from '@/utils';
 import './NodeList.css';
 
 interface NodeListProps {
@@ -232,6 +235,7 @@ export default function NodeList({
   const relativeTime = useRelativeTime();
 
   const [showAddress, setShowAddress] = useState(false);
+  const [query, setQuery] = useState('');
   const [statsNodeId, setStatsNodeId] = useState<number | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
 
@@ -288,8 +292,12 @@ export default function NodeList({
     for (const n of nodes) {
       if (n.transitive && !added.has(`t-${n.guid || ''}`)) push(n);
     }
-    return ordered;
-  }, [nodes]);
+    const q = query.trim().toLowerCase();
+    if (!q) return ordered;
+    return ordered.filter((r) =>
+      `${r.name || ''} ${r.url} ${r.remark || ''} ${r.tags || ''}`.toLowerCase().includes(q),
+    );
+  }, [nodes, query]);
 
   const statsNode =
     statsNodeId === null
@@ -308,94 +316,6 @@ export default function NodeList({
   const columns = useMemo<ColumnsType<NodeRow>>(
     () => [
       {
-        title: t('pages.nodes.actions'),
-        align: 'center',
-        width: 190,
-        render: (_value, record) =>
-          record.transitive ? (
-            <Tooltip
-              title={t('pages.nodes.subNodeTip', {
-                parent: record.parentGuid ? nameByGuid.get(record.parentGuid) || '-' : '-',
-              })}
-            >
-              <Tag icon={<ApartmentOutlined aria-hidden />} style={{ margin: 0 }}>
-                {t('pages.nodes.subNode')}
-              </Tag>
-            </Tooltip>
-          ) : (
-            <Space>
-              <Tooltip title={t('pages.nodes.probe')}>
-                <Button
-                  type="text"
-                  size="small"
-                  style={{ fontSize: 16 }}
-                  icon={<ThunderboltOutlined aria-hidden />}
-                  aria-label={t('pages.nodes.probe')}
-                  onClick={() => onProbe(record)}
-                />
-              </Tooltip>
-              {isUpdateEligible(record) && (
-                <Tooltip title={t('pages.nodes.updatePanel')}>
-                  <Button
-                    type="text"
-                    size="small"
-                    style={{ fontSize: 16 }}
-                    icon={<CloudDownloadOutlined aria-hidden />}
-                    aria-label={t('pages.nodes.updatePanel')}
-                    onClick={() => onUpdateNode(record)}
-                  />
-                </Tooltip>
-              )}
-              <Tooltip title={t('edit')}>
-                <Button
-                  type="text"
-                  size="small"
-                  style={{ fontSize: 16 }}
-                  icon={<EditOutlined aria-hidden />}
-                  aria-label={t('edit')}
-                  onClick={() => onEdit(record)}
-                />
-              </Tooltip>
-              <Dropdown trigger={['click']} menu={{ items: restartItems(record) }}>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<MoreOutlined aria-hidden />}
-                  aria-label={t('more')}
-                />
-              </Dropdown>
-              <Tooltip title={t('delete')}>
-                <Button
-                  type="text"
-                  size="small"
-                  danger
-                  style={{ fontSize: 16 }}
-                  icon={<DeleteOutlined aria-hidden />}
-                  aria-label={t('delete')}
-                  onClick={() => onDelete(record)}
-                />
-              </Tooltip>
-            </Space>
-          ),
-      },
-      {
-        title: t('pages.nodes.enable'),
-        dataIndex: 'enable',
-        align: 'center',
-        width: 80,
-        render: (_value, record) =>
-          record.transitive ? (
-            <span style={{ opacity: 0.4 }}>—</span>
-          ) : (
-            <Switch
-              checked={!!record.enable}
-              size="small"
-              aria-label={t('pages.nodes.enable')}
-              onChange={(v) => onToggleEnable(record, v)}
-            />
-          ),
-      },
-      {
         title: t('pages.nodes.name'),
         dataIndex: 'name',
         ellipsis: true,
@@ -410,113 +330,65 @@ export default function NodeList({
               )}
               {record.name}
             </span>
+            <span
+              className={`node-sub ${showAddress ? 'address-visible' : 'address-hidden'}`}
+              role="button"
+              tabIndex={0}
+              title={record.url}
+              style={{ cursor: 'copy' }}
+              onClick={() => {
+                void ClipboardManager.copyText(record.url);
+              }}
+              onKeyDown={activateOnKey(() => {
+                void ClipboardManager.copyText(record.url);
+              })}
+            >
+              {record.url}
+            </span>
             {record.remark && <span className="remark">{record.remark}</span>}
           </div>
         ),
       },
       {
-        title: (
-          <span className="address-header">
-            {t('pages.nodes.address')}
-            <Tooltip title={t('pages.index.toggleIpVisibility')}>
-              {showAddress ? (
-                <EyeOutlined
-                  className="ip-toggle-icon"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={t('pages.index.toggleIpVisibility')}
-                  onClick={() => setShowAddress(false)}
-                  onKeyDown={activateOnKey(() => setShowAddress(false))}
-                />
-              ) : (
-                <EyeInvisibleOutlined
-                  className="ip-toggle-icon"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={t('pages.index.toggleIpVisibility')}
-                  onClick={() => setShowAddress(true)}
-                  onKeyDown={activateOnKey(() => setShowAddress(true))}
-                />
-              )}
-            </Tooltip>
-          </span>
-        ),
-        dataIndex: 'url',
-        ellipsis: true,
-        render: (_value, record) => (
-          <a
-            href={record.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={showAddress ? 'address-visible' : 'address-hidden'}
-          >
-            {record.url}
-          </a>
-        ),
-      },
-      {
         title: t('pages.nodes.status'),
         dataIndex: 'status',
-        align: 'center',
         render: (_value, record) => {
           const { tip, iconColor } = statusIssue(record);
           return (
-            <Space size={4}>
-              <StatusDot status={record.status} xrayState={record.xrayState} />
-              <StatusLabel status={record.status} xrayState={record.xrayState} />
-              {tip && (
-                <Tooltip title={tip}>
-                  <ExclamationCircleOutlined style={{ color: iconColor }} aria-label={tip} />
-                </Tooltip>
-              )}
-            </Space>
+            <div>
+              <Space size={4}>
+                <StatusDot status={record.status} xrayState={record.xrayState} />
+                <StatusLabel status={record.status} xrayState={record.xrayState} />
+                {tip && (
+                  <Tooltip title={tip}>
+                    <ExclamationCircleOutlined style={{ color: iconColor }} aria-label={tip} />
+                  </Tooltip>
+                )}
+              </Space>
+              <span className="node-sub">{relativeTime(record.lastHeartbeat)}</span>
+            </div>
           );
         },
       },
       {
-        title: t('pages.nodes.cpu'),
-        dataIndex: 'cpuPct',
-        align: 'center',
-        width: 90,
-        render: (_value, record) =>
-          formatPct(record.cpuPct, !record.unavailableMetrics?.includes('cpu')),
-      },
-      {
-        title: t('pages.nodes.mem'),
-        dataIndex: 'memPct',
-        align: 'center',
-        width: 90,
-        render: (_value, record) => formatPct(record.memPct),
-      },
-      {
-        title: t('pages.nodes.networkSpeed'),
-        key: 'networkSpeed',
-        align: 'center',
-        width: 125,
-        render: (_value, record) => <NodeNetworkSpeed node={record} receivedAt={nodesUpdatedAt} />,
-      },
-      {
-        title: t('pages.nodes.xrayVersion'),
-        dataIndex: 'xrayVersion',
-        align: 'center',
-        render: (_value, record) => record.xrayVersion || '-',
-      },
-      {
-        title: t('pages.nodes.panelVersion') || 'Panel version',
-        dataIndex: 'panelVersion',
-        align: 'center',
+        title: t('pages.nodes.version'),
+        key: 'version',
         render: (_value, record) => {
           const canUpdate =
             isUpdateEligible(record) &&
             isPanelUpdateAvailable(latestVersion, record.panelVersion || '');
           return (
-            <Space size={4}>
-              <span>{record.panelVersion || '-'}</span>
+            <div>
+              <span className="node-main">
+                {record.kind === 'agent'
+                  ? record.agentVersion || record.panelVersion || '-'
+                  : record.panelVersion || '-'}
+              </span>
               {canUpdate && (
                 <Tooltip title={`${t('pages.nodes.updateAvailable')}: ${latestVersion}`}>
                   <Tag
                     color="orange"
-                    style={{ margin: 0, cursor: 'pointer' }}
+                    style={{ marginInlineStart: 6, cursor: 'pointer' }}
                     role="button"
                     tabIndex={0}
                     onClick={() => onUpdateNode(record)}
@@ -526,20 +398,80 @@ export default function NodeList({
                   </Tag>
                 </Tooltip>
               )}
-            </Space>
+              <span className="node-sub">Xray {record.xrayVersion || '-'}</span>
+            </div>
+          );
+        },
+      },
+      {
+        title: t('pages.nodes.cpu'),
+        dataIndex: 'cpuPct',
+        width: 110,
+        render: (_value, record) => {
+          const available = !record.unavailableMetrics?.includes('cpu');
+          const pct = typeof record.cpuPct === 'number' ? record.cpuPct : 0;
+          const tone =
+            pct >= 85
+              ? 'var(--ant-color-error)'
+              : pct >= 65
+                ? 'var(--ant-color-warning)'
+                : 'var(--ant-color-primary)';
+          return (
+            <div>
+              <span className="node-main">{formatPct(record.cpuPct, available)}</span>
+              <span className="node-meter">
+                <span
+                  className="node-meter-fill"
+                  style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: tone }}
+                />
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        title: t('pages.nodes.mem'),
+        dataIndex: 'memPct',
+        width: 110,
+        render: (_value, record) => {
+          const pct = typeof record.memPct === 'number' ? record.memPct : 0;
+          const tone =
+            pct >= 85
+              ? 'var(--ant-color-error)'
+              : pct >= 65
+                ? 'var(--ant-color-warning)'
+                : 'var(--ant-color-primary)';
+          return (
+            <div>
+              <span className="node-main">{formatPct(record.memPct)}</span>
+              <span className="node-meter">
+                <span
+                  className="node-meter-fill"
+                  style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: tone }}
+                />
+              </span>
+            </div>
           );
         },
       },
       {
         title: t('pages.nodes.uptime'),
         dataIndex: 'uptimeSecs',
-        align: 'center',
         render: (_value, record) =>
           formatUptime(record.uptimeSecs, !record.unavailableMetrics?.includes('uptime')),
       },
       {
+        title: t('pages.nodes.traffic'),
+        key: 'traffic',
+        render: (_value, record) => (
+          <div>
+            <span className="node-main">{SizeFormatter.sizeFormat(record.usedTraffic || 0)}</span>
+            <NodeNetworkSpeed node={record} receivedAt={nodesUpdatedAt} />
+          </div>
+        ),
+      },
+      {
         title: t('clients'),
-        align: 'center',
         width: 180,
         render: (_value, record) => (
           <Space size={2}>
@@ -582,17 +514,101 @@ export default function NodeList({
       {
         title: t('pages.nodes.latency'),
         dataIndex: 'latencyMs',
-        align: 'center',
-        width: 100,
+        width: 90,
         render: (_value, record) =>
           record.latencyMs && record.latencyMs > 0 ? `${record.latencyMs} ms` : '-',
       },
       {
-        title: t('pages.nodes.lastHeartbeat'),
-        dataIndex: 'lastHeartbeat',
-        align: 'center',
-        width: 120,
-        render: (_value, record) => relativeTime(record.lastHeartbeat),
+        title: t('pages.nodes.enable'),
+        dataIndex: 'enable',
+        width: 70,
+        render: (_value, record) =>
+          record.transitive ? (
+            <span style={{ opacity: 0.4 }}>—</span>
+          ) : (
+            <Switch
+              checked={!!record.enable}
+              size="small"
+              aria-label={t('pages.nodes.enable')}
+              onChange={(v) => onToggleEnable(record, v)}
+            />
+          ),
+      },
+      {
+        title: '',
+        width: 56,
+        render: (_value, record) => {
+          if (record.transitive) {
+            return (
+              <Tooltip
+                title={t('pages.nodes.subNodeTip', {
+                  parent: record.parentGuid ? nameByGuid.get(record.parentGuid) || '-' : '-',
+                })}
+              >
+                <Tag icon={<ApartmentOutlined aria-hidden />} style={{ margin: 0 }}>
+                  {t('pages.nodes.subNode')}
+                </Tag>
+              </Tooltip>
+            );
+          }
+          const items: MenuProps['items'] = [
+            {
+              key: 'probe',
+              icon: <ThunderboltOutlined aria-hidden />,
+              label: t('pages.nodes.probe'),
+              onClick: () => onProbe(record),
+            },
+            {
+              key: 'edit',
+              icon: <EditOutlined aria-hidden />,
+              label: t('edit'),
+              onClick: () => onEdit(record),
+            },
+            ...(isUpdateEligible(record)
+              ? [
+                  {
+                    key: 'update',
+                    icon: <CloudDownloadOutlined aria-hidden />,
+                    label: t('pages.nodes.updatePanel'),
+                    onClick: () => onUpdateNode(record),
+                  },
+                ]
+              : []),
+            { type: 'divider' as const },
+            {
+              key: 'restart-xray',
+              icon: <ReloadOutlined aria-hidden />,
+              label: t('pages.nodes.restartXray'),
+              disabled: !record.enable || restartingIds.has(record.id),
+              onClick: () => onRestart(record, 'xray'),
+            },
+            {
+              key: 'restart-panel',
+              icon: <ReloadOutlined aria-hidden />,
+              label: t('pages.nodes.restartPanel'),
+              disabled: !record.enable || restartingIds.has(record.id),
+              onClick: () => onRestart(record, 'panel'),
+            },
+            { type: 'divider' as const },
+            {
+              key: 'delete',
+              icon: <DeleteOutlined aria-hidden />,
+              label: t('delete'),
+              danger: true,
+              onClick: () => onDelete(record),
+            },
+          ];
+          return (
+            <Dropdown trigger={['click']} menu={{ items }}>
+              <Button
+                type="text"
+                size="small"
+                icon={<MoreOutlined aria-hidden />}
+                aria-label={t('more')}
+              />
+            </Dropdown>
+          );
+        },
       },
     ],
     [
@@ -606,7 +622,8 @@ export default function NodeList({
       onEdit,
       onDelete,
       onUpdateNode,
-      restartItems,
+      onRestart,
+      restartingIds,
       nameByGuid,
     ],
   );
@@ -655,17 +672,38 @@ export default function NodeList({
   return (
     <Card size="small" hoverable>
       <div className="toolbar">
-        <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={onAdd}>
-          {t('pages.nodes.addNode')}
-        </Button>
-        <Button icon={<SafetyCertificateOutlined aria-hidden />} onClick={onMtls}>
-          {t('pages.nodes.mtls.title')}
-        </Button>
-        {selectedIds.length > 0 && (
-          <Button icon={<CloudDownloadOutlined aria-hidden />} onClick={onUpdateSelected}>
-            {t('pages.nodes.updateSelected', { count: selectedIds.length })}
+        <div className="toolbar-group">
+          <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={onAdd}>
+            {t('pages.nodes.addNode')}
           </Button>
-        )}
+          <Button icon={<SafetyCertificateOutlined aria-hidden />} onClick={onMtls}>
+            {t('pages.nodes.mtls.title')}
+          </Button>
+          {selectedIds.length > 0 && (
+            <Button icon={<CloudDownloadOutlined aria-hidden />} onClick={onUpdateSelected}>
+              {t('pages.nodes.updateSelected', { count: selectedIds.length })}
+            </Button>
+          )}
+        </div>
+        <div className="toolbar-group">
+          <Input
+            allowClear
+            aria-label={t('pages.nodes.searchNodes')}
+            prefix={<SearchOutlined aria-hidden />}
+            placeholder={t('pages.nodes.searchNodes')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ width: 220 }}
+          />
+          <Tooltip title={t('pages.index.toggleIpVisibility')}>
+            <Button
+              type="text"
+              icon={showAddress ? <EyeOutlined aria-hidden /> : <EyeInvisibleOutlined aria-hidden />}
+              aria-label={t('pages.index.toggleIpVisibility')}
+              onClick={() => setShowAddress((v) => !v)}
+            />
+          </Tooltip>
+        </div>
       </div>
 
       {isMobile ? (
@@ -886,6 +924,10 @@ export default function NodeList({
                 <div className="stat-row">
                   <span className="stat-label">{t('pages.nodes.networkSpeed')}</span>
                   <NodeNetworkSpeed node={statsNode} receivedAt={nodesUpdatedAt} />
+                </div>
+                <div className="stat-row">
+                  <span className="stat-label">{t('pages.nodes.traffic')}</span>
+                  <Tag>{SizeFormatter.sizeFormat(statsNode.usedTraffic || 0)}</Tag>
                 </div>
                 <div className="stat-row">
                   <span className="stat-label">{t('pages.nodes.xrayVersion')}</span>
