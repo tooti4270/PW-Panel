@@ -15,6 +15,7 @@ export interface ClientsSummary {
   depletedCount: number;
   expiringCount: number;
   deactiveCount: number;
+  expiredCount: number;
 }
 
 export interface PanelUsersSummary {

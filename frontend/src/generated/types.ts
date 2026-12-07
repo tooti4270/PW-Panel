@@ -711,6 +711,7 @@ export interface ClientsSummary {
   deactiveCount: number;
   depleted: string[];
   depletedCount: number;
+  expiredCount: number;
   expiring: string[];
   expiringCount: number;
   online: string[];

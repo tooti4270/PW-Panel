@@ -84,6 +84,7 @@ const DEFAULT_SUMMARY: ClientsSummary = {
   depletedCount: 0,
   expiringCount: 0,
   deactiveCount: 0,
+  expiredCount: 0,
   online: [],
   depleted: [],
   expiring: [],

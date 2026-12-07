@@ -620,6 +620,7 @@ export const EXAMPLES: Record<string, unknown> = {
       "deactiveCount": 150,
       "depleted": [],
       "depletedCount": 0,
+      "expiredCount": 0,
       "expiring": [],
       "expiringCount": 0,
       "online": [
@@ -809,6 +810,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "deactiveCount": 150,
     "depleted": [],
     "depletedCount": 0,
+    "expiredCount": 0,
     "expiring": [],
     "expiringCount": 0,
     "online": [

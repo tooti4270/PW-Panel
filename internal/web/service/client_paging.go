@@ -101,6 +101,7 @@ type ClientsSummary struct {
 	DepletedCount int      `json:"depletedCount" example:"0"`
 	ExpiringCount int      `json:"expiringCount" example:"0"`
 	DeactiveCount int      `json:"deactiveCount" example:"150"`
+	ExpiredCount  int      `json:"expiredCount" example:"0"`
 	Online        []string `json:"online" example:"[\"alice@example.com\"]"`
 	Depleted      []string `json:"depleted" example:"[]"`
 	Expiring      []string `json:"expiring" example:"[]"`
@@ -247,6 +248,14 @@ func (q clientQuery) activeExpr() string {
 // stat cards add up to the total and each card's filter lists what it counts.
 func (q clientQuery) deactiveExpr() string {
 	return "(NOT " + sqlClientEnabled + " AND NOT " + q.depletedExpr() + ")"
+}
+
+// expiredExpr counts clients whose expiry time has passed, whatever their
+// enable/traffic state. Unlike the four buckets above it overlaps them on
+// purpose: the dashboard's expired KPI is a revenue state (time ran out),
+// not a fifth bucket, so it is not part of the sum-to-total invariant.
+func (q clientQuery) expiredExpr() string {
+	return "(c.expiry_time > 0 AND c.expiry_time <= " + sqlInt(q.nowMs) + ")"
 }
 
 // applyParams narrows tx by every predicate the clients page sends. Matching is
@@ -564,6 +573,7 @@ func (q clientQuery) summary(onlines []string, total int) (ClientsSummary, error
 		Depleted int64
 		Expiring int64
 		Deactive int64
+		Expired  int64
 	}
 	// SUM over an empty table yields NULL, which not every driver scans into an
 	// int; COALESCE keeps a panel with no clients from erroring out.
@@ -571,7 +581,8 @@ func (q clientQuery) summary(onlines []string, total int) (ClientsSummary, error
 		"COALESCE(SUM(CASE WHEN " + q.activeExpr() + " THEN 1 ELSE 0 END), 0) AS active," +
 			" COALESCE(SUM(CASE WHEN " + q.depletedExpr() + " THEN 1 ELSE 0 END), 0) AS depleted," +
 			" COALESCE(SUM(CASE WHEN " + q.expiringExpr() + " THEN 1 ELSE 0 END), 0) AS expiring," +
-			" COALESCE(SUM(CASE WHEN " + q.deactiveExpr() + " THEN 1 ELSE 0 END), 0) AS deactive",
+			" COALESCE(SUM(CASE WHEN " + q.deactiveExpr() + " THEN 1 ELSE 0 END), 0) AS deactive," +
+			" COALESCE(SUM(CASE WHEN " + q.expiredExpr() + " THEN 1 ELSE 0 END), 0) AS expired",
 	).Scan(&counts).Error; err != nil {
 		return s, err
 	}
@@ -579,6 +590,7 @@ func (q clientQuery) summary(onlines []string, total int) (ClientsSummary, error
 	s.DepletedCount = int(counts.Depleted)
 	s.ExpiringCount = int(counts.Expiring)
 	s.DeactiveCount = int(counts.Deactive)
+	s.ExpiredCount = int(counts.Expired)
 
 	buckets := []struct {
 		cond  string

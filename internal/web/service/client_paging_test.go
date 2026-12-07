@@ -469,6 +469,11 @@ func TestListPagedSummary(t *testing.T) {
 		if s.Active != 6 {
 			t.Fatalf("active = %d, want 6", s.Active)
 		}
+		// delta (enabled) and foxtrot (disabled) both have expiry_time in the
+		// past; the expired counter overlaps the buckets on purpose.
+		if s.ExpiredCount != 2 {
+			t.Fatalf("expiredCount = %d, want 2", s.ExpiredCount)
+		}
 	})
 
 	t.Run("every client lands in exactly one counter", func(t *testing.T) {

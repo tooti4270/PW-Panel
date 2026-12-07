@@ -751,6 +751,7 @@ export const ClientsSummarySchema = z.object({
   deactiveCount: z.number().int(),
   depleted: z.array(z.string()),
   depletedCount: z.number().int(),
+  expiredCount: z.number().int(),
   expiring: z.array(z.string()),
   expiringCount: z.number().int(),
   online: z.array(z.string()),

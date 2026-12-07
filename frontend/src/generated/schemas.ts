@@ -3083,6 +3083,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": 0,
         "type": "integer"
       },
+      "expiredCount": {
+        "example": 0,
+        "type": "integer"
+      },
       "expiring": {
         "example": [],
         "items": {
@@ -3118,6 +3122,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "deactiveCount",
       "depleted",
       "depletedCount",
+      "expiredCount",
       "expiring",
       "expiringCount",
       "online",
