@@ -34,7 +34,6 @@ import {
   CloseOutlined,
   DeleteOutlined,
   EditOutlined,
-  EyeOutlined,
   HistoryOutlined,
   MoreOutlined,
   PlusOutlined,
@@ -228,6 +227,8 @@ export default function InboundGroupsPage() {
   const [editing, setEditing] = useState<GroupView | null>(null);
   const [limitsTarget, setLimitsTarget] = useState<{ group: GroupView; assignment: GroupAssignmentView } | null>(null);
   const [transferTarget, setTransferTarget] = useState<GroupView | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<GroupView | null>(null);
+  const [deleteTransferTo, setDeleteTransferTo] = useState<number | undefined>(undefined);
 
   const k: KFn = useCallback((key: string) => t(`pages.inboundGroups.${key}`), [t]);
 
@@ -285,9 +286,16 @@ export default function InboundGroupsPage() {
     [filtered, page, pageSize],
   );
 
-  const doDelete = async (id: number) => {
-    const msg = await HttpUtil.post(`/panel/api/groups/del/${id}`, {});
-    if (msg?.success) void load();
+  const doDelete = async (id: number, transferToGroupId?: number) => {
+    const msg = await HttpUtil.post(
+      `/panel/api/groups/del/${id}`,
+      transferToGroupId ? { transferToGroupId } : {},
+    );
+    if (msg?.success) {
+      setDeleteTarget(null);
+      setDeleteTransferTo(undefined);
+      void load();
+    }
   };
   const doFreeze = async (v: GroupView) => {
     const msg = await HttpUtil.post(`/panel/api/groups/${v.group.frozen ? 'unfreeze' : 'freeze'}/${v.group.id}`, {});
@@ -443,7 +451,6 @@ export default function InboundGroupsPage() {
             trigger={['click']}
             menu={{
               items: [
-                { key: 'view', icon: <EyeOutlined />, label: k('view') },
                 { key: 'edit', icon: <EditOutlined />, label: k('edit') },
                 { type: 'divider' as const },
                 { key: 'reset', icon: <HistoryOutlined />, label: k('resetUsage') },
@@ -457,8 +464,7 @@ export default function InboundGroupsPage() {
                 { key: 'delete', icon: <DeleteOutlined />, label: k('delete'), danger: true },
               ],
               onClick: ({ key }) => {
-                if (key === 'view') openEdit(v, 'admins');
-                else if (key === 'edit') openEdit(v);
+                if (key === 'edit') openEdit(v);
                 else if (key === 'freeze') void doFreeze(v);
                 else if (key === 'transfer') setTransferTarget(v);
                 else if (key === 'reset') {
@@ -468,12 +474,8 @@ export default function InboundGroupsPage() {
                     onOk: () => doResetUsage(v),
                   });
                 } else if (key === 'delete') {
-                  Modal.confirm({
-                    title: k('confirmDelete'),
-                    okText: k('delete'),
-                    okButtonProps: { danger: true },
-                    onOk: () => doDelete(v.group.id),
-                  });
+                  setDeleteTransferTo(undefined);
+                  setDeleteTarget(v);
                 }
               },
             }}
@@ -526,7 +528,12 @@ export default function InboundGroupsPage() {
                     <div className="svc-stat-label">{k('summaryBroken')}</div>
                     <div
                       className="svc-stat-value"
-                      style={{ color: summary && summary.brokenCount > 0 ? 'var(--ant-color-error)' : undefined }}
+                      style={{
+                        color:
+                          summary && summary.brokenCount > 0
+                            ? 'var(--ant-color-error, #ff4d4f)'
+                            : undefined,
+                      }}
                     >
                       {summary?.brokenCount ?? 0}
                     </div>
@@ -677,6 +684,28 @@ export default function InboundGroupsPage() {
           }}
         />
       )}
+      <Modal
+        open={!!deleteTarget}
+        title={k('confirmDelete')}
+        okText={k('delete')}
+        okButtonProps={{ danger: true }}
+        cancelText={t('cancel')}
+        onCancel={() => setDeleteTarget(null)}
+        onOk={() => deleteTarget && void doDelete(deleteTarget.group.id, deleteTransferTo)}
+      >
+        <p>{k('deleteTransferNote')}</p>
+        <Select
+          style={{ width: '100%' }}
+          allowClear
+          aria-label={k('deleteTransferLabel')}
+          placeholder={k('deleteTransferLabel')}
+          value={deleteTransferTo}
+          onChange={(v) => setDeleteTransferTo(v)}
+          options={groups
+            .filter((g) => g.group.id !== deleteTarget?.group.id)
+            .map((g) => ({ value: g.group.id, label: g.group.name }))}
+        />
+      </Modal>
       {transferTarget && (
         <TransferModal
           view={transferTarget}

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Alert,
   Button,
   Card,
   ConfigProvider,
@@ -126,9 +125,6 @@ export default function ResellersPage() {
   const [history, setHistory] = useState<TxRow[]>([]);
   const [silosOf, setSilosOf] = useState<ResellerView | null>(null);
   const [silos, setSilos] = useState<SiloRow[]>([]);
-  const [subsOpen, setSubsOpen] = useState(false);
-  const [subsParent, setSubsParent] = useState<ResellerView | null>(null);
-  const [subs, setSubs] = useState<ResellerView[]>([]);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
   const [assignResellerId, setAssignResellerId] = useState<number | undefined>(undefined);
@@ -253,12 +249,6 @@ export default function ResellersPage() {
     if (msg?.success && msg.obj) setSilos(msg.obj);
   };
 
-  const openSubs = (row: ResellerView) => {
-    setSubsParent(row);
-    setSubs(rows.filter((r) => r.profile.parentId === row.user.id));
-    setSubsOpen(true);
-  };
-
   const openTemplates = () => {
     void loadTemplates();
     setTemplatesOpen(true);
@@ -354,6 +344,7 @@ export default function ResellersPage() {
                   <Button icon={<ReloadOutlined aria-hidden />} onClick={() => void load()}>
                     {t('refresh')}
                   </Button>
+                  <Button onClick={openTemplates}>{t('pages.resellers.templates')}</Button>
                   <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={() => openEdit(null)}>
                     {t('pages.resellers.add')}
                   </Button>
@@ -384,13 +375,6 @@ export default function ResellersPage() {
               <Card size="small" styles={{ body: { padding: '12px 14px' } }}>
                 <Space wrap align="center">
                   <Typography.Text type="secondary">{t('pages.resellers.pricing')}</Typography.Text>
-                  <InputNumber
-                    aria-label={t('pages.resellers.pricePerGB')}
-                    value={pricing.pricePerGB}
-                    min={0}
-                    onChange={(v) => setPricing({ ...pricing, pricePerGB: v ?? 0 })}
-                    placeholder={t('pages.resellers.pricePerGB')}
-                  />
                   <Input
                     aria-label={t('pages.resellers.currencyLabel')}
                     value={pricing.currencyLabel}
@@ -514,16 +498,6 @@ export default function ResellersPage() {
                                 onClick: () => void openSilos(r),
                               },
                               {
-                                key: 'templates',
-                                label: t('pages.resellers.templates'),
-                                onClick: openTemplates,
-                              },
-                              {
-                                key: 'subs',
-                                label: t('pages.resellers.subResellers'),
-                                onClick: () => openSubs(r),
-                              },
-                              {
                                 key: 'delete',
                                 label: t('pages.resellers.delete'),
                                 danger: true,
@@ -562,6 +536,7 @@ export default function ResellersPage() {
       >
         <Form form={form} layout="vertical">
           <div className="mgmt-section">
+            <div className="mgmt-section-title">{t('pages.resellers.sectionCreate')}</div>
             <div className="mgmt-form-grid">
               {!editing && (
                 <>
@@ -630,6 +605,12 @@ export default function ResellersPage() {
               <Form.Item name="lowBalancePercent" label={t('pages.resellers.lowBalancePercent')}>
                 <InputNumber min={0} max={100} style={{ width: '100%' }} />
               </Form.Item>
+              <Form.Item name="allowSubResellers" label={t('pages.resellers.subResellers')} valuePropName="checked">
+                <Switch />
+              </Form.Item>
+              <Form.Item name="templateOnly" label={t('pages.resellers.templateOnly')} valuePropName="checked">
+                <Switch />
+              </Form.Item>
               <Form.Item name="expireAt" label={t('pages.resellers.expireAt')}>
                 <Input type="datetime-local" />
               </Form.Item>
@@ -637,6 +618,7 @@ export default function ResellersPage() {
           </div>
 
           <div className="mgmt-section">
+            <div className="mgmt-section-title">{t('pages.resellers.sectionPricing')}</div>
             <div className="mgmt-form-grid">
               <Form.Item
                 name="pricingEnabled"
@@ -648,12 +630,12 @@ export default function ResellersPage() {
               <Form.Item name="pricePerGb" label={t('pages.resellers.pricePerGB')}>
                 <InputNumber min={0} style={{ width: '100%' }} />
               </Form.Item>
-              <Form.Item name="allowSubResellers" label={t('pages.resellers.subResellers')} valuePropName="checked">
-                <Switch />
-              </Form.Item>
-              <Form.Item name="templateOnly" label={t('pages.resellers.templateOnly')} valuePropName="checked">
-                <Switch />
-              </Form.Item>
+            </div>
+          </div>
+
+          <div className="mgmt-section">
+            <div className="mgmt-section-title">{t('pages.resellers.sectionBranding')}</div>
+            <div className="mgmt-form-grid">
               <Form.Item name="subDomain" label="Subscription domain (branding)">
                 <Input placeholder="brand.example.com" />
               </Form.Item>
@@ -939,35 +921,6 @@ export default function ResellersPage() {
         />
       </Modal>
 
-      <Modal
-        open={subsOpen}
-        title={dialogHeader(t('pages.resellers.subResellers'), subsParent?.user.username)}
-        footer={null}
-        width={760}
-        onCancel={() => setSubsOpen(false)}
-        destroyOnClose
-      >
-        <Alert type="info" showIcon style={{ marginBottom: 14 }} message={t('pages.resellers.subsNote')} />
-        <Table<ResellerView>
-          rowKey={(r) => r.user.id}
-          dataSource={subs}
-          pagination={false}
-          locale={{ emptyText: t('pages.resellers.noSubs') }}
-          columns={[
-            { title: t('pages.resellers.username'), render: (_, r) => r.user.username },
-            {
-              title: t('pages.resellers.balance'),
-              render: (_, r) =>
-                r.profile.unlimited
-                  ? t('pages.resellers.unlimited')
-                  : `${gb(r.availableBytes)} / ${gb(r.profile.allowanceBytes)} GB`,
-            },
-            { title: t('pages.resellers.spent'), render: (_, r) => `${gb(r.profile.spentBytes)} GB` },
-            { title: t('pages.resellers.clients'), dataIndex: 'activeClients' },
-            { title: t('pages.resellers.status'), render: (_, r) => statusTags(r) },
-          ]}
-        />
-      </Modal>
     </ConfigProvider>
   );
 }
