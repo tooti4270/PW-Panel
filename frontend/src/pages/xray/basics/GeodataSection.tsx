@@ -16,6 +16,10 @@ interface GeodataSectionProps {
   active: boolean;
   onBusy: (e: { busy: boolean; tip?: string }) => void;
   onClose: () => void;
+  // Called after a successful save + core restart, so a host page
+  // holding its own copy of the Xray template can refetch instead of
+  // overwriting the geodata change with stale state on its next save.
+  onSaved?: () => void;
 }
 
 const DEFAULT_CRON = '0 4 * * *';
@@ -31,7 +35,7 @@ function fileNameFromUrl(url: string): string {
   }
 }
 
-export default function GeodataSection({ active, onBusy, onClose }: GeodataSectionProps) {
+export default function GeodataSection({ active, onBusy, onClose, onSaved }: GeodataSectionProps) {
   const { t } = useTranslation();
   const uid = useId();
   const [modal, modalContextHolder] = Modal.useModal();
@@ -169,6 +173,7 @@ export default function GeodataSection({ active, onBusy, onClose }: GeodataSecti
           });
           if (msg?.success) {
             await HttpUtil.post('/panel/api/server/restartXrayService');
+            onSaved?.();
           }
         } finally {
           onBusy({ busy: false });

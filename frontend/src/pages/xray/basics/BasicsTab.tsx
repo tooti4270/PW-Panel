@@ -1,11 +1,12 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { onNumber } from '@/utils/onNumber';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Input, InputNumber, Modal, Select, Space, Switch, Tabs } from 'antd';
+import { Alert, Button, Input, InputNumber, Modal, Select, Space, Spin, Switch, Tabs } from 'antd';
 import {
   BarChartOutlined,
   ClockCircleOutlined,
   FileTextOutlined,
+  GlobalOutlined,
   ReloadOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
@@ -16,6 +17,7 @@ import { SettingListItem } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { catTabLabel } from '@/pages/settings/catTabLabel';
 import type { XraySettingsValue, SetTemplate } from '@/hooks/useXraySetting';
+import GeodataSection from './GeodataSection';
 import './BasicsTab.css';
 
 import {
@@ -39,6 +41,10 @@ interface BasicsTabProps {
   outboundTestUrl: string;
   onChangeOutboundTestUrl: (v: string) => void;
   onResetDefault: () => void;
+  // Refetch the page's Xray payload after the geodata editor saves on
+  // its own (it posts + restarts directly), so this page's template
+  // state cannot silently overwrite the geodata change later.
+  onRefreshXrayData?: () => void;
 }
 
 export default function BasicsTab({
@@ -47,10 +53,12 @@ export default function BasicsTab({
   outboundTestUrl,
   onChangeOutboundTestUrl,
   onResetDefault,
+  onRefreshXrayData,
 }: BasicsTabProps) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
+  const [geoBusy, setGeoBusy] = useState(false);
 
   const mutate = useCallback(
     (mutator: (next: XraySettingsValue) => void) => {
@@ -501,6 +509,24 @@ export default function BasicsTab({
             }
           />
         </>
+      ),
+    },
+    {
+      key: 'geodata',
+      label: catTabLabel(
+        <GlobalOutlined aria-hidden />,
+        t('pages.index.geodataTitle'),
+        isMobile,
+      ),
+      children: (
+        <Spin spinning={geoBusy} tip={t('pages.index.dontRefresh')}>
+          <GeodataSection
+            active
+            onBusy={(e) => setGeoBusy(e.busy)}
+            onClose={() => {}}
+            onSaved={onRefreshXrayData}
+          />
+        </Spin>
       ),
     },
     {

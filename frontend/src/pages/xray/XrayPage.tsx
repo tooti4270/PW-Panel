@@ -305,6 +305,7 @@ export default function XrayPage() {
             outboundTestUrl={outboundTestUrl}
             onChangeOutboundTestUrl={setOutboundTestUrl}
             onResetDefault={resetToDefault}
+            onRefreshXrayData={fetchAll}
           />
         );
     }

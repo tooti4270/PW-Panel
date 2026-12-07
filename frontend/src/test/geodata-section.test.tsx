@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import GeodataSection from '@/pages/index/GeodataSection';
+import GeodataSection from '@/pages/xray/basics/GeodataSection';
 import { HttpUtil, Msg } from '@/utils';
 
 const STANDARD_SOURCES = [
