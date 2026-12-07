@@ -43,6 +43,7 @@ const (
 	DefaultRemarkTemplate             = "{{INBOUND}}-{{EMAIL}}|📊{{TRAFFIC_LEFT}}|⏳{{DAYS_LEFT}}D"
 	DefaultSubExpiredTemplate         = "⛔ {{EMAIL}} | Expired: {{EXPIRE_DATE}}"
 	DefaultSubTrafficDepletedTemplate = "🚫 {{EMAIL}} | Traffic Depleted | {{TRAFFIC_USED}}/{{TRAFFIC_TOTAL}}"
+	DefaultSubDisabledTemplate        = "🚫 {{EMAIL}} | Subscription Disabled"
 	DefaultTrustedProxyCIDRs          = "127.0.0.1/32,::1/128"
 	maxRegexLength                    = 2048
 )
@@ -102,6 +103,16 @@ var defaultValueMap = map[string]string{
 	"subCalendarExpireInclusive":  "false",
 	"subExpiredTemplate":          DefaultSubExpiredTemplate,
 	"subTrafficDepletedTemplate":  DefaultSubTrafficDepletedTemplate,
+	"subDisabledTemplate":         DefaultSubDisabledTemplate,
+	// Rebecca-parity runtime toggles (Settings mirror, 2026-12-07):
+	// apiDocsEnabled gates the /panel/api-docs page (default on, the
+	// pre-existing behaviour); speedLimitEnabled is the master switch
+	// for the §10 speed-limit documents (default on); subReadOnly makes
+	// subscription serving skip the last_sub_fetch bookkeeping write
+	// (default off, matching Rebecca's subscription_read_only).
+	"apiDocsEnabled":    "true",
+	"speedLimitEnabled": "true",
+	"subReadOnly":       "false",
 	"timeLocation":                "Local",
 	// OpenVPN emergency window (Phase 2; reworked 2026-12-06): the
 	// panel-global "HH:MM" bounds in the panel time zone are now the
@@ -1006,6 +1017,26 @@ func loadSettingTimeLocation(l string) *time.Location {
 
 func (s *SettingService) GetSubEnable() (bool, error) {
 	return s.getBool("subEnable")
+}
+
+// GetApiDocsEnabled reports whether the in-panel API documentation page
+// is served (Rebecca's api_docs_enabled runtime toggle).
+func (s *SettingService) GetApiDocsEnabled() (bool, error) {
+	return s.getBool("apiDocsEnabled")
+}
+
+// GetSpeedLimitEnabled is the master switch for the §10 speed-limit
+// documents (Rebecca's user_speed_limit_enabled runtime toggle). When
+// off, both document loaders render an empty user list, so no rate is
+// enforced locally or on any agent node.
+func (s *SettingService) GetSpeedLimitEnabled() (bool, error) {
+	return s.getBool("speedLimitEnabled")
+}
+
+// GetSubReadOnly reports whether subscription serving must skip its
+// last_sub_fetch bookkeeping write (Rebecca's subscription_read_only).
+func (s *SettingService) GetSubReadOnly() (bool, error) {
+	return s.getBool("subReadOnly")
 }
 
 func (s *SettingService) GetHappLinkEnable() (bool, error) {

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Input, InputNumber, Select, Switch, Tabs } from 'antd';
+import { useNavigate } from 'react-router';
+import { Button, Divider, Input, InputNumber, Select, Space, Switch, Tabs } from 'antd';
 import {
   ApartmentOutlined,
   BellOutlined,
   ClockCircleOutlined,
   GlobalOutlined,
-  SafetyCertificateOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
 import { selectTagRender } from '@/components/form';
@@ -20,6 +20,7 @@ import { catTabLabel } from './catTabLabel';
 import { sanitizePath } from './uriPath';
 import SecretInput from './SecretInput';
 import NetworkTrafficSettings from './NetworkTrafficSettings';
+import BackupModal from '../index/BackupModal';
 
 interface ApiMsg<T = unknown> {
   success?: boolean;
@@ -34,6 +35,8 @@ interface GeneralTabProps {
 export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProps) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
+  const navigate = useNavigate();
+  const [backupOpen, setBackupOpen] = useState(false);
 
   const [lang, setLang] = useState<string>(() => LanguageManager.getLanguage());
   const [inboundOptions, setInboundOptions] = useState<{ label: string; value: string }[]>([]);
@@ -177,6 +180,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
   );
 
   return (
+    <>
     <Tabs
       defaultActiveKey="1"
       items={[
@@ -234,6 +238,28 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
                 <Input
                   value={allSetting.webBasePath}
                   onChange={(e) => updateSetting({ webBasePath: sanitizePath(e.target.value) })}
+                />
+              </SettingListItem>
+
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.apiDocsEnabled')}
+                description={t('pages.settings.apiDocsEnabledDesc')}
+              >
+                <Switch
+                  checked={allSetting.apiDocsEnabled}
+                  onChange={(v) => updateSetting({ apiDocsEnabled: v })}
+                />
+              </SettingListItem>
+
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.speedLimitEnabled')}
+                description={t('pages.settings.speedLimitEnabledDesc')}
+              >
+                <Switch
+                  checked={allSetting.speedLimitEnabled}
+                  onChange={(v) => updateSetting({ speedLimitEnabled: v })}
                 />
               </SettingListItem>
 
@@ -356,6 +382,24 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
                 />
               </SettingListItem>
 
+              {/* Core placement consolidation (2026-12-07): every
+                  core-related control that lives in Settings is
+                  gathered in this one section, with one-click links to
+                  the standalone Core Settings section and the Xray
+                  config page, so nothing core-related is hunted for in
+                  three places. */}
+              <Divider titlePlacement="start">
+                <Space>
+                  <span>{t('pages.settings.coreSection')}</span>
+                  <Button size="small" onClick={() => navigate('/core-settings')}>
+                    {t('pages.settings.coreSettingsLink')}
+                  </Button>
+                  <Button size="small" onClick={() => navigate('/xray')}>
+                    {t('pages.settings.xrayConfigLink')}
+                  </Button>
+                </Space>
+              </Divider>
+
               <SettingListItem
                 paddings="small"
                 title={t('pages.settings.panelOutbound')}
@@ -371,6 +415,27 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
                   onChange={(v) =>
                     updateSetting({ panelOutbound: (v as string | undefined) || '' })
                   }
+                />
+              </SettingListItem>
+
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.restartXrayOnClientDisable')}
+                description={t('pages.settings.restartXrayOnClientDisableDesc')}
+              >
+                <Switch
+                  checked={allSetting.restartXrayOnClientDisable}
+                  onChange={(v) => updateSetting({ restartXrayOnClientDisable: v })}
+                />
+              </SettingListItem>
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.restartXrayOnClientDepleted')}
+              >
+                <Switch
+                  aria-label={t('pages.settings.restartXrayOnClientDepleted')}
+                  checked={allSetting.restartXrayOnClientDepleted}
+                  onChange={(v) => updateSetting({ restartXrayOnClientDepleted: v })}
                 />
               </SettingListItem>
 
@@ -425,26 +490,6 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
                 />
               </SettingListItem>
 
-              <SettingListItem
-                paddings="small"
-                title={t('pages.settings.restartXrayOnClientDisable')}
-                description={t('pages.settings.restartXrayOnClientDisableDesc')}
-              >
-                <Switch
-                  checked={allSetting.restartXrayOnClientDisable}
-                  onChange={(v) => updateSetting({ restartXrayOnClientDisable: v })}
-                />
-              </SettingListItem>
-              <SettingListItem
-                paddings="small"
-                title={t('pages.settings.restartXrayOnClientDepleted')}
-              >
-                <Switch
-                  aria-label={t('pages.settings.restartXrayOnClientDepleted')}
-                  checked={allSetting.restartXrayOnClientDepleted}
-                  onChange={(v) => updateSetting({ restartXrayOnClientDepleted: v })}
-                />
-              </SettingListItem>
               <SettingListItem paddings="small" title={t('pages.settings.nodeTrafficFetchTimeout')}>
                 <InputNumber
                   min={1}
@@ -463,6 +508,20 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
                   style={{ width: '100%' }}
                   options={langOptions}
                 />
+              </SettingListItem>
+
+              {/* Backup/restore lives in Settings too (Rebecca places
+                  backup export/import in its settings surface); this
+                  reuses the dashboard's BackupModal and endpoints. */}
+              <Divider titlePlacement="start">{t('pages.settings.backupSection')}</Divider>
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.backupRestore')}
+                description={t('pages.settings.backupRestoreDesc')}
+              >
+                <Button onClick={() => setBackupOpen(true)}>
+                  {t('pages.settings.backupOpen')}
+                </Button>
               </SettingListItem>
             </>
           ),
@@ -503,38 +562,6 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
                   max={100}
                   style={{ width: '100%' }}
                   onChange={onNumber((v) => updateSetting({ trafficDiff: v }))}
-                />
-              </SettingListItem>
-            </>
-          ),
-        },
-        {
-          key: '3',
-          label: catTabLabel(
-            <SafetyCertificateOutlined aria-hidden />,
-            t('pages.settings.certs'),
-            isMobile,
-          ),
-          children: (
-            <>
-              <SettingListItem
-                paddings="small"
-                title={t('pages.settings.publicKeyPath')}
-                description={t('pages.settings.publicKeyPathDesc')}
-              >
-                <Input
-                  value={allSetting.webCertFile}
-                  onChange={(e) => updateSetting({ webCertFile: e.target.value })}
-                />
-              </SettingListItem>
-              <SettingListItem
-                paddings="small"
-                title={t('pages.settings.privateKeyPath')}
-                description={t('pages.settings.privateKeyPathDesc')}
-              >
-                <Input
-                  value={allSetting.webKeyFile}
-                  onChange={(e) => updateSetting({ webKeyFile: e.target.value })}
                 />
               </SettingListItem>
             </>
@@ -845,5 +872,12 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
         },
       ]}
     />
+    <BackupModal
+      open={backupOpen}
+      basePath={allSetting.webBasePath}
+      onClose={() => setBackupOpen(false)}
+      onBusy={() => {}}
+    />
+    </>
   );
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/tooti4270/pw-panel/v3/internal/web/entity"
 	"github.com/tooti4270/pw-panel/v3/internal/web/middleware"
+	"github.com/tooti4270/pw-panel/v3/internal/web/service"
 	"github.com/tooti4270/pw-panel/v3/internal/web/session"
 
 	"github.com/gin-gonic/gin"
@@ -44,7 +45,7 @@ func (a *XUIController) initRouter(g *gin.RouterGroup) {
 	g.GET("/xray", a.panelSPA)
 	g.GET("/outbound", a.panelSPA)
 	g.GET("/routing", a.panelSPA)
-	g.GET("/api-docs", a.panelSPA)
+	g.GET("/api-docs", a.apiDocsSPA)
 
 	// SPA pages built by Vite don't have a server-rendered <meta name="csrf-token">,
 	// so they fetch the session token via this endpoint at startup and replay it
@@ -57,6 +58,18 @@ func (a *XUIController) initRouter(g *gin.RouterGroup) {
 // mounts the matching page on the client.
 func (a *XUIController) panelSPA(c *gin.Context) {
 	serveDistPage(c, "index.html")
+}
+
+// apiDocsSPA serves the shell for the API documentation page only while
+// the apiDocsEnabled setting is on (Rebecca's api_docs_enabled gates the
+// docs routes the same way). A settings read error fails open.
+func (a *XUIController) apiDocsSPA(c *gin.Context) {
+	var settingSvc service.SettingService
+	if enabled, err := settingSvc.GetApiDocsEnabled(); err == nil && !enabled {
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	a.panelSPA(c)
 }
 
 // HandleNoRoutePanelSPA serves the React shell for client-side routes that were

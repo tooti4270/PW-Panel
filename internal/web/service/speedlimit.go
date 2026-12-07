@@ -199,8 +199,23 @@ func loadSpeedPolicies(nodeId *int) ([]*model.Inbound, map[int][]model.Client, m
 	return inbounds, clientsBy, usage, nil
 }
 
+// speedLimitMasterEnabled reads the speedLimitEnabled master toggle
+// (Rebecca's user_speed_limit_enabled). A read error fails open to the
+// pre-existing behaviour (limits on).
+func speedLimitMasterEnabled() bool {
+	var settingSvc SettingService
+	enabled, err := settingSvc.GetSpeedLimitEnabled()
+	if err != nil {
+		return true
+	}
+	return enabled
+}
+
 // LocalSpeedLimitDocument renders the local core's document.
 func LocalSpeedLimitDocument() ([]byte, error) {
+	if !speedLimitMasterEnabled() {
+		return speedLimitDocument(nil, nil, nil)
+	}
 	inbounds, clientsBy, usage, err := loadSpeedPolicies(nil)
 	if err != nil {
 		return nil, err
@@ -211,6 +226,9 @@ func LocalSpeedLimitDocument() ([]byte, error) {
 // NodeSpeedLimitDocument renders one agent node's document (the same
 // schema the local core consumes).
 func NodeSpeedLimitDocument(nodeId int) ([]byte, error) {
+	if !speedLimitMasterEnabled() {
+		return speedLimitDocument(nil, nil, nil)
+	}
 	inbounds, clientsBy, usage, err := loadSpeedPolicies(&nodeId)
 	if err != nil {
 		return nil, err

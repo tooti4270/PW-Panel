@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"strconv"
@@ -81,11 +82,56 @@ func (a *SettingController) initRouter(g *gin.RouterGroup) {
 	g.POST("/apiTokens/create", a.createApiToken)
 	g.POST("/apiTokens/delete/:id", a.deleteApiToken)
 	g.POST("/apiTokens/setEnabled/:id", a.setApiTokenEnabled)
+	g.GET("/certStatus", a.getCertStatus)
+	g.POST("/uploadSubCert", a.uploadSubCert)
 	g.POST("/testSmtp", a.testSmtp)
 	g.POST("/testTgBot", a.testTgBot)
 	g.POST("/tgBotCapabilities", a.tgBotCapabilities)
 	g.POST("/testDiscord", a.testDiscord)
 	g.POST("/testWechat", a.testWechat)
+}
+
+// getCertStatus reports the panel and subscription certificate files'
+// state for the Settings → SSL tab.
+func (a *SettingController) getCertStatus(c *gin.Context) {
+	jsonObj(c, a.settingService.CertStatus(), nil)
+}
+
+// uploadSubCert accepts a PEM certificate + key pair (multipart fields
+// "cert" and "key"), validates them, and stores them as the subscription
+// server's certificate. Applies on the next panel restart.
+func (a *SettingController) uploadSubCert(c *gin.Context) {
+	read := func(field string) ([]byte, error) {
+		fh, err := c.FormFile(field)
+		if err != nil {
+			return nil, err
+		}
+		if fh.Size > 1<<20 {
+			return nil, errors.New(field + " file too large")
+		}
+		f, err := fh.Open()
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		return io.ReadAll(f)
+	}
+	certPEM, err := read("cert")
+	if err != nil {
+		pureJsonMsg(c, http.StatusOK, false, err.Error())
+		return
+	}
+	keyPEM, err := read("key")
+	if err != nil {
+		pureJsonMsg(c, http.StatusOK, false, err.Error())
+		return
+	}
+	certPath, keyPath, err := a.settingService.SaveSubCertificate(certPEM, keyPEM)
+	if err != nil {
+		pureJsonMsg(c, http.StatusOK, false, err.Error())
+		return
+	}
+	jsonObj(c, gin.H{"certFile": certPath, "keyFile": keyPath, "restartRequired": true}, nil)
 }
 
 func (a *SettingController) validateRegex(c *gin.Context) {

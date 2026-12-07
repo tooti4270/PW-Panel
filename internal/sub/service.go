@@ -65,8 +65,16 @@ type SubService struct {
 	calendarExpireLocation     *time.Location
 	subExpiredTemplate         string
 	subTrafficDepletedTemplate string
-	inboundService             service.InboundService
-	settingService             service.SettingService
+	subDisabledTemplate        string
+	// readOnlyCache carries the subReadOnly value from the per-request
+	// settings batch (loadRemarkSettings) to RecordSubscriptionFetch, so
+	// the fetch-bookkeeping gate costs no extra settings query — the
+	// panel reads settings exactly once per subscription request. It is
+	// shared by pointer across ForRequest copies; nil on bare services,
+	// which fall back to a direct read.
+	readOnlyCache  *subReadOnlyCache
+	inboundService service.InboundService
+	settingService service.SettingService
 	// nodesByID is populated per request from the Node table so
 	// resolveInboundAddress can return the node's address for any
 	// inbound whose NodeID is set. Keeps the per-link host derivation
@@ -138,7 +146,28 @@ type tuicLinkInstance struct {
 func NewSubService(remarkTemplate string) *SubService {
 	return &SubService{
 		remarkTemplate: remarkTemplate,
+		readOnlyCache:  &subReadOnlyCache{},
 	}
+}
+
+// subReadOnlyCache is the loaded-once carrier for the subReadOnly
+// setting between the render path and the fetch bookkeeping.
+type subReadOnlyCache struct {
+	mu     sync.Mutex
+	loaded bool
+	value  bool
+}
+
+func (c *subReadOnlyCache) store(v bool) {
+	c.mu.Lock()
+	c.loaded, c.value = true, v
+	c.mu.Unlock()
+}
+
+func (c *subReadOnlyCache) get() (value, loaded bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.value, c.loaded
 }
 
 // enableSettingsCache gives the subscription server's service its inbound settings cache, purged
@@ -376,6 +405,9 @@ func (s *SubService) loadRemarkSettings(settings service.SubscriptionRenderSetti
 	if s.subTrafficDepletedTemplate == "" {
 		s.subTrafficDepletedTemplate = service.DefaultSubTrafficDepletedTemplate
 	}
+	if s.subDisabledTemplate == "" {
+		s.subDisabledTemplate = service.DefaultSubDisabledTemplate
+	}
 	if settings.Datepicker != "" {
 		s.datepicker = settings.Datepicker
 	}
@@ -390,6 +422,12 @@ func (s *SubService) loadRemarkSettings(settings service.SubscriptionRenderSetti
 	}
 	if settings.TrafficDepletedTemplate != "" {
 		s.subTrafficDepletedTemplate = settings.TrafficDepletedTemplate
+	}
+	if settings.DisabledTemplate != "" {
+		s.subDisabledTemplate = settings.DisabledTemplate
+	}
+	if s.readOnlyCache != nil {
+		s.readOnlyCache.store(settings.ReadOnly)
 	}
 }
 
@@ -515,6 +553,24 @@ func (s *SubService) RecordSubscriptionFetch(subId string) error {
 	if strings.TrimSpace(subId) == "" {
 		return nil
 	}
+	// subReadOnly (Rebecca's subscription_read_only): serving must not
+	// write bookkeeping while it is on. The value normally arrives via
+	// the per-request settings batch (readOnlyCache), keeping the
+	// once-per-request settings read; a service that never prepared a
+	// request reads it directly. Fail open — a settings read error
+	// keeps the pre-existing recording behaviour.
+	readOnly, loaded := false, false
+	if s.readOnlyCache != nil {
+		readOnly, loaded = s.readOnlyCache.get()
+	}
+	if !loaded {
+		if v, err := s.settingService.GetSubReadOnly(); err == nil {
+			readOnly = v
+		}
+	}
+	if readOnly {
+		return nil
+	}
 	return database.GetDB().Model(&xray.ClientTraffic{}).
 		Where("email IN (SELECT email FROM clients WHERE sub_id = ?)", subId).
 		Update("last_sub_fetch", time.Now().UnixMilli()).Error
@@ -532,6 +588,7 @@ const (
 	infoNodeActive
 	infoNodeExpired
 	infoNodeDepleted
+	infoNodeDisabled
 )
 
 func (s *SubService) resolveInfoNodeRemark(subId string, uniqueEmails []string, traffic xray.ClientTraffic, hasEntries bool) (infoNodeMode, string) {
@@ -573,6 +630,22 @@ func (s *SubService) resolveInfoNodeRemark(subId string, uniqueEmails []string, 
 			remark = "Traffic Depleted"
 		}
 		return infoNodeDepleted, remark
+	}
+
+	// Disabled: the subscription resolves to real clients but none of
+	// them is enabled (traffic.Enable carries hasEnabledClient), so no
+	// link was produced. Rebecca's placeholder policy serves a remark
+	// profile for this state; PW's info node is the equivalent surface.
+	if !traffic.Enable && len(uniqueEmails) > 0 {
+		tmpl := s.subDisabledTemplate
+		if tmpl == "" {
+			tmpl = service.DefaultSubDisabledTemplate
+		}
+		remark := expandRemarkVars(tmpl, ctx)
+		if strings.TrimSpace(remark) == "" {
+			remark = "Subscription Disabled"
+		}
+		return infoNodeDisabled, remark
 	}
 
 	if hasEntries {
@@ -741,7 +814,7 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 
 	if mode, remark := s.resolveInfoNodeRemark(subId, uniqueEmails, traffic, len(result) > 0); mode != infoNodeNone {
 		dummyLink := (statusNode{remark: remark}).link()
-		if mode == infoNodeExpired || mode == infoNodeDepleted {
+		if mode == infoNodeExpired || mode == infoNodeDepleted || mode == infoNodeDisabled {
 			return []string{dummyLink}, emails, lastOnline, traffic, nil
 		}
 		result = append([]string{dummyLink}, result...)

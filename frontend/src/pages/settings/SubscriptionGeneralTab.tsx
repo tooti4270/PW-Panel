@@ -5,7 +5,6 @@ import {
   IdcardOutlined,
   InfoCircleOutlined,
   NodeIndexOutlined,
-  SafetyCertificateOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -63,6 +62,16 @@ export default function SubscriptionGeneralTab({
                 <Switch
                   checked={allSetting.subEnable}
                   onChange={(v) => updateSetting({ subEnable: v })}
+                />
+              </SettingListItem>
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.subReadOnly')}
+                description={t('pages.settings.subReadOnlyDesc')}
+              >
+                <Switch
+                  checked={allSetting.subReadOnly}
+                  onChange={(v) => updateSetting({ subReadOnly: v })}
                 />
               </SettingListItem>
               <SettingListItem
@@ -281,6 +290,18 @@ export default function SubscriptionGeneralTab({
 
               <SettingListItem
                 paddings="small"
+                title={t('pages.settings.subDisabledTemplate')}
+                description={t('pages.settings.subDisabledTemplateDesc')}
+              >
+                <RemarkTemplateField
+                  value={allSetting.subDisabledTemplate}
+                  onChange={(v) => updateSetting({ subDisabledTemplate: v })}
+                  maxLength={256}
+                />
+              </SettingListItem>
+
+              <SettingListItem
+                paddings="small"
                 title={t('pages.settings.subUpdates')}
                 badge={<DefaultSettingTag settingKey="subUpdates" value={allSetting.subUpdates} />}
                 description={t('pages.settings.subUpdatesDesc')}
@@ -469,38 +490,6 @@ export default function SubscriptionGeneralTab({
                   placeholder={'REGION=eu-west\nTIER=gold'}
                   onChange={(e) => updateSetting({ subHostCustomVars: e.target.value })}
                   autoSize={{ minRows: 2, maxRows: 6 }}
-                />
-              </SettingListItem>
-            </>
-          ),
-        },
-        {
-          key: '4',
-          label: catTabLabel(
-            <SafetyCertificateOutlined aria-hidden />,
-            t('pages.settings.certs'),
-            isMobile,
-          ),
-          children: (
-            <>
-              <SettingListItem
-                paddings="small"
-                title={t('pages.settings.subCertPath')}
-                description={t('pages.settings.subCertPathDesc')}
-              >
-                <Input
-                  value={allSetting.subCertFile}
-                  onChange={(e) => updateSetting({ subCertFile: e.target.value })}
-                />
-              </SettingListItem>
-              <SettingListItem
-                paddings="small"
-                title={t('pages.settings.subKeyPath')}
-                description={t('pages.settings.subKeyPathDesc')}
-              >
-                <Input
-                  value={allSetting.subKeyFile}
-                  onChange={(e) => updateSetting({ subKeyFile: e.target.value })}
                 />
               </SettingListItem>
             </>

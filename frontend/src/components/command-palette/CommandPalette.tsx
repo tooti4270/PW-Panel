@@ -24,6 +24,7 @@ import {
   MoonOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SafetyCertificateOutlined,
   SafetyOutlined,
   SearchOutlined,
   SettingOutlined,
@@ -391,18 +392,11 @@ export default function CommandPalette() {
 
     const settingsSubSections = [
       {
-        path: '/settings#general',
+        path: '/settings#panel',
         title: `${t('menu.settings')} · ${t('pages.settings.panelSettings')}`,
         subtitle: t('pages.settings.panelSettings'),
-        keywords: ['general', 'webPort', 'webBasePath', 'listenIP', 'ssl', 'certificate'],
+        keywords: ['general', 'webPort', 'webBasePath', 'listenIP'],
         icon: <SettingOutlined aria-hidden />,
-      },
-      {
-        path: '/settings#security',
-        title: `${t('menu.settings')} · ${t('pages.settings.securitySettings')}`,
-        subtitle: t('pages.settings.securitySettings'),
-        keywords: ['security', 'password', 'username', '2fa', 'two factor', 'login limit'],
-        icon: <SafetyOutlined aria-hidden />,
       },
       {
         path: '/settings#telegram',
@@ -410,6 +404,27 @@ export default function CommandPalette() {
         subtitle: t('pages.settings.TGBotSettings'),
         keywords: ['telegram', 'tgbot', 'bot token', 'chat id', 'notifications', 'alerts'],
         icon: <TelegramFilled aria-hidden />,
+      },
+      {
+        path: '/settings#subscriptions',
+        title: `${t('menu.settings')} · ${t('pages.settings.subSettings')}`,
+        subtitle: t('pages.settings.subSettings'),
+        keywords: ['subscription', 'subPort', 'subURI', 'subDomain', 'reverse proxy'],
+        icon: <CloudServerOutlined aria-hidden />,
+      },
+      {
+        path: '/settings#ssl',
+        title: `${t('menu.settings')} · ${t('pages.settings.sslSettings')}`,
+        subtitle: t('pages.settings.sslSettings'),
+        keywords: ['ssl', 'certificate', 'cert', 'key', 'tls', 'upload'],
+        icon: <SafetyCertificateOutlined aria-hidden />,
+      },
+      {
+        path: '/settings#security',
+        title: `${t('menu.settings')} · ${t('pages.settings.securitySettings')}`,
+        subtitle: t('pages.settings.securitySettings'),
+        keywords: ['security', 'password', 'username', '2fa', 'two factor', 'login limit'],
+        icon: <SafetyOutlined aria-hidden />,
       },
       {
         path: '/settings#email',
@@ -424,13 +439,6 @@ export default function CommandPalette() {
         subtitle: t('pages.settings.discordSettings'),
         keywords: ['discord', 'bot', 'channel', 'notifications', 'alerts'],
         icon: <DiscordOutlined aria-hidden />,
-      },
-      {
-        path: '/settings#subscription',
-        title: `${t('menu.settings')} · ${t('pages.settings.subSettings')}`,
-        subtitle: t('pages.settings.subSettings'),
-        keywords: ['subscription', 'subPort', 'subURI', 'subDomain', 'reverse proxy'],
-        icon: <CloudServerOutlined aria-hidden />,
       },
       {
         path: '/settings#subscription-formats',

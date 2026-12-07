@@ -37,6 +37,10 @@ export class AllSetting {
   subExpiredTemplate = '⛔ {{EMAIL}} | Expired: {{EXPIRE_DATE}}';
   subTrafficDepletedTemplate =
     '🚫 {{EMAIL}} | Traffic Depleted | {{TRAFFIC_USED}}/{{TRAFFIC_TOTAL}}';
+  subDisabledTemplate = '🚫 {{EMAIL}} | Subscription Disabled';
+  apiDocsEnabled = true;
+  speedLimitEnabled = true;
+  subReadOnly = false;
   datepicker: 'gregorian' | 'jalalian' = 'gregorian';
   tgBotEnable = false;
   tgBotToken = '';

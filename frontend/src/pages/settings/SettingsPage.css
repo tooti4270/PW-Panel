@@ -2,6 +2,30 @@
   margin-bottom: 10px;
 }
 
+/* Settings mirror (2026-12-07): Rebecca-style top bar — pill tabs on
+   one side, save/restart actions on the other, content stacked below. */
+.settings-tabbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.settings-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.settings-tabbar-actions {
+  margin-inline-start: auto;
+}
+
+.settings-info-alert {
+  margin-bottom: 4px;
+}
+
 .ldap-no-inbounds {
   margin-top: 6px;
   color: var(--ant-color-text-tertiary);

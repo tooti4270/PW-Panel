@@ -21,6 +21,7 @@ import {
   MoonOutlined,
   PushpinFilled,
   PushpinOutlined,
+  SafetyCertificateOutlined,
   SafetyOutlined,
   SearchOutlined,
   SettingOutlined,
@@ -179,21 +180,33 @@ export default function AppSidebar() {
   const utilItems = useMemo(() => tabs.filter((tab) => tab.key === LOGOUT_KEY), [tabs]);
 
   const settingsChildren = useMemo<NonNullable<MenuProps['items']>>(() => {
+    // Rebecca tab order (Settings mirror, 2026-12-07): Panel, Telegram,
+    // Subscriptions, SSL, then PW's extra sections.
     const children: NonNullable<MenuProps['items']> = [
       {
-        key: '/settings#general',
+        key: '/settings#panel',
         icon: <SettingOutlined aria-hidden />,
         label: t('pages.settings.panelSettings'),
-      },
-      {
-        key: '/settings#security',
-        icon: <SafetyOutlined aria-hidden />,
-        label: t('pages.settings.securitySettings'),
       },
       {
         key: '/settings#telegram',
         icon: <TelegramFilled aria-hidden />,
         label: t('pages.settings.TGBotSettings'),
+      },
+      {
+        key: '/settings#subscriptions',
+        icon: <CloudServerOutlined aria-hidden />,
+        label: t('pages.settings.subSettings'),
+      },
+      {
+        key: '/settings#ssl',
+        icon: <SafetyCertificateOutlined aria-hidden />,
+        label: t('pages.settings.sslSettings'),
+      },
+      {
+        key: '/settings#security',
+        icon: <SafetyOutlined aria-hidden />,
+        label: t('pages.settings.securitySettings'),
       },
       {
         key: '/settings#email',
@@ -209,11 +222,6 @@ export default function AppSidebar() {
         key: '/settings#wechat',
         icon: <WechatOutlined aria-hidden />,
         label: t('pages.settings.wechatSettings'),
-      },
-      {
-        key: '/settings#subscription',
-        icon: <CloudServerOutlined aria-hidden />,
-        label: t('pages.settings.subSettings'),
       },
     ];
     if (showSubFormats) {

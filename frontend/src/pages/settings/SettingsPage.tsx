@@ -7,14 +7,26 @@ import {
   Card,
   Col,
   ConfigProvider,
+  Divider,
   FloatButton,
   Layout,
   Modal,
   Row,
+  Segmented,
   Space,
   Spin,
   message,
 } from 'antd';
+import {
+  CloudServerOutlined,
+  DiscordOutlined,
+  MailOutlined,
+  SafetyCertificateOutlined,
+  SafetyOutlined,
+  SettingOutlined,
+  TelegramFilled,
+  WechatOutlined,
+} from '@ant-design/icons';
 
 import { HttpUtil, PromiseUtil } from '@/utils';
 import { setMessageInstance } from '@/utils/messageBus';
@@ -33,6 +45,7 @@ import WechatTab from './WechatTab';
 import SubscriptionGeneralTab from './SubscriptionGeneralTab';
 import SubscriptionFormatsTab from './SubscriptionFormatsTab';
 import SubscriptionBalancersTab from './SubscriptionBalancersTab';
+import SslTab from './SslTab';
 import { panelUrlAfterRestart } from './restart-url';
 import './SettingsPage.css';
 
@@ -41,17 +54,38 @@ interface ApiMsg {
   obj?: unknown;
 }
 
+// Rebecca-style tab order (Settings mirror, 2026-12-07): Panel,
+// Telegram, Subscriptions, SSL first — Rebecca's own settings tabs —
+// then PW's extra tabs (Security, Email, Discord, Wechat) in the same
+// visual language. The three former subscription tabs stack as
+// sections inside the single Subscriptions tab, like Rebecca's
+// stacked cards.
 const tabSlugs = [
-  'general',
-  'security',
+  'panel',
   'telegram',
+  'subscriptions',
+  'ssl',
+  'security',
   'email',
   'discord',
   'wechat',
-  'subscription',
-  'subscription-formats',
-  'subscription-balancers',
 ];
+
+// Hash slugs from before the mirror keep working: #general is the
+// Panel tab, and the three subscription slugs land on the stacked
+// Subscriptions tab (the formats/balancers ones scroll to their
+// section).
+const legacySlugMap: Record<string, string> = {
+  general: 'panel',
+  subscription: 'subscriptions',
+  'subscription-formats': 'subscriptions',
+  'subscription-balancers': 'subscriptions',
+};
+
+const sectionAnchorBySlug: Record<string, string> = {
+  'subscription-formats': 'settings-sub-formats',
+  'subscription-balancers': 'settings-sub-balancers',
+};
 
 function scrollTarget() {
   return document.getElementById('content-layout') as HTMLElement;
@@ -83,7 +117,17 @@ export default function SettingsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const slug = location.hash.replace(/^#/, '');
-  const activeSlug = tabSlugs.includes(slug) ? slug : 'general';
+  const activeSlug = tabSlugs.includes(slug) ? slug : (legacySlugMap[slug] ?? 'panel');
+
+  // Legacy subscription deep links scroll to their stacked section.
+  useEffect(() => {
+    const anchor = sectionAnchorBySlug[slug];
+    if (!anchor || activeSlug !== 'subscriptions') return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [slug, activeSlug]);
 
   // Core Settings moved out of Settings into its own section; old
   // bookmarks and links to the tab land on the new page, not a dead tab.
@@ -176,6 +220,48 @@ export default function SettingsPage() {
     return classes.join(' ');
   }, [isDark, isUltra]);
 
+  const tabOptions = useMemo(
+    () => [
+      {
+        value: 'panel',
+        label: t('pages.settings.panelSettings'),
+        icon: <SettingOutlined aria-hidden />,
+      },
+      {
+        value: 'telegram',
+        label: t('pages.settings.TGBotSettings'),
+        icon: <TelegramFilled aria-hidden />,
+      },
+      {
+        value: 'subscriptions',
+        label: t('pages.settings.subSettings'),
+        icon: <CloudServerOutlined aria-hidden />,
+      },
+      {
+        value: 'ssl',
+        label: t('pages.settings.sslSettings'),
+        icon: <SafetyCertificateOutlined aria-hidden />,
+      },
+      {
+        value: 'security',
+        label: t('pages.settings.securitySettings'),
+        icon: <SafetyOutlined aria-hidden />,
+      },
+      { value: 'email', label: t('pages.settings.emailSettings'), icon: <MailOutlined aria-hidden /> },
+      {
+        value: 'discord',
+        label: t('pages.settings.discordSettings'),
+        icon: <DiscordOutlined aria-hidden />,
+      },
+      {
+        value: 'wechat',
+        label: t('pages.settings.wechatSettings'),
+        icon: <WechatOutlined aria-hidden />,
+      },
+    ],
+    [t],
+  );
+
   const categoryBody = useMemo(() => {
     switch (activeSlug) {
       case 'security':
@@ -200,16 +286,26 @@ export default function SettingsPage() {
             hasPendingChanges={!saveDisabled}
           />
         );
-      case 'subscription':
-        return <SubscriptionGeneralTab allSetting={allSetting} updateSetting={updateSetting} />;
-      case 'subscription-formats':
-        return <SubscriptionFormatsTab allSetting={allSetting} updateSetting={updateSetting} />;
-      case 'subscription-balancers':
-        return <SubscriptionBalancersTab allSetting={allSetting} updateSetting={updateSetting} />;
+      case 'ssl':
+        return <SslTab allSetting={allSetting} updateSetting={updateSetting} />;
+      case 'subscriptions':
+        return (
+          <>
+            <SubscriptionGeneralTab allSetting={allSetting} updateSetting={updateSetting} />
+            <div id="settings-sub-formats">
+              <Divider titlePlacement="start">{t('menu.subFormats')}</Divider>
+            </div>
+            <SubscriptionFormatsTab allSetting={allSetting} updateSetting={updateSetting} />
+            <div id="settings-sub-balancers">
+              <Divider titlePlacement="start">{t('pages.settings.subBalancers.menu')}</Divider>
+            </div>
+            <SubscriptionBalancersTab allSetting={allSetting} updateSetting={updateSetting} />
+          </>
+        );
       default:
         return <GeneralTab allSetting={allSetting} updateSetting={updateSetting} />;
     }
-  }, [activeSlug, allSetting, updateSetting, savePayload, saveDisabled]);
+  }, [activeSlug, allSetting, updateSetting, savePayload, saveDisabled, t]);
 
   return (
     <ConfigProvider theme={antdThemeConfig}>
@@ -253,29 +349,37 @@ export default function SettingsPage() {
 
                   <Row gutter={[isMobile ? 8 : 16, isMobile ? 0 : 12]}>
                     <Col span={24}>
-                      <Card hoverable>
-                        <Row className="header-row">
-                          <Col xs={24} sm={10} className="header-actions">
-                            <Space>
-                              <Button type="primary" disabled={saveDisabled} onClick={onSave}>
-                                {t('pages.settings.save')}
-                              </Button>
-                              <Button
-                                type="primary"
-                                danger
-                                disabled={!saveDisabled}
-                                onClick={restartPanel}
-                              >
-                                {t('pages.settings.restartPanel')}
-                              </Button>
-                            </Space>
-                          </Col>
-                          <Col xs={24} sm={14} className="header-info">
-                            <FloatButton.BackTop target={scrollTarget} visibilityHeight={200} />
-                            <Alert type="warning" showIcon title={t('pages.settings.infoDesc')} />
-                          </Col>
-                        </Row>
-                      </Card>
+                      {/* Rebecca-style settings bar: pill tabs on one
+                          side, the Save action on the other. */}
+                      <div className="settings-tabbar">
+                        <Segmented
+                          className="settings-tabs"
+                          size="large"
+                          value={activeSlug}
+                          onChange={(value) => navigate(`/settings#${value}`)}
+                          options={tabOptions}
+                        />
+                        <Space className="settings-tabbar-actions">
+                          <Button type="primary" disabled={saveDisabled} onClick={onSave}>
+                            {t('pages.settings.save')}
+                          </Button>
+                          <Button
+                            type="primary"
+                            danger
+                            disabled={!saveDisabled}
+                            onClick={restartPanel}
+                          >
+                            {t('pages.settings.restartPanel')}
+                          </Button>
+                        </Space>
+                      </div>
+                      <FloatButton.BackTop target={scrollTarget} visibilityHeight={200} />
+                      <Alert
+                        type="warning"
+                        showIcon
+                        title={t('pages.settings.infoDesc')}
+                        className="settings-info-alert"
+                      />
                     </Col>
 
                     <Col span={24}>

@@ -2438,6 +2438,18 @@ export const sections: readonly Section[] = [
         body: '{\n  "oldUsername": "admin",\n  "oldPassword": "admin",\n  "newUsername": "newadmin",\n  "newPassword": "newpass"\n}',
       },
       {
+        method: 'GET',
+        path: '/panel/api/setting/certStatus',
+        summary:
+          'Parsed status (subject, issuer, expiry, days left) of the panel and subscription certificate files configured in Settings.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/setting/uploadSubCert',
+        summary:
+          'Upload a PEM certificate + key pair (multipart fields cert and key) for the subscription server. The pair is validated, stored by the panel, and applies on the next restart.',
+      },
+      {
         method: 'POST',
         path: '/panel/api/setting/restartPanel',
         summary:

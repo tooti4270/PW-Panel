@@ -17195,6 +17195,66 @@
         }
       }
     },
+    "/panel/api/setting/certStatus": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Parsed status (subject, issuer, expiry, days left) of the panel and subscription certificate files configured in Settings.",
+        "operationId": "get_panel_api_setting_certStatus",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/setting/uploadSubCert": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Upload a PEM certificate + key pair (multipart fields cert and key) for the subscription server. The pair is validated, stored by the panel, and applies on the next restart.",
+        "operationId": "post_panel_api_setting_uploadSubCert",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/setting/restartPanel": {
       "post": {
         "tags": [

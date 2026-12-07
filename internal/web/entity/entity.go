@@ -60,6 +60,11 @@ type AllSetting struct {
 	SubCalendarExpireInclusive bool   `json:"subCalendarExpireInclusive" form:"subCalendarExpireInclusive"`
 	SubExpiredTemplate         string `json:"subExpiredTemplate" form:"subExpiredTemplate"`
 	SubTrafficDepletedTemplate string `json:"subTrafficDepletedTemplate" form:"subTrafficDepletedTemplate"`
+	SubDisabledTemplate        string `json:"subDisabledTemplate" form:"subDisabledTemplate"`
+	// Rebecca-parity runtime toggles (Settings mirror, 2026-12-07).
+	ApiDocsEnabled    bool `json:"apiDocsEnabled" form:"apiDocsEnabled"`
+	SpeedLimitEnabled bool `json:"speedLimitEnabled" form:"speedLimitEnabled"`
+	SubReadOnly       bool `json:"subReadOnly" form:"subReadOnly"`
 	Datepicker                 string `json:"datepicker" form:"datepicker"`
 
 	TgBotEnable     bool   `json:"tgBotEnable" form:"tgBotEnable"`
