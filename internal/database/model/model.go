@@ -82,7 +82,31 @@ type User struct {
 	Permissions     Permission         `json:"-" gorm:"default:0"`
 	ProfileId       int                `json:"profileId" gorm:"default:0"`
 	ResolvedProfile *PermissionProfile `json:"-" gorm:"-"`
-	IsReseller      bool               `json:"isReseller" gorm:"default:0"`
+
+	// Wave-1 admin lifecycle (Rebecca parity; plain admins only — resellers
+	// are governed by their wallet cutoff, the super admin is exempt).
+	// ExpireAt is unix SECONDS, 0 = never. UsersLimit / DataLimitBytes are
+	// global caps over the admin's attributed clients (0 = unlimited);
+	// TrafficLimitMode picks which counter DataLimitBytes reads: "used"
+	// (live usage) or "created" (sum of client quotas). DisabledReason is
+	// the system-set reason shown on the admins table while the lifecycle
+	// holds the admin down ("" = not lifecycle-disabled). AutoDisabled +
+	// LifecycleClients/LifecycleHadLogin are the reconciler's restore
+	// bookkeeping, mirroring ResellerProfile's cutoff fields.
+	ExpireAt          int64  `json:"expireAt" gorm:"default:0"`
+	UsersLimit        int    `json:"usersLimit" gorm:"default:0"`
+	DataLimitBytes    int64  `json:"dataLimitBytes" gorm:"default:0"`
+	TrafficLimitMode  string `json:"trafficLimitMode" gorm:"default:'used'"`
+	DisabledReason    string `json:"disabledReason" gorm:"default:''"`
+	AutoDisabled      bool   `json:"autoDisabled" gorm:"default:0"`
+	LifecycleClients  string `json:"-" gorm:"default:''"` // JSON []string of emails it disabled
+	LifecycleHadLogin bool   `json:"-" gorm:"default:0"`
+	// Deleted is the soft-delete flag: the row, its wallet profile and its
+	// ledger history stay; the account can no longer log in (Enable is
+	// also cleared and LoginEpoch bumped, revoking sessions) and it is
+	// hidden from the admin/reseller lists.
+	Deleted    bool `json:"deleted" gorm:"default:0"`
+	IsReseller bool `json:"isReseller" gorm:"default:0"`
 	Enable          bool               `json:"enable" gorm:"default:1"`
 	TwoFactorEnable bool               `json:"twoFactorEnable" gorm:"default:0"`
 	TwoFactorToken  string             `json:"-" gorm:"default:''"`

@@ -386,6 +386,9 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 	// §7a reseller cutoff evaluator + daily usage snapshots
 	_, _ = s.cron.AddJob(cadenceResellerCutoff, job.NewResellerCutoffJob())
 
+	// Wave-1 plain-admin lifecycle (expiry / global caps reconcile)
+	_, _ = s.cron.AddJob(cadenceResellerCutoff, job.NewAdminLifecycleJob())
+
 	// §9 sponsor feed fetcher (distributed mode; a no-op on the master):
 	// one fetch shortly after startup, then every 3h into the DB cache.
 	panel.StartSponsorFeedFetcher()

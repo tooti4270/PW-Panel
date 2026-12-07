@@ -10,6 +10,28 @@ const (
 	ClientScopeOwn = "own"
 )
 
+// Admin traffic-limit modes (User.TrafficLimitMode): which counter a plain
+// admin's global DataLimitBytes reads — live usage or created quota.
+const (
+	TrafficLimitUsed    = "used"
+	TrafficLimitCreated = "created"
+)
+
+// Admin lifecycle disabled reasons (User.DisabledReason codes; the UI maps
+// them to localized text).
+const (
+	AdminReasonExpired    = "expired"
+	AdminReasonUsersLimit = "users_limit"
+	AdminReasonDataLimit  = "data_limit"
+)
+
+func NormalizeTrafficLimitMode(s string) string {
+	if s == TrafficLimitCreated {
+		return TrafficLimitCreated
+	}
+	return TrafficLimitUsed
+}
+
 // PermissionProfile: a named mask + client scope layered over an admin.
 type PermissionProfile struct {
 	Id          int        `json:"id" gorm:"primaryKey;autoIncrement"`

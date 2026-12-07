@@ -67,8 +67,9 @@ func (s *UserService) CheckUser(username string, password string, twoFactorCode 
 	}
 
 	// §7a: a disabled operator cannot log in at all (fork rule; the cutoff
-	// worker disables reseller logins by flipping this flag).
-	if !user.Enable {
+	// worker disables reseller logins by flipping this flag). A
+	// soft-deleted operator is refused the same way.
+	if !user.Enable || user.Deleted {
 		return nil, errors.New("invalid credentials")
 	}
 
