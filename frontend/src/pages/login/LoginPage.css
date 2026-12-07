@@ -267,10 +267,6 @@
   padding: 24px 16px;
 }
 
-.login-loading {
-  text-align: center;
-}
-
 .login-card {
   position: relative;
   width: 100%;
@@ -328,36 +324,6 @@
   margin-bottom: 8px;
 }
 
-.brand-name {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-  color: var(--color-text);
-  background: linear-gradient(135deg, var(--color-accent), #ec4899);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.login-app.is-dark .brand-name {
-  background: linear-gradient(135deg, #60a5fa, #1d4ed8);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.brand-accent {
-  display: block;
-  width: 40px;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--color-accent), #ec4899);
-}
-
-.login-app.is-dark .brand-accent {
-  background: linear-gradient(90deg, #60a5fa, #1d4ed8);
-}
-
 .welcome {
   text-align: center;
   color: var(--color-text);
@@ -410,6 +376,25 @@
 
 .submit-row {
   margin-bottom: 0;
+}
+
+.login-error {
+  margin-bottom: 16px;
+}
+
+.login-cookie-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 16px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--color-text-subtle);
+}
+
+.login-cookie-note .anticon {
+  margin-top: 3px;
+  flex: none;
 }
 
 .login-sponsor {

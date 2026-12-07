@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Alert,
   Button,
   ConfigProvider,
   Form,
@@ -9,7 +10,6 @@ import {
   Menu,
   Popover,
   Space,
-  Spin,
   message,
 } from 'antd';
 import {
@@ -33,8 +33,6 @@ import { pauseAnimationsUntilLeave, themeModeKey, useTheme } from '@/hooks/useTh
 import { LoginFormSchema, TwoFactorCodeSchema, type LoginFormValues } from '@/schemas/login';
 import './LoginPage.css';
 
-const HEADLINE_INTERVAL_MS = 2000;
-
 type LoginForm = LoginFormValues;
 
 const basePath = window.X_UI_BASE_PATH || '';
@@ -48,31 +46,46 @@ export default function LoginPage() {
     setMessageInstance(messageApi);
   }, [messageApi]);
 
-  const [fetched, setFetched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [twoFactorEnable, setTwoFactorEnable] = useState(false);
-  const [headlineIndex, setHeadlineIndex] = useState(0);
+  const [loginError, setLoginError] = useState('');
   const methods = useForm<LoginForm>({
     defaultValues: { username: '', password: '', twoFactorCode: '' },
   });
   const [lang, setLang] = useState<string>(() => LanguageManager.getLanguage());
 
-  const headlineWords = useMemo(() => [t('pages.login.hello'), t('pages.login.title')], [t]);
+  const watchedUsername = methods.watch('username');
+  const watchedPassword = methods.watch('password');
+  const watchedTwoFactorCode = methods.watch('twoFactorCode');
+  const submitDisabled =
+    submitting ||
+    !watchedUsername?.trim() ||
+    !watchedPassword ||
+    (twoFactorEnable && !watchedTwoFactorCode?.trim());
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setHeadlineIndex((i) => (i + 1) % headlineWords.length);
-    }, HEADLINE_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [headlineWords.length]);
-
+  // The form renders immediately; the 2FA flag arrives in the background and
+  // the code field appears once it lands. An already-active session skips
+  // the form entirely and goes straight to the panel.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const msg = await HttpUtil.post('/getTwoFactorEnable');
+      const msg = await HttpUtil.post('/getTwoFactorEnable', undefined, { silent: true });
       if (cancelled) return;
       if (msg.success) setTwoFactorEnable(!!msg.obj);
-      setFetched(true);
+    })();
+    (async () => {
+      // Raw fetch on purpose: the shared HTTP layer answers a 401 by
+      // redirecting to this page, which would loop forever here. A 200
+      // from the status endpoint means a session cookie is already live.
+      try {
+        const res = await fetch(`${basePath}panel/api/server/status`, {
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        if (!cancelled && res.ok) window.location.href = basePath + 'panel/';
+      } catch {
+        // Offline or panel still starting: stay on the form.
+      }
     })();
     return () => {
       cancelled = true;
@@ -81,13 +94,18 @@ export default function LoginPage() {
 
   const onSubmit = useCallback(async (values: LoginForm) => {
     setSubmitting(true);
+    setLoginError('');
     try {
-      const msg = await HttpUtil.post('/login', values);
-      if (msg.success) window.location.href = basePath + 'panel/';
+      const msg = await HttpUtil.post('/login', values, { silent: true });
+      if (msg.success) {
+        window.location.href = basePath + 'panel/';
+      } else {
+        setLoginError(msg.msg || t('pages.login.toasts.wrongUsernameOrPassword'));
+      }
     } finally {
       setSubmitting(false);
     }
-  }, []);
+  }, [t]);
 
   const onLangChange = useCallback((next: string) => {
     setLang(next);
@@ -177,83 +195,91 @@ export default function LoginPage() {
           </div>
 
           <div className="login-wrapper">
-            {!fetched ? (
-              <div className="login-loading">
-                <Spin size="large" />
+            <div className="login-card">
+              <div className="brand">
+                <img className="brand-lockup" src={pwLogoLogin} alt="PW-Panel" />
               </div>
-            ) : (
-              <div className="login-card">
-                <div className="brand">
-                  <img className="brand-lockup" src={pwLogoLogin} alt="PW-Panel" />
-                </div>
-                <h2 className="welcome">
-                  <b key={headlineIndex}>{headlineWords[headlineIndex]}</b>
-                </h2>
+              <h2 className="welcome">
+                <b>{t('pages.login.title')}</b>
+              </h2>
 
-                <FormProvider {...methods}>
-                  <Form
-                    layout="vertical"
-                    className="login-form"
-                    onFinish={methods.handleSubmit(onSubmit)}
+              <FormProvider {...methods}>
+                <Form
+                  layout="vertical"
+                  className="login-form"
+                  onFinish={methods.handleSubmit(onSubmit)}
+                >
+                  <FormField
+                    name="username"
+                    label={t('username')}
+                    rules={{ validate: rhfZodValidate(LoginFormSchema.shape.username) }}
                   >
+                    <Input
+                      prefix={<UserOutlined aria-hidden />}
+                      autoComplete="username"
+                      size="large"
+                      placeholder={t('username')}
+                      autoFocus
+                    />
+                  </FormField>
+
+                  <FormField
+                    name="password"
+                    label={t('password')}
+                    rules={{ validate: rhfZodValidate(LoginFormSchema.shape.password) }}
+                  >
+                    <Input.Password
+                      prefix={<LockOutlined aria-hidden />}
+                      autoComplete="current-password"
+                      size="large"
+                      placeholder={t('password')}
+                    />
+                  </FormField>
+
+                  {twoFactorEnable && (
                     <FormField
-                      name="username"
-                      label={t('username')}
-                      rules={{ validate: rhfZodValidate(LoginFormSchema.shape.username) }}
+                      name="twoFactorCode"
+                      label={t('twoFactorCode')}
+                      rules={{ validate: rhfZodValidate(TwoFactorCodeSchema) }}
                     >
                       <Input
-                        prefix={<UserOutlined aria-hidden />}
-                        autoComplete="username"
+                        prefix={<KeyOutlined aria-hidden />}
+                        autoComplete="one-time-code"
                         size="large"
-                        placeholder={t('username')}
-                        autoFocus
+                        placeholder={t('twoFactorCode')}
                       />
                     </FormField>
+                  )}
 
-                    <FormField
-                      name="password"
-                      label={t('password')}
-                      rules={{ validate: rhfZodValidate(LoginFormSchema.shape.password) }}
+                  {loginError ? (
+                    <Alert
+                      className="login-error"
+                      type="error"
+                      showIcon
+                      title={t('pages.login.failedTitle')}
+                      description={loginError}
+                    />
+                  ) : null}
+
+                  <Form.Item className="submit-row">
+                    <Button
+                      type="primary"
+                      htmlType="submit"
+                      loading={submitting}
+                      disabled={submitDisabled}
+                      size="large"
+                      block
                     >
-                      <Input.Password
-                        prefix={<LockOutlined aria-hidden />}
-                        autoComplete="current-password"
-                        size="large"
-                        placeholder={t('password')}
-                      />
-                    </FormField>
-
-                    {twoFactorEnable && (
-                      <FormField
-                        name="twoFactorCode"
-                        label={t('twoFactorCode')}
-                        rules={{ validate: rhfZodValidate(TwoFactorCodeSchema) }}
-                      >
-                        <Input
-                          prefix={<KeyOutlined aria-hidden />}
-                          autoComplete="one-time-code"
-                          size="large"
-                          placeholder={t('twoFactorCode')}
-                        />
-                      </FormField>
-                    )}
-
-                    <Form.Item className="submit-row">
-                      <Button
-                        type="primary"
-                        htmlType="submit"
-                        loading={submitting}
-                        size="large"
-                        block
-                      >
-                        {t('login')}
-                      </Button>
-                    </Form.Item>
-                  </Form>
-                </FormProvider>
-                <SponsorSlot slot="login" variant="compact" className="login-sponsor" />
-              </div>
-            )}
+                      {t('login')}
+                    </Button>
+                  </Form.Item>
+                </Form>
+              </FormProvider>
+              <p className="login-cookie-note">
+                <LockOutlined aria-hidden /> {t('pages.login.cookieNote')}
+              </p>
+              <SponsorSlot slot="login" variant="compact" className="login-sponsor" />
+            </div>
           </div>
         </Layout.Content>
       </Layout>

@@ -155,6 +155,8 @@
       "hello": "Hello",
       "title": "Welcome",
       "loginAgain": "Your session has expired, please log in again",
+      "failedTitle": "Sign-in failed",
+      "cookieNote": "Your session is kept in an HttpOnly cookie; nothing is stored in the page.",
       "toasts": {
         "invalidFormData": "The input data format is invalid.",
         "emptyUsername": "Username is required",
