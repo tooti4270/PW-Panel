@@ -10,6 +10,7 @@ import {
 } from '@/schemas/protocols/inbound/masque';
 import type { MixedInboundSettings } from '@/schemas/protocols/inbound/mixed';
 import type { MtprotoClient, MtprotoInboundSettings } from '@/schemas/protocols/inbound/mtproto';
+import type { OpenvpnInboundSettings } from '@/schemas/protocols/inbound/openvpn';
 import type {
   ShadowsocksClient,
   ShadowsocksInboundSettings,
@@ -432,7 +433,8 @@ export type AnyInboundSettings =
   | MieruInboundSettings
   | TrusttunnelInboundSettings
   | AnytlsInboundSettings
-  | NaiveInboundSettings;
+  | NaiveInboundSettings
+  | OpenvpnInboundSettings;
 
 export function createDefaultInboundSettings(protocol: string): AnyInboundSettings | null {
   switch (protocol) {
@@ -476,7 +478,31 @@ export function createDefaultInboundSettings(protocol: string): AnyInboundSettin
       return createDefaultAnytlsInboundSettings();
     case 'naive':
       return createDefaultNaiveInboundSettings();
+    case 'openvpn':
+      return createDefaultOpenvpnInboundSettings();
     default:
       return null;
   }
+}
+
+// OpenVPN defaults reproduce the panel's pre-form auto behaviour
+// exactly (UDP, the panel's pushed DNS pair, the default AEAD cipher
+// pair, tls-crypt on, redirect-gateway on), so a freshly created
+// inbound behaves like the API-created ones always did. MTU and
+// reneg-sec stay unset — OpenVPN's own defaults apply.
+export function createDefaultOpenvpnInboundSettings(): OpenvpnInboundSettings {
+  return {
+    proto: 'udp',
+    network: '',
+    dns1: '1.1.1.1',
+    dns2: '8.8.8.8',
+    cipherMode: 'custom',
+    ciphers: ['AES-256-GCM', 'AES-128-GCM'],
+    authDigest: 'SHA256',
+    compression: '',
+    redirectGateway: true,
+    clientToClient: false,
+    tlsCryptEnable: true,
+    friendlyName: '',
+  };
 }

@@ -84,6 +84,8 @@ func (a *InboundController) initRouter(g *gin.RouterGroup) {
 	g.GET("/get/:id", a.getInbound)
 	g.GET("/:id/fallbacks", a.getFallbacks)
 	g.GET("/amneziawgKernelReadiness", a.getAmneziaWGKernelReadiness)
+	g.GET("/openvpnCapabilities", a.getOpenVPNCapabilities)
+	g.POST("/:id/openvpn/test", a.testOpenVPNConnection)
 
 	g.POST("/add", a.addInbound)
 	g.POST("/del/:id", a.delInbound)

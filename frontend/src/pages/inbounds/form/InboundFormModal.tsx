@@ -79,6 +79,7 @@ import {
   MasqueStreamFields,
   MixedFields,
   MtprotoFields,
+  OpenvpnFields,
   ShadowsocksFields,
   TuicFields,
   TunFields,
@@ -940,6 +941,13 @@ export default function InboundFormModal({
       {protocol === Protocols.MIXED && <MixedFields mixedUdpOn={mixedUdpOn} />}
 
       {protocol === Protocols.MTPROTO && <MtprotoFields />}
+
+      {protocol === Protocols.OPENVPN && (
+        <OpenvpnFields
+          isEdit={mode === 'edit'}
+          inboundId={mode === 'edit' && dbInbound ? dbInbound.id : null}
+        />
+      )}
 
       {protocol === Protocols.SHADOWSOCKS && <ShadowsocksFields isSSWith2022={isSSWith2022} />}
 

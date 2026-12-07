@@ -24,4 +24,5 @@ export const NODE_ELIGIBLE_PROTOCOLS: Readonly<Record<string, true>> = {
   [Protocols.TRUSTTUNNEL]: true,
   [Protocols.ANYTLS]: true,
   [Protocols.NAIVE]: true,
+  [Protocols.OPENVPN]: true,
 };

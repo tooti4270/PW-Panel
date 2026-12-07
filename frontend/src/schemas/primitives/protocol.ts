@@ -21,6 +21,7 @@ export const ProtocolSchema = z.enum([
   'trusttunnel',
   'anytls',
   'naive',
+  'openvpn',
 ]);
 export type Protocol = z.infer<typeof ProtocolSchema>;
 
@@ -51,4 +52,5 @@ export const Protocols = Object.freeze({
   TRUSTTUNNEL: 'trusttunnel',
   ANYTLS: 'anytls',
   NAIVE: 'naive',
+  OPENVPN: 'openvpn',
 });

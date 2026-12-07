@@ -6,6 +6,7 @@ import { HysteriaInboundSettingsSchema } from './hysteria';
 import { MasqueInboundSettingsSchema } from './masque';
 import { MixedInboundSettingsSchema } from './mixed';
 import { MtprotoInboundSettingsSchema } from './mtproto';
+import { OpenvpnInboundSettingsSchema } from './openvpn';
 import { ShadowsocksInboundSettingsSchema } from './shadowsocks';
 import {
   AnytlsInboundSettingsSchema,
@@ -29,6 +30,7 @@ export * from './hysteria';
 export * from './masque';
 export * from './mixed';
 export * from './mtproto';
+export * from './openvpn';
 export * from './shadowsocks';
 export * from './sidecar';
 export * from './trojan';
@@ -65,5 +67,6 @@ export const InboundSettingsSchema = z.discriminatedUnion('protocol', [
   z.object({ protocol: z.literal('trusttunnel'), settings: TrusttunnelInboundSettingsSchema }),
   z.object({ protocol: z.literal('anytls'), settings: AnytlsInboundSettingsSchema }),
   z.object({ protocol: z.literal('naive'), settings: NaiveInboundSettingsSchema }),
+  z.object({ protocol: z.literal('openvpn'), settings: OpenvpnInboundSettingsSchema }),
 ]);
 export type InboundSettings = z.infer<typeof InboundSettingsSchema>;

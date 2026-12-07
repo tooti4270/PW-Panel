@@ -120,6 +120,164 @@ type openvpnSettings struct {
 	// global default for that value; see ResolveOpenVPNSpeeds.
 	SpeedNormalMbps    *int `json:"speedNormalMbps"`
 	SpeedEmergencyMbps *int `json:"speedEmergencyMbps"`
+
+	// --- Form fields (2026-12-07): the inbound create/edit UI -------
+	// Every field below defaults to the pre-form auto behaviour, so an
+	// inbound that never opens the new form renders byte-identical
+	// configs to the ones the panel generated before the form existed.
+
+	// DNS1 / DNS2 are the DNS servers pushed to clients. An empty
+	// pair renders the panel defaults (1.1.1.1 / 8.8.8.8); a single
+	// set value renders alone.
+	DNS1 string `json:"dns1"`
+	DNS2 string `json:"dns2"`
+	// MTU is the tun-mtu written to the server config and the
+	// delivered profiles; 0 = unset (OpenVPN's built-in default).
+	MTU int `json:"mtu"`
+	// CipherMode is the form's preset label ("new" | "all" | "old" |
+	// "custom", mirroring the vpn-ui form). It is informational —
+	// Ciphers is the authoritative list the renderer consumes.
+	CipherMode string `json:"cipherMode"`
+	// Ciphers is the data-ciphers list, in preference order. Empty =
+	// the default AEAD pair (AES-256-GCM:AES-128-GCM). Entries are
+	// filtered against OpenVPNCipherCatalog at render time, so a
+	// hand-edited settings blob can never inject a bogus directive.
+	Ciphers []string `json:"ciphers"`
+	// AuthDigest is the `auth` directive; empty = SHA256.
+	AuthDigest string `json:"authDigest"`
+	// Compression is "" (off, the default and the safe choice) or
+	// one of "lz4-v2" | "lz4" | "lzo".
+	Compression string `json:"compression"`
+	// RedirectGateway pushes redirect-gateway def1 bypass-dhcp;
+	// nil = true (the pre-form behaviour).
+	RedirectGateway *bool `json:"redirectGateway"`
+	// ClientToClient emits the client-to-client directive.
+	ClientToClient bool `json:"clientToClient"`
+	// KeepalivePing / KeepaliveRestart are the keepalive pair;
+	// 0 = the pre-form defaults (10 / 60).
+	KeepalivePing    int `json:"keepalivePing"`
+	KeepaliveRestart int `json:"keepaliveRestart"`
+	// RenegSec, when set, emits reneg-sec; nil = not emitted.
+	RenegSec *int `json:"renegSec"`
+	// TLSCryptEnable toggles the tls-crypt wrap; nil = true (the
+	// pre-form behaviour — every existing profile carries the key).
+	TLSCryptEnable *bool `json:"tlsCryptEnable"`
+	// FriendlyName, when set, is written into delivered profiles as
+	// setenv FRIENDLY_NAME (the name OpenVPN Connect lists).
+	FriendlyName string `json:"friendlyName"`
+}
+
+// OpenVPNCipherCatalog is every data cipher the bundled OpenVPN 2.6 /
+// OpenSSL 3 builds can negotiate — the same catalog the vpn-ui form
+// offers. Order is the form's display order (AEAD first).
+var OpenVPNCipherCatalog = []string{
+	"AES-256-GCM", "AES-192-GCM", "AES-128-GCM", "CHACHA20-POLY1305",
+	"AES-256-CBC", "AES-192-CBC", "AES-128-CBC",
+	"CAMELLIA-256-CBC", "CAMELLIA-192-CBC", "CAMELLIA-128-CBC",
+	"ARIA-256-CBC", "ARIA-192-CBC", "ARIA-128-CBC",
+	"SM4-CBC", "SEED-CBC", "BF-CBC", "CAST5-CBC",
+	"DES-EDE3-CBC", "DES-EDE-CBC", "DES-CBC",
+	"RC2-CBC", "RC2-64-CBC", "RC2-40-CBC",
+}
+
+// OpenVPNCipherModes mirrors the vpn-ui form's preset selections.
+var OpenVPNCipherModes = map[string][]string{
+	"new": {"AES-256-GCM", "AES-128-GCM", "CHACHA20-POLY1305"},
+	"old": {"AES-256-CBC", "AES-192-CBC", "AES-128-CBC", "BF-CBC", "DES-EDE3-CBC"},
+	"all": {"AES-256-GCM", "AES-128-GCM", "CHACHA20-POLY1305",
+		"AES-256-CBC", "AES-192-CBC", "AES-128-CBC", "BF-CBC", "DES-EDE3-CBC"},
+}
+
+var openvpnCipherSet = func() map[string]bool {
+	m := make(map[string]bool, len(OpenVPNCipherCatalog))
+	for _, c := range OpenVPNCipherCatalog {
+		m[c] = true
+	}
+	return m
+}()
+
+var openvpnAEADSet = map[string]bool{
+	"AES-256-GCM": true, "AES-192-GCM": true, "AES-128-GCM": true,
+	"CHACHA20-POLY1305": true,
+}
+
+// dnsServers resolves the pushed DNS list.
+func (st openvpnSettings) dnsServers() []string {
+	out := []string{}
+	for _, d := range []string{strings.TrimSpace(st.DNS1), strings.TrimSpace(st.DNS2)} {
+		if d != "" {
+			out = append(out, d)
+		}
+	}
+	if len(out) == 0 {
+		return []string{"1.1.1.1", "8.8.8.8"}
+	}
+	return out
+}
+
+// cipherList resolves the data-ciphers list: stored entries filtered
+// to the catalog, or the default AEAD pair when nothing valid remains.
+func (st openvpnSettings) cipherList() []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, c := range st.Ciphers {
+		c = strings.ToUpper(strings.TrimSpace(c))
+		if openvpnCipherSet[c] && !seen[c] {
+			seen[c] = true
+			out = append(out, c)
+		}
+	}
+	if len(out) == 0 {
+		return []string{"AES-256-GCM", "AES-128-GCM"}
+	}
+	return out
+}
+
+// cipherFallback returns the first CBC cipher in the list (the
+// data-ciphers-fallback for pre-2.4 clients), or "" when the list is
+// AEAD-only.
+func (st openvpnSettings) cipherFallback() string {
+	for _, c := range st.cipherList() {
+		if !openvpnAEADSet[c] {
+			return c
+		}
+	}
+	return ""
+}
+
+func (st openvpnSettings) authDigest() string {
+	switch strings.ToUpper(strings.TrimSpace(st.AuthDigest)) {
+	case "SHA1", "SHA224", "SHA256", "SHA384", "SHA512":
+		return strings.ToUpper(strings.TrimSpace(st.AuthDigest))
+	}
+	return "SHA256"
+}
+
+func (st openvpnSettings) compressionAlg() string {
+	switch strings.ToLower(strings.TrimSpace(st.Compression)) {
+	case "lz4-v2", "lz4", "lzo":
+		return strings.ToLower(strings.TrimSpace(st.Compression))
+	}
+	return ""
+}
+
+func (st openvpnSettings) redirectGateway() bool {
+	return st.RedirectGateway == nil || *st.RedirectGateway
+}
+
+func (st openvpnSettings) tlsCrypt() bool {
+	return st.TLSCryptEnable == nil || *st.TLSCryptEnable
+}
+
+func (st openvpnSettings) keepalive() (int, int) {
+	ping, restart := st.KeepalivePing, st.KeepaliveRestart
+	if ping <= 0 {
+		ping = 10
+	}
+	if restart <= 0 {
+		restart = 60
+	}
+	return ping, restart
 }
 
 func parseOpenVPNSettings(inbound *model.Inbound) openvpnSettings {
@@ -147,6 +305,48 @@ func parseOpenVPNSettings(inbound *model.Inbound) openvpnSettings {
 			}
 			if b, ok := raw["speedEmergencyMbps"]; ok {
 				_ = json.Unmarshal(b, &st.SpeedEmergencyMbps)
+			}
+			if b, ok := raw["dns1"]; ok {
+				_ = json.Unmarshal(b, &st.DNS1)
+			}
+			if b, ok := raw["dns2"]; ok {
+				_ = json.Unmarshal(b, &st.DNS2)
+			}
+			if b, ok := raw["mtu"]; ok {
+				_ = json.Unmarshal(b, &st.MTU)
+			}
+			if b, ok := raw["cipherMode"]; ok {
+				_ = json.Unmarshal(b, &st.CipherMode)
+			}
+			if b, ok := raw["ciphers"]; ok {
+				_ = json.Unmarshal(b, &st.Ciphers)
+			}
+			if b, ok := raw["authDigest"]; ok {
+				_ = json.Unmarshal(b, &st.AuthDigest)
+			}
+			if b, ok := raw["compression"]; ok {
+				_ = json.Unmarshal(b, &st.Compression)
+			}
+			if b, ok := raw["redirectGateway"]; ok {
+				_ = json.Unmarshal(b, &st.RedirectGateway)
+			}
+			if b, ok := raw["clientToClient"]; ok {
+				_ = json.Unmarshal(b, &st.ClientToClient)
+			}
+			if b, ok := raw["keepalivePing"]; ok {
+				_ = json.Unmarshal(b, &st.KeepalivePing)
+			}
+			if b, ok := raw["keepaliveRestart"]; ok {
+				_ = json.Unmarshal(b, &st.KeepaliveRestart)
+			}
+			if b, ok := raw["renegSec"]; ok {
+				_ = json.Unmarshal(b, &st.RenegSec)
+			}
+			if b, ok := raw["tlsCryptEnable"]; ok {
+				_ = json.Unmarshal(b, &st.TLSCryptEnable)
+			}
+			if b, ok := raw["friendlyName"]; ok {
+				_ = json.Unmarshal(b, &st.FriendlyName)
 			}
 		}
 	}
@@ -379,6 +579,9 @@ func renderOpenVPNFiles(inbound *model.Inbound, dir string, hookURL string, mat 
 		fmt.Fprintf(&conf, "local %s\n", listen)
 	}
 	conf.WriteString("dev tun\n")
+	if st.MTU > 0 {
+		fmt.Fprintf(&conf, "tun-mtu %d\n", st.MTU)
+	}
 	conf.WriteString("topology subnet\n")
 	fmt.Fprintf(&conf, "server %s 255.255.255.0\n", openvpnSubnet(inbound))
 	fmt.Fprintf(&conf, "ifconfig-pool-persist %s\n", join("ipp.txt"))
@@ -387,14 +590,29 @@ func renderOpenVPNFiles(inbound *model.Inbound, dir string, hookURL string, mat 
 	fmt.Fprintf(&conf, "key %s\n", join("server.key"))
 	conf.WriteString("dh none\n")
 	conf.WriteString("ecdh-curve prime256v1\n")
-	fmt.Fprintf(&conf, "tls-crypt %s\n", join("tc.key"))
-	conf.WriteString("data-ciphers AES-256-GCM:AES-128-GCM\n")
-	conf.WriteString("cipher AES-256-GCM\n")
-	conf.WriteString("auth SHA256\n")
+	if st.tlsCrypt() {
+		fmt.Fprintf(&conf, "tls-crypt %s\n", join("tc.key"))
+	}
+	ciphers := st.cipherList()
+	fmt.Fprintf(&conf, "data-ciphers %s\n", strings.Join(ciphers, ":"))
+	fmt.Fprintf(&conf, "cipher %s\n", ciphers[0])
+	if fb := st.cipherFallback(); fb != "" {
+		// Pre-2.4 clients don't negotiate data-ciphers; the fallback
+		// is the first legacy cipher the operator allowed.
+		fmt.Fprintf(&conf, "data-ciphers-fallback %s\n", fb)
+	}
+	fmt.Fprintf(&conf, "auth %s\n", st.authDigest())
+	if alg := st.compressionAlg(); alg != "" {
+		fmt.Fprintf(&conf, "compress %s\n", alg)
+		fmt.Fprintf(&conf, "push \"compress %s\"\n", alg)
+	}
 	// duplicate-cn: one identity may hold several simultaneous
 	// sessions — the CAP (enforced at auth time by the panel) is what
 	// limits them, not the certificate name.
 	conf.WriteString("duplicate-cn\n")
+	if st.ClientToClient {
+		conf.WriteString("client-to-client\n")
+	}
 	// Username/password is the ONLY client credential: no client
 	// certificates exist in this lane. verify-client-cert none is
 	// the OpenVPN >= 2.5 spelling (client-cert-not-required is gone
@@ -416,15 +634,22 @@ func renderOpenVPNFiles(inbound *model.Inbound, dir string, hookURL string, mat 
 	// ~120s, which bounds how long a dead client's ghost session can
 	// occupy a cap slot in the management status (the registry poll
 	// trusts the status while the server still lists the session).
-	conf.WriteString("keepalive 10 60\n")
+	kaPing, kaRestart := st.keepalive()
+	fmt.Fprintf(&conf, "keepalive %d %d\n", kaPing, kaRestart)
+	if st.RenegSec != nil {
+		fmt.Fprintf(&conf, "reneg-sec %d\n", *st.RenegSec)
+	}
 	conf.WriteString("persist-key\n")
 	conf.WriteString("persist-tun\n")
 	if st.Proto == "udp" {
 		conf.WriteString("explicit-exit-notify 1\n")
 	}
-	conf.WriteString("push \"redirect-gateway def1 bypass-dhcp\"\n")
-	conf.WriteString("push \"dhcp-option DNS 1.1.1.1\"\n")
-	conf.WriteString("push \"dhcp-option DNS 8.8.8.8\"\n")
+	if st.redirectGateway() {
+		conf.WriteString("push \"redirect-gateway def1 bypass-dhcp\"\n")
+	}
+	for _, dns := range st.dnsServers() {
+		fmt.Fprintf(&conf, "push \"dhcp-option DNS %s\"\n", dns)
+	}
 	conf.WriteString("verb 3\n")
 
 	hookEnv := fmt.Sprintf("PANEL_HOOK_URL=%s\nOVPN_INBOUND_ID=%d\nOVPN_HOOK_SECRET=%s\n",
@@ -530,6 +755,9 @@ func BuildOpenVPNClientConfig(inbound *model.Inbound, address string, client mod
 	var b strings.Builder
 	b.WriteString("client\n")
 	b.WriteString("dev tun\n")
+	if st.MTU > 0 {
+		fmt.Fprintf(&b, "tun-mtu %d\n", st.MTU)
+	}
 	fmt.Fprintf(&b, "proto %s\n", st.Proto)
 	fmt.Fprintf(&b, "remote %s %d\n", address, inbound.Port)
 	b.WriteString("resolv-retry infinite\n")
@@ -537,18 +765,39 @@ func BuildOpenVPNClientConfig(inbound *model.Inbound, address string, client mod
 	b.WriteString("persist-key\n")
 	b.WriteString("persist-tun\n")
 	b.WriteString("remote-cert-tls server\n")
-	b.WriteString("data-ciphers AES-256-GCM:AES-128-GCM\n")
-	b.WriteString("cipher AES-256-GCM\n")
-	b.WriteString("auth SHA256\n")
+	ciphers := st.cipherList()
+	fmt.Fprintf(&b, "data-ciphers %s\n", strings.Join(ciphers, ":"))
+	fmt.Fprintf(&b, "cipher %s\n", ciphers[0])
+	fmt.Fprintf(&b, "auth %s\n", st.authDigest())
+	if alg := st.compressionAlg(); alg != "" {
+		fmt.Fprintf(&b, "compress %s\n", alg)
+	}
 	b.WriteString("auth-user-pass\n")
+	if name := openvpnFriendlyName(st.FriendlyName); name != "" {
+		fmt.Fprintf(&b, "setenv FRIENDLY_NAME \"%s\"\n", name)
+	}
 	b.WriteString("verb 3\n")
 	b.WriteString("<ca>\n")
 	b.Write(mat.CACertPEM)
 	b.WriteString("</ca>\n")
-	b.WriteString("<tls-crypt>\n")
-	b.Write(mat.TLSCryptKey)
-	b.WriteString("</tls-crypt>\n")
+	if st.tlsCrypt() {
+		b.WriteString("<tls-crypt>\n")
+		b.Write(mat.TLSCryptKey)
+		b.WriteString("</tls-crypt>\n")
+	}
 	return b.String(), nil
+}
+
+// openvpnFriendlyName strips characters that would break the profile
+// line (quotes, newlines) from the operator-chosen profile name.
+func openvpnFriendlyName(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r == '"' || r == '\n' || r == '\r' {
+			return -1
+		}
+		return r
+	}, s)
+	return strings.TrimSpace(s)
 }
 
 // --- session registry --------------------------------------------------------
