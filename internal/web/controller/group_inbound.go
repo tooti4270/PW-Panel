@@ -141,12 +141,27 @@ func (a *InboundGroupController) update(c *gin.Context) {
 	jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySuccess"), nil)
 }
 
+type groupDeleteForm struct {
+	TransferToGroupId int `json:"transferToGroupId" form:"transferToGroupId"`
+}
+
 func (a *InboundGroupController) del(c *gin.Context) {
 	id, ok := inboundGroupIdParam(c)
 	if !ok {
 		return
 	}
-	if err := a.groupService.DeleteGroup(actorOf(c), id, &a.inboundService); err != nil {
+	// Optional transfer-delete (wave-1): when transferToGroupId is set,
+	// member clients move to that group before the delete, satisfying
+	// the sole-membership guard. An empty body keeps the plain delete.
+	var form groupDeleteForm
+	_ = c.ShouldBind(&form)
+	var err error
+	if form.TransferToGroupId > 0 {
+		err = a.groupService.DeleteGroupWithTransfer(actorOf(c), id, form.TransferToGroupId, &a.inboundService)
+	} else {
+		err = a.groupService.DeleteGroup(actorOf(c), id, &a.inboundService)
+	}
+	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}

@@ -249,6 +249,79 @@ func (s *GroupService) DeleteGroup(caller *model.User, id int, inboundSvc ...*In
 	return nil
 }
 
+// DeleteGroupWithTransfer deletes a group after moving its member
+// clients to a target group (Rebecca's handleServiceDelete pattern).
+// Memberships are added to the target FIRST, so the sole-membership
+// guard in DeleteGroup is satisfied by construction; pool bookkeeping
+// (GroupClient rows) follows the clients to the target. The target must
+// exist and differ from the source. Assignments (admin grants) are NOT
+// moved — they are the super admin's to re-grant.
+func (s *GroupService) DeleteGroupWithTransfer(caller *model.User, id int, targetId int, inboundSvc ...*InboundService) error {
+	if err := requireGroupSuper(caller); err != nil {
+		return err
+	}
+	if targetId <= 0 || targetId == id {
+		return errors.New("a different target group is required for transfer-delete")
+	}
+	db := database.GetDB()
+	target := &model.Group{}
+	if err := db.Where("id = ?", targetId).First(target).Error; err != nil {
+		return ErrGroupNotFound
+	}
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		// 1) Memberships: every member client of the source joins the
+		// target (existing members keep their single row).
+		var memberIds []int
+		if err := tx.Model(&model.ClientGroupMembership{}).
+			Where("group_id = ?", id).Pluck("client_id", &memberIds).Error; err != nil {
+			return err
+		}
+		for _, cid := range memberIds {
+			var n int64
+			if err := tx.Model(&model.ClientGroupMembership{}).
+				Where("client_id = ? AND group_id = ?", cid, targetId).Count(&n).Error; err != nil {
+				return err
+			}
+			if n == 0 {
+				if err := tx.Create(&model.ClientGroupMembership{ClientId: cid, GroupId: targetId}).Error; err != nil {
+					return err
+				}
+			}
+		}
+		// 2) Pool bookkeeping follows the clients: re-point the source's
+		// GroupClient rows at the target, dropping rows the target
+		// already has for that email (email is unique across the table).
+		var poolRows []model.GroupClient
+		if err := tx.Where("group_id = ?", id).Find(&poolRows).Error; err != nil {
+			return err
+		}
+		for _, row := range poolRows {
+			var existing model.GroupClient
+			err := tx.Where("email = ?", row.Email).First(&existing).Error
+			if err == nil && existing.GroupId == targetId {
+				if err := tx.Where("id = ?", row.Id).Delete(&model.GroupClient{}).Error; err != nil {
+					return err
+				}
+				continue
+			}
+			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+			if err := tx.Model(&model.GroupClient{}).Where("id = ?", row.Id).
+				Update("group_id", targetId).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	// The guard now passes for every former member (each holds the
+	// target too); DeleteGroup re-expands them onto their remaining
+	// groups, which materializes the target's inbounds.
+	return s.DeleteGroup(caller, id, inboundSvc...)
+}
+
 // GetGroup loads one group row.
 func (s *GroupService) GetGroup(id int) (*model.Group, error) {
 	g := &model.Group{}
