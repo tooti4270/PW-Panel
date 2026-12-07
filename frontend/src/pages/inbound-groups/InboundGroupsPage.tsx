@@ -4,6 +4,7 @@ import {
   Card,
   Checkbox,
   Col,
+  ConfigProvider,
   Divider,
   Dropdown,
   Empty,
@@ -47,6 +48,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { HttpUtil } from '@/utils';
+import { useTheme } from '@/hooks/useTheme';
 import AppSidebar from '@/layouts/AppSidebar';
 import { Sparkline } from '@/components/viz';
 import './InboundGroupsPage.css';
@@ -207,6 +209,7 @@ type KFn = (key: string) => string;
 
 export default function InboundGroupsPage() {
   const { t } = useTranslation();
+  const { antdThemeConfig } = useTheme();
   const [loading, setLoading] = useState(false);
   const [groups, setGroups] = useState<GroupView[]>([]);
   const [summary, setSummary] = useState<GroupsSummary | null>(null);
@@ -483,6 +486,7 @@ export default function InboundGroupsPage() {
   ];
 
   return (
+    <ConfigProvider theme={antdThemeConfig}>
     <Layout>
       <AppSidebar />
       <Layout>
@@ -522,7 +526,7 @@ export default function InboundGroupsPage() {
                     <div className="svc-stat-label">{k('summaryBroken')}</div>
                     <div
                       className="svc-stat-value"
-                      style={{ color: summary && summary.brokenCount > 0 ? '#ff4d4f' : undefined }}
+                      style={{ color: summary && summary.brokenCount > 0 ? 'var(--ant-color-error)' : undefined }}
                     >
                       {summary?.brokenCount ?? 0}
                     </div>
@@ -686,6 +690,7 @@ export default function InboundGroupsPage() {
         />
       )}
     </Layout>
+    </ConfigProvider>
   );
 }
 
