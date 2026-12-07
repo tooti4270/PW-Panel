@@ -1623,7 +1623,8 @@
         "offline": "Offline",
         "unknown": "Unknown",
         "xrayError": "Xray Error",
-        "xrayStopped": "Stopped"
+        "xrayStopped": "Stopped",
+        "limited": "Limited"
       },
       "toasts": {
         "xrayRestarted": "Xray restarted on the node.",
@@ -1641,7 +1642,8 @@
         "updateResult": "Update triggered on {ok} node(s), {failed} failed",
         "updateNoneEligible": "Select at least one online, enabled node",
         "saveMtls": "Save node mTLS",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "created": "Node created"
       },
       "tlsVerifyMode": "TLS verification",
       "tlsVerifyModeHint": "How the panel validates the node's HTTPS certificate. Pin or Skip are for self-signed certs (https nodes only).",
@@ -1679,7 +1681,6 @@
       "certFingerprintHint": "Printed by the agent installer; the panel pins this certificate and refuses any other.",
       "multiplier": "Traffic multiplier (1-100)",
       "dataLimit": "Data limit (bytes, 0 = unlimited)",
-      "note": "Note",
       "tags": "Tags",
       "proxyEnabled": "Egress via upstream proxy",
       "proxyType": "Proxy type",
@@ -1696,15 +1697,9 @@
         "connection": "Connection settings",
         "access": "Access and sync",
         "agent": "Agent and traffic",
-        "proxy": "Egress proxy",
-        "summaryAfterCreate": "A connection summary is shown after the node is created; the secret token is never displayed."
+        "proxy": "Egress proxy"
       },
-      "bundle": {
-        "title": "Node created",
-        "desc": "Keep this connection summary. Tokens and passwords are intentionally not included.",
-        "label": "Node connection summary",
-        "download": "Download summary"
-      }
+      "statusAll": "All statuses"
     },
     "coreSettings": {
       "title": "Core Settings",

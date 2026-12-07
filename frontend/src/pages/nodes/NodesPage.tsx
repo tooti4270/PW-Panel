@@ -319,7 +319,8 @@ export default function NodesPage() {
 
   const connectedPct = totals.total > 0 ? Math.round((totals.online / totals.total) * 100) : 0;
   const bandwidth = nodes.reduce(
-    (sum, n) => sum + (n.status === 'online' ? (n.netUp || 0) + (n.netDown || 0) : 0),
+    (sum, n) =>
+      sum + (n.status === 'online' || n.status === 'limited' ? (n.netUp || 0) + (n.netDown || 0) : 0),
     0,
   );
   const usedTraffic = nodes.reduce((sum, n) => sum + (n.usedTraffic || 0), 0);

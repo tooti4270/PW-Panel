@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Card, Dropdown, Input, Modal, Space, Switch, Table, Tag, Tooltip } from 'antd';
+import { Badge, Button, Card, Dropdown, Input, Modal, Select, Space, Switch, Table, Tag, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import type { BadgeProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -76,6 +76,8 @@ function badgeStatus(status?: string): BadgeProps['status'] {
   switch (status) {
     case 'online':
       return 'success';
+    case 'limited':
+      return 'warning';
     case 'offline':
       return 'error';
     default:
@@ -143,6 +145,15 @@ function StatusLabel({ status, xrayState }: HealthProps) {
     return (
       <span style={{ color: 'var(--ant-color-success)' }}>
         {t('pages.nodes.statusValues.online')}
+      </span>
+    );
+  }
+  if (status === 'limited') {
+    // Derived quota state (backend): the node is up but has served its
+    // DataLimit, so it renders an empty config and serves nobody.
+    return (
+      <span style={{ color: 'var(--ant-color-warning)' }}>
+        {t('pages.nodes.statusValues.limited')}
       </span>
     );
   }
@@ -236,6 +247,7 @@ export default function NodeList({
 
   const [showAddress, setShowAddress] = useState(false);
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
   const [statsNodeId, setStatsNodeId] = useState<number | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
 
@@ -292,12 +304,16 @@ export default function NodeList({
     for (const n of nodes) {
       if (n.transitive && !added.has(`t-${n.guid || ''}`)) push(n);
     }
+    let filtered = ordered;
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter((r) => (r.status || 'unknown') === statusFilter);
+    }
     const q = query.trim().toLowerCase();
-    if (!q) return ordered;
-    return ordered.filter((r) =>
+    if (!q) return filtered;
+    return filtered.filter((r) =>
       `${r.name || ''} ${r.url} ${r.remark || ''} ${r.tags || ''}`.toLowerCase().includes(q),
     );
-  }, [nodes, query]);
+  }, [nodes, query, statusFilter]);
 
   const statsNode =
     statsNodeId === null
@@ -450,6 +466,12 @@ export default function NodeList({
                   style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: tone }}
                 />
               </span>
+              {record.memTotal ? (
+                <span className="node-sub">
+                  {SizeFormatter.sizeFormat(record.memUsed || 0)} /{' '}
+                  {SizeFormatter.sizeFormat(record.memTotal)}
+                </span>
+              ) : null}
             </div>
           );
         },
@@ -466,6 +488,12 @@ export default function NodeList({
         render: (_value, record) => (
           <div>
             <span className="node-main">{SizeFormatter.sizeFormat(record.usedTraffic || 0)}</span>
+            {(record.usedUp || 0) + (record.usedDown || 0) > 0 ? (
+              <span className="node-sub">
+                ↑ {SizeFormatter.sizeFormat(record.usedUp || 0)} · ↓{' '}
+                {SizeFormatter.sizeFormat(record.usedDown || 0)}
+              </span>
+            ) : null}
             <NodeNetworkSpeed node={record} receivedAt={nodesUpdatedAt} />
           </div>
         ),
@@ -686,6 +714,19 @@ export default function NodeList({
           )}
         </div>
         <div className="toolbar-group">
+          <Select
+            aria-label={t('pages.nodes.status')}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            style={{ width: 140 }}
+            options={[
+              { value: 'all', label: t('pages.nodes.statusAll') },
+              { value: 'online', label: t('pages.nodes.statusValues.online') },
+              { value: 'limited', label: t('pages.nodes.statusValues.limited') },
+              { value: 'offline', label: t('pages.nodes.statusValues.offline') },
+              { value: 'unknown', label: t('pages.nodes.statusValues.unknown') },
+            ]}
+          />
           <Input
             allowClear
             aria-label={t('pages.nodes.searchNodes')}
@@ -920,6 +961,12 @@ export default function NodeList({
                 <div className="stat-row">
                   <span className="stat-label">{t('pages.nodes.mem')}</span>
                   <Tag>{formatPct(statsNode.memPct)}</Tag>
+                  {statsNode.memTotal ? (
+                    <Tag>
+                      {SizeFormatter.sizeFormat(statsNode.memUsed || 0)} /{' '}
+                      {SizeFormatter.sizeFormat(statsNode.memTotal)}
+                    </Tag>
+                  ) : null}
                 </div>
                 <div className="stat-row">
                   <span className="stat-label">{t('pages.nodes.networkSpeed')}</span>
@@ -928,6 +975,12 @@ export default function NodeList({
                 <div className="stat-row">
                   <span className="stat-label">{t('pages.nodes.traffic')}</span>
                   <Tag>{SizeFormatter.sizeFormat(statsNode.usedTraffic || 0)}</Tag>
+                  {(statsNode.usedUp || 0) + (statsNode.usedDown || 0) > 0 ? (
+                    <Tag>
+                      ↑ {SizeFormatter.sizeFormat(statsNode.usedUp || 0)} · ↓{' '}
+                      {SizeFormatter.sizeFormat(statsNode.usedDown || 0)}
+                    </Tag>
+                  ) : null}
                 </div>
                 <div className="stat-row">
                   <span className="stat-label">{t('pages.nodes.xrayVersion')}</span>

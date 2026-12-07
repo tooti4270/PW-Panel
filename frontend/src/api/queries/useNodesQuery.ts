@@ -50,7 +50,9 @@ export function useNodesQuery() {
       onlineClients += n.onlineCount || 0;
       depleted += n.depletedCount || 0;
       if (!n.enable) continue;
-      if (n.status === 'online') {
+      // "limited" is a derived quota state of an otherwise-online node:
+      // it counts as online here (its own label lives in the list).
+      if (n.status === 'online' || n.status === 'limited') {
         online += 1;
         if (n.latencyMs && n.latencyMs > 0) {
           latencySum += n.latencyMs;

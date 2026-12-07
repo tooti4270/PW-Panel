@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import {
   Alert,
   Button,
-  Checkbox,
   Col,
   Form,
   Input,
@@ -24,7 +23,6 @@ import type { Msg } from '@/utils';
 import { NodeFormSchema, type NodeFormValues, type ProbeResult } from '@/schemas/node';
 import { FormField, rhfZodValidate } from '@/components/form/rhf';
 import { useOutboundTagGroups } from '@/api/queries/useOutboundTags';
-import NodeBundleDialog from './NodeBundleDialog';
 import '../management.css';
 import './NodeFormModal.css';
 
@@ -64,7 +62,6 @@ function defaultValues(): NodeFormValues {
     certFingerprint: '',
     multiplier: 1,
     dataLimit: 0,
-    note: '',
     tags: '',
     proxyEnabled: false,
     proxyType: 'socks',
@@ -95,7 +92,6 @@ export default function NodeFormModal({
   const [fetchingPin, setFetchingPin] = useState(false);
   const [fetchingInbounds, setFetchingInbounds] = useState(false);
   const [inboundOptions, setInboundOptions] = useState<RemoteInboundOption[]>([]);
-  const [bundle, setBundle] = useState<{ name: string; text: string } | null>(null);
   const [testResult, setTestResult] = useState<ProbeResult | null>(null);
   const scheme = useWatch({ control: methods.control, name: 'scheme' }) ?? 'https';
   const tlsVerifyMode = useWatch({ control: methods.control, name: 'tlsVerifyMode' }) ?? 'verify';
@@ -200,7 +196,6 @@ export default function NodeFormModal({
       payload.certFingerprint = (values.certFingerprint ?? '').trim();
       payload.multiplier = values.multiplier ?? 1;
       payload.dataLimit = values.dataLimit ?? 0;
-      payload.note = values.note?.trim() || '';
       payload.tags = values.tags?.trim() || '';
       payload.proxyEnabled = values.proxyEnabled ?? false;
       payload.proxyType = values.proxyType ?? 'socks';
@@ -262,6 +257,26 @@ export default function NodeFormModal({
     }
   }
 
+  // Agent flavour: the same fingerprint endpoint, but the value lands in
+  // the agent's hex certFingerprint field (the backend converts its
+  // base64 panel pin to hex for agent payloads).
+  async function onFetchAgentPin() {
+    if (!(await methods.trigger(['name', 'address', 'agentPort']))) return;
+    setFetchingPin(true);
+    try {
+      const payload = buildPayload(methods.getValues());
+      const msg = await fetchFingerprint(payload);
+      if (msg?.success && msg.obj) {
+        methods.setValue('certFingerprint', msg.obj);
+        messageApi.success(t('pages.nodes.pinFetched'));
+      } else {
+        messageApi.error(msg?.msg || t('pages.nodes.pinFetchFailed'));
+      }
+    } finally {
+      setFetchingPin(false);
+    }
+  }
+
   async function onFetchInbounds() {
     if (!(await methods.trigger(['name', 'address', 'port', 'apiToken']))) return;
     setFetchingInbounds(true);
@@ -307,27 +322,11 @@ export default function NodeFormModal({
       setTestResult(probe);
       const msg = await save(payload);
       if (msg?.success) {
+        // No post-create bundle dialog (wave-1): it only echoed the
+        // non-secret values the operator had just typed. Creation ends
+        // with a plain success toast and the closed form.
         if (mode === 'add') {
-          // Rebecca's ceremony: creating a node ends with a bundle dialog.
-          // PW generates no certificate, so the bundle is the non-secret
-          // connection summary; the token is never included.
-          const lines = [
-            `name: ${payload.name ?? ''}`,
-            `kind: ${payload.kind ?? 'panel'}`,
-            `address: ${payload.address ?? ''}`,
-            `port: ${payload.port ?? ''}`,
-          ];
-          if (payload.kind === 'agent') {
-            if (payload.certFingerprint) lines.push(`certFingerprint: ${payload.certFingerprint}`);
-            if (payload.multiplier) lines.push(`multiplier: ${payload.multiplier}`);
-            if (payload.dataLimit) lines.push(`dataLimit: ${payload.dataLimit}`);
-          } else {
-            lines.push(`scheme: ${payload.scheme ?? 'https'}`);
-            lines.push(`basePath: ${payload.basePath ?? '/'}`);
-            lines.push(`tlsVerifyMode: ${payload.tlsVerifyMode ?? 'verify'}`);
-            if (payload.pinnedCertSha256) lines.push(`pinnedCertSha256: ${payload.pinnedCertSha256}`);
-          }
-          setBundle({ name: payload.name ?? '', text: `${lines.join('\n')}\n` });
+          messageApi.success(t('pages.nodes.toasts.created'));
         }
         onOpenChange(false);
       }
@@ -383,14 +382,6 @@ export default function NodeFormModal({
                 ]}
               />
             </FormField>
-
-            {mode === 'add' && (
-              <div style={{ marginBottom: 16 }}>
-                <Checkbox checked disabled>
-                  {t('pages.nodes.form.summaryAfterCreate')}
-                </Checkbox>
-              </div>
-            )}
 
             {kind === 'agent' ? (
               <Row gutter={16}>
@@ -549,7 +540,12 @@ export default function NodeFormModal({
                   name="certFingerprint"
                   tooltip={t('pages.nodes.certFingerprintHint')}
                 >
-                  <Input placeholder="0123456789abcdef..." />
+                  <Input.Search
+                    placeholder="0123456789abcdef..."
+                    enterButton={t('pages.nodes.fetchPin')}
+                    loading={fetchingPin}
+                    onSearch={onFetchAgentPin}
+                  />
                 </FormField>
                 <Row gutter={16}>
                   <Col xs={24} md={12}>
@@ -563,18 +559,9 @@ export default function NodeFormModal({
                     </FormField>
                   </Col>
                 </Row>
-                <Row gutter={16}>
-                  <Col xs={24} md={12}>
-                    <FormField label={t('pages.nodes.note')} name="note">
-                      <Input />
-                    </FormField>
-                  </Col>
-                  <Col xs={24} md={12}>
-                    <FormField label={t('pages.nodes.tags')} name="tags">
-                      <Input placeholder="eu, gaming" />
-                    </FormField>
-                  </Col>
-                </Row>
+                <FormField label={t('pages.nodes.tags')} name="tags">
+                  <Input placeholder="eu, gaming" />
+                </FormField>
                 <div className="node-form-section-title">{t('pages.nodes.form.proxy')}</div>
                 <FormField
                   label={t('pages.nodes.proxyEnabled')}
@@ -718,12 +705,6 @@ export default function NodeFormModal({
           </Form>
         </FormProvider>
       </Modal>
-      <NodeBundleDialog
-        open={!!bundle}
-        name={bundle?.name ?? ''}
-        text={bundle?.text ?? ''}
-        onClose={() => setBundle(null)}
-      />
     </>
   );
 }

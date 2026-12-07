@@ -1489,7 +1489,8 @@
         "offline": "آفلاین",
         "unknown": "نامشخص",
         "xrayError": "خطای Xray",
-        "xrayStopped": "متوقف"
+        "xrayStopped": "متوقف",
+        "limited": "محدود"
       },
       "toasts": {
         "xrayRestarted": "Xray روی نود مجدداً راه‌اندازی شد.",
@@ -1507,7 +1508,8 @@
         "updateResult": "به‌روزرسانی روی {ok} نود آغاز شد، {failed} ناموفق",
         "updateNoneEligible": "حداقل یک نود آنلاین و فعال انتخاب کنید",
         "saveMtls": "ذخیره mTLS نود",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "created": "نود ساخته شد"
       },
       "tlsVerifyMode": "اعتبارسنجی TLS",
       "tlsVerifyModeHint": "اینکه پنل گواهی HTTPS نود را چطور بررسی کند. Pin یا Skip برای گواهی‌های self-signed است (فقط نودهای https).",
@@ -1545,15 +1547,9 @@
         "connection": "تنظیمات اتصال",
         "access": "دسترسی و همگام‌سازی",
         "agent": "ایجنت و ترافیک",
-        "proxy": "پروکسی خروجی",
-        "summaryAfterCreate": "خلاصهٔ اتصال بعد از ساخت نود نمایش داده می‌شود؛ توکن محرمانه هرگز نمایش داده نمی‌شود."
+        "proxy": "پروکسی خروجی"
       },
-      "bundle": {
-        "title": "نود ساخته شد",
-        "desc": "این خلاصهٔ اتصال را نگه دارید. توکن و رمزها عمداً در آن نیستند.",
-        "label": "خلاصهٔ اتصال نود",
-        "download": "دانلود خلاصه"
-      }
+      "statusAll": "همهٔ وضعیت‌ها"
     },
     "coreSettings": {
       "title": "تنظیمات هسته",

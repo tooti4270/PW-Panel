@@ -16,6 +16,11 @@ export const NodeRecordSchema = z
     latencyMs: z.number().optional(),
     cpuPct: z.number().optional(),
     memPct: z.number().optional(),
+    // Byte counts behind memPct (panel-kind nodes only; absent/0 for agents).
+    memUsed: z.number().optional(),
+    memTotal: z.number().optional(),
+    // Derived quota state: true when dataLimit > 0 and usedTraffic reached it.
+    limited: z.boolean().optional(),
     netDown: z.number().optional(),
     heartbeatAgeMillis: z.number().nonnegative().optional(),
     netUp: z.number().optional(),
@@ -60,7 +65,9 @@ export const NodeRecordSchema = z
     multiplier: z.number().optional(),
     dataLimit: z.number().optional(),
     usedTraffic: z.number().optional(),
-    note: z.string().optional(),
+    // Directional split of usedTraffic (agent-reported up/down).
+    usedUp: z.number().optional(),
+    usedDown: z.number().optional(),
     tags: z.string().optional(),
     proxyEnabled: z.boolean().optional(),
     proxyType: z.string().optional(),
@@ -122,7 +129,6 @@ export const NodeFormSchema = z
     certFingerprint: z.string().optional().default(''),
     multiplier: z.number().int().min(1).max(100).optional().default(1),
     dataLimit: z.number().int().min(0).optional().default(0),
-    note: z.string().optional().default(''),
     tags: z.string().optional().default(''),
     proxyEnabled: z.boolean().optional().default(false),
     proxyType: z.enum(['socks', 'http']).optional().default('socks'),
