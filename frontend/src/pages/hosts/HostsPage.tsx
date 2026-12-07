@@ -12,6 +12,7 @@ import {
   Result,
   Row,
   Spin,
+  Tooltip,
   message,
 } from 'antd';
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
@@ -63,6 +64,8 @@ export default function HostsPage() {
   // Rebecca toolbar state: search + "show inactive hosts" (default ON so
   // no PW host ever disappears from view unless the admin asks).
   const [hostSearch, setHostSearch] = useState('');
+  const [matchCase, setMatchCase] = useState(false);
+  const [matchWhole, setMatchWhole] = useState(false);
   const [showInactive, setShowInactive] = useState(true);
   const filtersActive = hostSearch.trim() !== '' || !showInactive;
 
@@ -75,25 +78,37 @@ export default function HostsPage() {
   const filteredHosts = useMemo(() => {
     let list = visibleHosts;
     if (!showInactive) list = list.filter((h) => !h.isDisabled);
-    const q = hostSearch.trim().toLowerCase();
+    const q = hostSearch.trim();
     if (!q) return list;
+    // Same match-case / whole-word semantics as the services page
+    // (InboundGroupsPage): case folding unless matchCase, and a
+    // unicode word-boundary regex when matchWhole is on.
+    const needle = matchCase ? q : q.toLowerCase();
+    const whole = matchWhole
+      ? new RegExp(
+          `(^|[^\\p{L}\\p{N}])${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\p{L}\\p{N}]|$)`,
+          'u',
+        )
+      : null;
+    const hit = (v?: string | null) => {
+      if (!v) return false;
+      const hay = matchCase ? v : v.toLowerCase();
+      return whole ? whole.test(hay) : hay.includes(needle);
+    };
     return list.filter((h) => {
-      if ((h.remark || '').toLowerCase().includes(q)) return true;
-      if ((h.serverDescription || '').toLowerCase().includes(q)) return true;
-      if ((h.hosts || []).some((a) => a.toLowerCase().includes(q))) return true;
-      if ((h.sni || '').toLowerCase().includes(q)) return true;
-      if ((h.snis || []).some((s) => s.toLowerCase().includes(q))) return true;
-      if ((h.hostHeader || '').toLowerCase().includes(q)) return true;
-      if ((h.tags || []).some((tag) => tag.toLowerCase().includes(q))) return true;
+      if (hit(h.remark)) return true;
+      if (hit(h.serverDescription)) return true;
+      if ((h.hosts || []).some((a) => hit(a))) return true;
+      if (hit(h.sni)) return true;
+      if ((h.snis || []).some((s) => hit(s))) return true;
+      if (hit(h.hostHeader)) return true;
+      if ((h.tags || []).some((tag) => hit(tag))) return true;
       return (h.inboundIds || []).some((id) => {
         const ib = inboundById.get(id);
-        return (
-          (ib?.remark || '').toLowerCase().includes(q) ||
-          (ib?.tag || '').toLowerCase().includes(q)
-        );
+        return hit(ib?.remark) || hit(ib?.tag);
       });
     });
-  }, [visibleHosts, showInactive, hostSearch, inboundById]);
+  }, [visibleHosts, showInactive, hostSearch, matchCase, matchWhole, inboundById]);
 
   const onReorder = useCallback(
     async (groupIds: string[]) => {
@@ -160,19 +175,6 @@ export default function HostsPage() {
     [setEnable],
   );
 
-  const onMove = useCallback(
-    async (host: HostRecord, dir: 'up' | 'down') => {
-      const sorted = sortHosts(hosts);
-      const idx = sorted.findIndex((h) => h.groupId === host.groupId);
-      const swapWith = dir === 'up' ? idx - 1 : idx + 1;
-      if (idx < 0 || swapWith < 0 || swapWith >= sorted.length) return;
-      const groupIds = sorted.map((h) => h.groupId);
-      [groupIds[idx], groupIds[swapWith]] = [groupIds[swapWith], groupIds[idx]];
-      await onReorder(groupIds);
-    },
-    [hosts, onReorder],
-  );
-
   const onBulkEnable = useCallback(
     async (enable: boolean) => {
       if (selectedGroupIds.length === 0) return;
@@ -222,7 +224,7 @@ export default function HostsPage() {
     const segments: BandSegment[] = [...securityCounts.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([label, count], i) => ({
-        label,
+        label: label === 'same' ? t('pages.hosts.fields.securitySame') : label,
         count,
         color: SECURITY_SEGMENT_COLORS[i % SECURITY_SEGMENT_COLORS.length],
       }));
@@ -230,7 +232,7 @@ export default function HostsPage() {
       (h) => (h.snis && h.snis.length > 0) || (h.sni && h.sni.trim() !== ''),
     ).length;
     return { inboundCount, segments, sniCount };
-  }, [hosts]);
+  }, [hosts, t]);
 
   const pageClass = useMemo(() => {
     const classes = ['hosts-page'];
@@ -311,6 +313,29 @@ export default function HostsPage() {
                           style={{ maxWidth: isMobile ? 150 : 280, flex: '1 1 160px' }}
                           aria-label={t('search')}
                         />
+                        <Tooltip title={t('pages.hosts.matchCase')}>
+                          <Button
+                            size="small"
+                            type={matchCase ? 'primary' : 'default'}
+                            ghost={matchCase}
+                            onClick={() => setMatchCase((v) => !v)}
+                            aria-pressed={matchCase}
+                          >
+                            Aa
+                          </Button>
+                        </Tooltip>
+                        <Tooltip title={t('pages.hosts.matchWholeWord')}>
+                          <Button
+                            size="small"
+                            type={matchWhole ? 'primary' : 'default'}
+                            ghost={matchWhole}
+                            onClick={() => setMatchWhole((v) => !v)}
+                            aria-pressed={matchWhole}
+                            style={{ textDecoration: 'underline' }}
+                          >
+                            W
+                          </Button>
+                        </Tooltip>
                         <Checkbox
                           checked={showInactive}
                           onChange={(e) => setShowInactive(e.target.checked)}
@@ -371,7 +396,6 @@ export default function HostsPage() {
                       onEdit={onEdit}
                       onDelete={onDelete}
                       onToggleEnable={onToggleEnable}
-                      onMove={onMove}
                       onReorder={onReorder}
                       reordering={pendingOrder !== null || filtersActive}
                     />

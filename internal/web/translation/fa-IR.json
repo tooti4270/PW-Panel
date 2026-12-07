@@ -455,6 +455,12 @@
       "export": "استخراج لینک‌ها",
       "clone": "شبیه‌سازی",
       "resetAllTraffic": "ریست ترافیک کل ورودی‌ها",
+      "diagnostics": {
+        "broken": "خراب",
+        "invalidJson": "{{field}} JSON معتبر نیست",
+        "unknownProtocol": "پروتکل ناشناخته: {{protocol}}",
+        "plainPublicTransport": "کلاینت‌های جدید Xray به این ایندباند ساده (بدون TLS/REALITY) روی آدرس عمومی وصل نمی‌شوند — TLS یا REALITY اضافه کنید یا از رمزنگاری VLESS استفاده کنید"
+      },
       "resetAllTrafficTitle": "ریست ترافیک کل ورودی‌ها",
       "resetAllTrafficContent": "آیا مطمئن به ریست ترافیک تمام ورودی‌ها هستید؟",
       "email": "ایمیل",
@@ -2967,6 +2973,8 @@
       "routingScriptActive": "یک اسکریپت مسیریابی در بخش {section} تنظیم شده است، بنابراین Xray این قوانین را نادیده می‌گیرد."
     },
     "hosts": {
+      "matchCase": "حساس به بزرگی و کوچکی حروف",
+      "matchWholeWord": "تطابق کلمه کامل",
       "addHost": "افزودن میزبان",
       "editHost": "ویرایش میزبان",
       "selectInbound": "یک اینباند انتخاب کنید",
@@ -3023,6 +3031,7 @@
         "nodeGuids": "نودها",
         "excludeFromSubTypes": "حذف از فرمت‌ها",
         "inheritAddress": "ارث‌بری آدرس",
+        "securitySame": "مثل ایندباند",
         "rotationMode": "حالت چرخش",
         "rotationRandom": "تصادفی (انتخاب تازه در هر پاسخ)",
         "rotationSticky": "چسبان (ثابت برای هر مشتری، با بازه TTL)",

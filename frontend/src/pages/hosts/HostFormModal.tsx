@@ -463,7 +463,7 @@ export default function HostFormModal({
                       <Select
                         options={['same', 'tls', 'none', 'reality'].map((v) => ({
                           value: v,
-                          label: v,
+                          label: v === 'same' ? t('pages.hosts.fields.securitySame') : v,
                         }))}
                       />
                     </FormField>

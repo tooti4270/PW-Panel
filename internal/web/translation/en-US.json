@@ -455,6 +455,12 @@
       "export": "Export All URLs",
       "clone": "Clone",
       "resetAllTraffic": "Reset Traffic for All Inbounds",
+      "diagnostics": {
+        "broken": "Broken",
+        "invalidJson": "{{field}} is not valid JSON",
+        "unknownProtocol": "Unknown protocol: {{protocol}}",
+        "plainPublicTransport": "Newer Xray clients refuse links to this plain inbound (no TLS/REALITY) on a public address — add TLS or REALITY, or use VLESS encryption"
+      },
       "resetAllTrafficTitle": "Reset Traffic for All Inbounds",
       "resetAllTrafficContent": "Are you sure you want to reset the traffic of all inbounds?",
       "email": "Email",
@@ -1410,6 +1416,8 @@
       "hostRulesSaved": "Host rules updated for {name}."
     },
     "hosts": {
+      "matchCase": "Match case",
+      "matchWholeWord": "Match whole word",
       "addHost": "Add Host",
       "editHost": "Edit Host",
       "selectInbound": "Select an inbound",
@@ -1466,6 +1474,7 @@
         "nodeGuids": "Nodes",
         "excludeFromSubTypes": "Exclude from formats",
         "inheritAddress": "Inherits",
+        "securitySame": "Same as inbound",
         "rotationMode": "Rotation mode",
         "rotationRandom": "Random (fresh pick per response)",
         "rotationSticky": "Sticky (stable per client, TTL-bucketed)",

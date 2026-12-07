@@ -3,8 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, Popover, Space, Switch, Table, Tag, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
-  ArrowDownOutlined,
-  ArrowUpOutlined,
   DeleteOutlined,
   EditOutlined,
   GlobalOutlined,
@@ -26,7 +24,6 @@ interface HostListProps {
   onEdit: (host: HostRecord) => void;
   onDelete: (host: HostRecord) => void;
   onToggleEnable: (host: HostRecord, next: boolean) => void;
-  onMove: (host: HostRecord, dir: 'up' | 'down') => void;
   onReorder: (groupIds: string[]) => void;
   reordering?: boolean;
 }
@@ -76,7 +73,6 @@ export default function HostList(props: HostListProps) {
     onEdit,
     onDelete,
     onToggleEnable,
-    onMove,
     onReorder,
     reordering,
   } = props;
@@ -105,7 +101,7 @@ export default function HostList(props: HostListProps) {
   });
 
   // Rebecca order: Host · Status · Address · Port · Inbound · Tags ·
-  // SNI · Host · Security · Actions (PW drag/↑/↓ reorder lives in Actions).
+  // SNI · Host · Security · Actions (PW drag reorder lives in Actions).
   const overflowTags = (values: string[], max: number) => {
     const visible = values.slice(0, max);
     const overflow = values.slice(max);
@@ -301,14 +297,17 @@ export default function HostList(props: HostListProps) {
       key: 'security',
       width: 110,
       render: (security: string) =>
-        security ? <Tag color="blue">{security}</Tag> : <Tag>same</Tag>,
+        security ? (
+          <Tag color="blue">{security}</Tag>
+        ) : (
+          <Tag>{t('pages.hosts.fields.securitySame')}</Tag>
+        ),
     },
     {
       title: t('pages.hosts.fields.actions'),
       key: 'actions',
-      width: 176,
-      render: (_, h, idx) => {
-        const count = sorted.length;
+      width: 112,
+      render: (_, h) => {
         return (
           <Space size={2}>
             <Button
@@ -320,26 +319,6 @@ export default function HostList(props: HostListProps) {
               disabled={reordering || loading}
               onPointerDown={(event) => onHandlePointerDown(h.groupId, event)}
             />
-            <Tooltip title={t('pages.hosts.moveUp')}>
-              <Button
-                size="small"
-                type="text"
-                icon={<ArrowUpOutlined aria-hidden />}
-                aria-label={t('pages.hosts.moveUp')}
-                disabled={reordering || loading || idx === 0}
-                onClick={() => onMove(h, 'up')}
-              />
-            </Tooltip>
-            <Tooltip title={t('pages.hosts.moveDown')}>
-              <Button
-                size="small"
-                type="text"
-                icon={<ArrowDownOutlined aria-hidden />}
-                aria-label={t('pages.hosts.moveDown')}
-                disabled={reordering || loading || idx >= count - 1}
-                onClick={() => onMove(h, 'down')}
-              />
-            </Tooltip>
             <Tooltip title={t('edit')}>
               <Button
                 size="small"
