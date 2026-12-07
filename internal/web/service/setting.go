@@ -75,35 +75,35 @@ var defaultValueMap = map[string]string{
 	// cert are minted lazily on first use, and the node-side trust CA is pasted
 	// in by the operator. Kept out of entity.AllSetting so private keys never
 	// reach the settings UI/export.
-	"nodeMtlsCaCertPem":           "",
-	"nodeMtlsCaKeyPem":            "",
-	"nodeMtlsClientCertPem":       "",
-	"nodeMtlsClientKeyPem":        "",
-	"nodeMtlsClientCertSha256":    "",
-	"nodeMtlsClientCAPem":         "",
-	"webBasePath":                 normalizeBasePath(getEnv("XUI_INIT_WEB_BASE_PATH", "/")),
-	"sessionMaxAge":               "360",
-	"publicIpRefreshMinutes":      "5",
-	"publicIpv6Detect":            "true",
-	"publicIpv4Override":          "",
-	"publicIpv6Override":          "",
-	"trustedProxyCIDRs":           DefaultTrustedProxyCIDRs,
-	"realityScanCandidates":       DefaultRealityScanCandidatesCSV,
-	"realityWatch":                "{}",
-	"ipLimitAllowlist":            "",
-	"pageSize":                    "25",
-	"expireDiff":                  "0",
-	"trafficDiff":                 "0",
-	"remarkTemplate":              DefaultRemarkTemplate,
-	"subShowIdentityOnAllLinks":   "false",
-	"subInfoNodeEnable":           "false",
-	"subHwidRejectWithConfig":     "false",
-	"mcpEnable":                   "false",
-	"subHostSortMode":             "inbound-first",
-	"subCalendarExpireInclusive":  "false",
-	"subExpiredTemplate":          DefaultSubExpiredTemplate,
-	"subTrafficDepletedTemplate":  DefaultSubTrafficDepletedTemplate,
-	"subDisabledTemplate":         DefaultSubDisabledTemplate,
+	"nodeMtlsCaCertPem":          "",
+	"nodeMtlsCaKeyPem":           "",
+	"nodeMtlsClientCertPem":      "",
+	"nodeMtlsClientKeyPem":       "",
+	"nodeMtlsClientCertSha256":   "",
+	"nodeMtlsClientCAPem":        "",
+	"webBasePath":                normalizeBasePath(getEnv("XUI_INIT_WEB_BASE_PATH", "/")),
+	"sessionMaxAge":              "360",
+	"publicIpRefreshMinutes":     "5",
+	"publicIpv6Detect":           "true",
+	"publicIpv4Override":         "",
+	"publicIpv6Override":         "",
+	"trustedProxyCIDRs":          DefaultTrustedProxyCIDRs,
+	"realityScanCandidates":      DefaultRealityScanCandidatesCSV,
+	"realityWatch":               "{}",
+	"ipLimitAllowlist":           "",
+	"pageSize":                   "25",
+	"expireDiff":                 "0",
+	"trafficDiff":                "0",
+	"remarkTemplate":             DefaultRemarkTemplate,
+	"subShowIdentityOnAllLinks":  "false",
+	"subInfoNodeEnable":          "false",
+	"subHwidRejectWithConfig":    "false",
+	"mcpEnable":                  "false",
+	"subHostSortMode":            "inbound-first",
+	"subCalendarExpireInclusive": "false",
+	"subExpiredTemplate":         DefaultSubExpiredTemplate,
+	"subTrafficDepletedTemplate": DefaultSubTrafficDepletedTemplate,
+	"subDisabledTemplate":        DefaultSubDisabledTemplate,
 	// Rebecca-parity runtime toggles (Settings mirror, 2026-12-07):
 	// apiDocsEnabled gates the /panel/api-docs page (default on, the
 	// pre-existing behaviour); speedLimitEnabled is the master switch
@@ -113,7 +113,7 @@ var defaultValueMap = map[string]string{
 	"apiDocsEnabled":    "true",
 	"speedLimitEnabled": "true",
 	"subReadOnly":       "false",
-	"timeLocation":                "Local",
+	"timeLocation":      "Local",
 	// OpenVPN emergency window (Phase 2; reworked 2026-12-06): the
 	// panel-global "HH:MM" bounds in the panel time zone are now the
 	// FORCE window — mandatory for every client while
@@ -128,8 +128,8 @@ var defaultValueMap = map[string]string{
 	"openvpnEmergencyForceEnabled": "false",
 	// OpenVPN per-window speeds, panel-global defaults (Phase 3):
 	// megabits per second, 0 = unlimited.
-	"openvpnSpeedNormalMbps":    "0",
-	"openvpnSpeedEmergencyMbps": "0",
+	"openvpnSpeedNormalMbps":      "0",
+	"openvpnSpeedEmergencyMbps":   "0",
 	"tgBotEnable":                 "false",
 	"tgBotToken":                  "",
 	"tgBotProxy":                  "",
@@ -140,16 +140,6 @@ var defaultValueMap = map[string]string{
 	"tgCpu":                       "80",
 	"tgMemory":                    "80",
 	"tgLang":                      "en-US",
-	"wechatEnable":                "false",
-	"wechatMode":                  "wecom",
-	"wechatWebhookURL":            "",
-	"wechatToken":                 "",
-	"wechatLang":                  "en-US",
-	"wechatReportEnable":          "false",
-	"wechatRunTime":               "@daily",
-	"wechatEnabledEvents":         "login.attempt,cpu.high",
-	"wechatCpu":                   "80",
-	"wechatMemory":                "80",
 	"twoFactorEnable":             "false",
 	"pricePerGB":                  "0",
 	"currencyLabel":               "",
@@ -272,36 +262,26 @@ var defaultValueMap = map[string]string{
 	externalTrafficInformIntervalKey: "5",
 
 	"restartXrayOnClientDisable": "true",
-
-	restartOnDepletedKey: "",
-	nodeFetchTimeoutKey:  "4",
+	// Legacy LDAP defaults: the LDAP settings surface was removed in
+	// wave 1 (no AllSetting fields, no UI), but the LDAP login path and
+	// sync job still read these keys through their getters; ldapEnable
+	// defaults to false, so the code stays inert unless rows were stored
+	// by an older panel. WeChat defaults are gone entirely — the whole
+	// WeChat notification backend was removed in wave 1.
+	"ldapEnable": "false", "ldapHost": "", "ldapPort": "389", "ldapUseTLS": "false",
+	"ldapInsecureSkipVerify": "false", "ldapBindDN": "", "ldapPassword": "", "ldapBaseDN": "",
+	"ldapUserFilter": "(objectClass=person)", "ldapUserAttr": "mail", "ldapVlessField": "vless_enabled",
+	"ldapSyncCron": "@every 1m", "ldapFlagField": "", "ldapTruthyValues": "true,1,yes,on",
+	"ldapInvertFlag": "false", "ldapInboundTags": "", "ldapAutoCreate": "false", "ldapAutoDelete": "false",
+	"ldapDefaultTotalGB": "0", "ldapDefaultExpiryDays": "0", "ldapDefaultLimitIP": "0",
+	"recordNodeUsage":     "true",
+	"recordNodeUserUsage": "true",
+	restartOnDepletedKey:  "",
+	nodeFetchTimeoutKey:   "4",
 
 	"xrayOutboundTestUrl": "https://www.google.com/generate_204",
 	"panelOutbound":       "",
 	"devChannelEnable":    "false",
-
-	// LDAP defaults
-	"ldapEnable":             "false",
-	"ldapHost":               "",
-	"ldapPort":               "389",
-	"ldapUseTLS":             "false",
-	"ldapInsecureSkipVerify": "false",
-	"ldapBindDN":             "",
-	"ldapPassword":           "",
-	"ldapBaseDN":             "",
-	"ldapUserFilter":         "(objectClass=person)",
-	"ldapUserAttr":           "mail",
-	"ldapVlessField":         "vless_enabled",
-	"ldapSyncCron":           "@every 1m",
-	"ldapFlagField":          "",
-	"ldapTruthyValues":       "true,1,yes,on",
-	"ldapInvertFlag":         "false",
-	"ldapInboundTags":        "",
-	"ldapAutoCreate":         "false",
-	"ldapAutoDelete":         "false",
-	"ldapDefaultTotalGB":     "0",
-	"ldapDefaultExpiryDays":  "0",
-	"ldapDefaultLimitIP":     "0",
 
 	// Event bus — per-subscriber event filtering (empty = all disabled)
 	"tgEnabledEvents":   "login.attempt,cpu.high",
@@ -428,9 +408,6 @@ func (s *SettingService) GetAllSetting() (*entity.AllSetting, error) {
 		allSetting.SubProfileMode = ""
 	}
 	allSetting.SubProfileMode = effectiveSubProfileMode(allSetting.SubProfileMode, allSetting.SubProfileUrl)
-	if allSetting.RestartOnClientDepleted == nil {
-		allSetting.RestartOnClientDepleted = new(allSetting.RestartXrayOnClientDisable)
-	}
 	return allSetting, nil
 }
 
@@ -442,24 +419,18 @@ func (s *SettingService) GetAllSettingView() (*entity.AllSettingView, error) {
 	view := &entity.AllSettingView{AllSetting: *allSetting}
 	view.HasTgBotToken = secretConfigured(allSetting.TgBotToken)
 	view.HasTwoFactorToken = secretConfigured(allSetting.TwoFactorToken)
-	view.HasLdapPassword = secretConfigured(allSetting.LdapPassword)
 	view.HasWarpSecret = secretConfigured(mustString(s.GetWarp()))
 	view.HasNordSecret = secretConfigured(mustString(s.GetNord()))
 	view.HasSmtpPassword = secretConfigured(allSetting.SmtpPassword)
 	view.HasDiscordBotToken = secretConfigured(allSetting.DiscordBotToken)
-	view.HasWechatWebhookURL = secretConfigured(allSetting.WechatWebhookURL)
-	view.HasWechatToken = secretConfigured(allSetting.WechatToken)
 	var apiTokenCount int64
 	if err := database.GetDB().Model(model.ApiToken{}).Where("enabled = ?", true).Count(&apiTokenCount).Error; err == nil {
 		view.HasApiToken = apiTokenCount > 0
 	}
 	view.TgBotToken = ""
 	view.TwoFactorToken = ""
-	view.LdapPassword = ""
 	view.SmtpPassword = ""
 	view.DiscordBotToken = ""
-	view.WechatWebhookURL = ""
-	view.WechatToken = ""
 	return view, nil
 }
 
@@ -1023,6 +994,20 @@ func (s *SettingService) GetSubEnable() (bool, error) {
 // is served (Rebecca's api_docs_enabled runtime toggle).
 func (s *SettingService) GetApiDocsEnabled() (bool, error) {
 	return s.getBool("apiDocsEnabled")
+}
+
+// GetRecordNodeUsage reports whether per-node usage history (metric
+// samples) is recorded. Default on; turning it off is a perf lever on
+// large installs (Rebecca's record_node_usage).
+func (s *SettingService) GetRecordNodeUsage() (bool, error) {
+	return s.getBool("recordNodeUsage")
+}
+
+// GetRecordNodeUserUsage reports whether per-user usage history
+// (closed traffic windows) is recorded. Default on (Rebecca's
+// record_node_user_usages).
+func (s *SettingService) GetRecordNodeUserUsage() (bool, error) {
+	return s.getBool("recordNodeUserUsage")
 }
 
 // GetSpeedLimitEnabled is the master switch for the §10 speed-limit
@@ -1888,12 +1873,9 @@ func (s *SettingService) SetNodeDownThreshold(value int) error {
 // flag, a blank submitted secret means "unchanged" (the field is always served
 // blank to the browser) and the stored value is preserved.
 type SecretClears struct {
-	TgBotToken       bool
-	LdapPassword     bool
-	SmtpPassword     bool
-	DiscordBotToken  bool
-	WechatWebhookURL bool
-	WechatToken      bool
+	TgBotToken      bool
+	SmtpPassword    bool
+	DiscordBotToken bool
 }
 
 func (s *SettingService) UpdateAllSetting(allSetting *entity.AllSetting, clears SecretClears) error {
@@ -1928,9 +1910,6 @@ func (s *SettingService) UpdateAllSetting(allSetting *entity.AllSetting, clears 
 			return errors.New("two-factor secret must be a non-empty base32 key")
 		}
 		allSetting.TwoFactorToken = totp.NormalizeSecret(allSetting.TwoFactorToken)
-	}
-	if err := validateWechatSettings(allSetting); err != nil {
-		return err
 	}
 	if err := validateSettingsURLs(allSetting); err != nil {
 		return err
@@ -2002,14 +1981,10 @@ func (s *SettingService) UpdateAllSetting(allSetting *entity.AllSetting, clears 
 				continue
 			}
 			if (key == externalTrafficInformIntervalKey && allSetting.TrafficInformInterval == 0) ||
-				(key == restartOnDepletedKey && allSetting.RestartOnClientDepleted == nil) ||
 				(key == nodeFetchTimeoutKey && allSetting.NodeTrafficFetchTimeout == 0) {
 				continue
 			}
 			fieldV := v.FieldByName(field.Name)
-			if key == restartOnDepletedKey {
-				fieldV = fieldV.Elem()
-			}
 			value := fmt.Sprint(fieldV.Interface())
 			if st, ok := byKey[key]; ok {
 				if st.Value == value {
@@ -2079,13 +2054,6 @@ func (s *SettingService) preserveRedactedSecrets(allSetting *entity.AllSetting, 
 		}
 		allSetting.TgBotToken = value
 	}
-	if !clears.LdapPassword && strings.TrimSpace(allSetting.LdapPassword) == "" {
-		value, err := s.GetLdapPassword()
-		if err != nil {
-			return err
-		}
-		allSetting.LdapPassword = value
-	}
 	if allSetting.TwoFactorEnable && strings.TrimSpace(allSetting.TwoFactorToken) == "" {
 		value, err := s.GetTwoFactorToken()
 		if err != nil {
@@ -2106,20 +2074,6 @@ func (s *SettingService) preserveRedactedSecrets(allSetting *entity.AllSetting, 
 			return err
 		}
 		allSetting.DiscordBotToken = value
-	}
-	if !clears.WechatWebhookURL && strings.TrimSpace(allSetting.WechatWebhookURL) == "" {
-		value, err := s.GetWechatWebhookURL()
-		if err != nil {
-			return err
-		}
-		allSetting.WechatWebhookURL = value
-	}
-	if !clears.WechatToken && strings.TrimSpace(allSetting.WechatToken) == "" {
-		value, err := s.GetWechatToken()
-		if err != nil {
-			return err
-		}
-		allSetting.WechatToken = value
 	}
 	return nil
 }
@@ -2199,7 +2153,7 @@ func validateSubJsonDnsSetting(allSetting *entity.AllSetting) error {
 
 func (s *SettingService) UpdateSecret(key string, value string) error {
 	switch key {
-	case "tgBotToken", "ldapPassword", "twoFactorToken":
+	case "tgBotToken", "twoFactorToken":
 		return s.saveSetting(key, strings.TrimSpace(value))
 	default:
 		return common.NewError("secret key is not replaceable:", key)
@@ -2333,13 +2287,10 @@ func (s *SettingService) GetDefaultSettings(host string) (any, error) {
 }
 
 var factoryDefaultSecretKeys = map[string]bool{
-	"tgBotToken":       true,
-	"twoFactorToken":   true,
-	"ldapPassword":     true,
-	"smtpPassword":     true,
-	"discordBotToken":  true,
-	"wechatWebhookURL": true,
-	"wechatToken":      true,
+	"tgBotToken":      true,
+	"twoFactorToken":  true,
+	"smtpPassword":    true,
+	"discordBotToken": true,
 }
 
 /*
@@ -2356,10 +2307,6 @@ func (s *SettingService) GetFactoryDefaults() map[string]string {
 	for _, field := range reflect_util.GetFields(reflect.TypeFor[entity.AllSetting]()) {
 		key, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if key == "" || factoryDefaultSecretKeys[key] {
-			continue
-		}
-		if key == restartOnDepletedKey {
-			result[key] = defaultValueMap["restartXrayOnClientDisable"]
 			continue
 		}
 		if value, ok := defaultValueMap[key]; ok {

@@ -587,3 +587,44 @@ func itoa(v int64) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+// Wave 1 (Rebecca adopt): recordNodeUserUsage=false stops writing per-user
+// usage-history windows while counters still reset; turning it back on
+// resumes recording.
+func TestRecordNodeUserUsageGateStopsAndResumesHistory(t *testing.T) {
+	const email = "gate-win@example.test"
+	inbounds, clients := &InboundService{}, &ClientService{}
+	ib := seedUsageHistoryClient(t, email, "55555555-1111-4111-8111-111111111111", 100, 200)
+	settings := &SettingService{}
+	if err := settings.saveSetting("recordNodeUserUsage", "false"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := inbounds.ResetClientTraffic(ib.Id, email); err != nil {
+		t.Fatal(err)
+	}
+	if windows := windowsOf(t, email); len(windows) != 0 {
+		t.Fatalf("windows = %+v, want none while recordNodeUserUsage is off", windows)
+	}
+	history, err := clients.GetUsageHistory(email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if history.CurrentUp != 0 || history.CurrentDown != 0 {
+		t.Fatalf("current %d/%d, want counters still reset to 0/0", history.CurrentUp, history.CurrentDown)
+	}
+
+	if err := settings.saveSetting("recordNodeUserUsage", "true"); err != nil {
+		t.Fatal(err)
+	}
+	db := database.GetDB()
+	if err := db.Model(&xray.ClientTraffic{}).Where("email = ?", email).Updates(map[string]any{"up": 50, "down": 70}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := inbounds.ResetClientTraffic(ib.Id, email); err != nil {
+		t.Fatal(err)
+	}
+	windows := windowsOf(t, email)
+	if len(windows) != 1 || windows[0].Up != 50 || windows[0].Down != 70 {
+		t.Fatalf("windows = %+v, want one resumed window of 50/70", windows)
+	}
+}

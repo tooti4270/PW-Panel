@@ -39,7 +39,6 @@ import (
 	"github.com/tooti4270/pw-panel/v3/internal/web/service/email"
 	"github.com/tooti4270/pw-panel/v3/internal/web/service/panel"
 	"github.com/tooti4270/pw-panel/v3/internal/web/service/tgbot"
-	"github.com/tooti4270/pw-panel/v3/internal/web/service/wechat"
 	"github.com/tooti4270/pw-panel/v3/internal/web/websocket"
 	"github.com/tooti4270/pw-panel/v3/internal/xray"
 
@@ -131,19 +130,16 @@ type Server struct {
 	tgbotService   tgbot.Tgbot
 	discordService *discord.DiscordService
 	discordGateway *discord.GatewayClient
-	wechatService  *wechat.Service
 
 	wsHub *websocket.Hub
 
 	bus                  *eventbus.Bus
 	cron                 *cron.Cron
 	discordNotifyEntryID cron.EntryID
-	wechatNotifyEntryID  cron.EntryID
 	cpuAlarmEntryID      cron.EntryID
 	memoryAlarmEntryID   cron.EntryID
-	wechatScheduleMu     sync.Mutex
-	wechatScheduler      *cron.Cron
-	wechatReportSpec     string
+	alarmScheduleMu      sync.Mutex
+	alarmScheduler       *cron.Cron
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -285,6 +281,8 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 
 	// Let unknown panel document routes fall back to the SPA shell, while every
 	// non-SPA miss still returns a hard 404.
+	controller.SetAPIRoutes(engine.Routes())
+
 	engine.NoRoute(func(c *gin.Context) {
 		if s.panel.HandleNoRoutePanelSPA(c) {
 			return
@@ -302,21 +300,21 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 // node/xray state is unchanged, and export per-job duration/skipped/error
 // counters.
 const (
-	cadenceXrayRunning   = "@every 1s"
-	cadenceRealityWatch  = "@every 10m"
-	cadenceXrayRestart   = "@every 30s"
-	cadenceXrayTraffic   = "@every 2s" // §10: 2s probe cadence (fork parity) — online within ~2s, offline ~2–6s via the live set
-	cadenceMtproto       = "@every 10s"
-	cadenceAmneziaWG     = "@every 10s"
-	cadenceTuic          = "@every 10s"
-	cadenceClientIPScan  = "@every 10s"
-	cadenceNodeHeartbeat = "@every 5s"
-	cadenceNodeTraffic   = "@every 5s"
-	cadenceOutboundSub   = "@every 5m"
-	cadenceReapOrphans   = "@every 5m"
-	cadenceRemoteRouting = "@every 5m"
-	cadenceXrayLogPrune  = "@every 10m"
-	cadenceCheckHash     = "@every 2m"
+	cadenceXrayRunning    = "@every 1s"
+	cadenceRealityWatch   = "@every 10m"
+	cadenceXrayRestart    = "@every 30s"
+	cadenceXrayTraffic    = "@every 2s" // §10: 2s probe cadence (fork parity) — online within ~2s, offline ~2–6s via the live set
+	cadenceMtproto        = "@every 10s"
+	cadenceAmneziaWG      = "@every 10s"
+	cadenceTuic           = "@every 10s"
+	cadenceClientIPScan   = "@every 10s"
+	cadenceNodeHeartbeat  = "@every 5s"
+	cadenceNodeTraffic    = "@every 5s"
+	cadenceOutboundSub    = "@every 5m"
+	cadenceReapOrphans    = "@every 5m"
+	cadenceRemoteRouting  = "@every 5m"
+	cadenceXrayLogPrune   = "@every 10m"
+	cadenceCheckHash      = "@every 2m"
 	cadenceResellerCutoff = "@every 1m"
 	// cpu.Percent samples over a full minute (blocking), so a finer cadence just
 	// stacks overlapping samplers; subscribers rate-limit alerts to 1/min anyway.
@@ -420,12 +418,7 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 	// Check monthly reset days at midnight
 	_, _ = s.cron.AddJob("@daily", job.NewPeriodicTrafficResetJob("monthly", loc))
 
-	// LDAP sync scheduling
-	if ldapEnabled, _ := s.settingService.GetLdapEnable(); ldapEnabled {
-		runtime, _ := s.settingService.GetLdapSyncCron()
-		// job has zero-value services with method receivers that read settings on demand
-		scheduleSettingJob(s.cron, "LDAP sync", runtime, "@every 1m", job.NewLdapSyncJob())
-	}
+	// LDAP sync is no longer scheduled (wave 1: LDAP settings surface removed).
 
 	// Telegram-bot–dependent jobs: periodic stats report + callback-hash cleanup.
 	isTgbotenabled, err := s.settingService.GetTgbotEnabled()
@@ -450,7 +443,7 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 		s.discordNotifyEntryID = scheduleSettingJob(s.cron, "Discord notify", runtime, "@daily", job.NewDiscordNotifyJob(s.discordService))
 	}
 
-	s.reloadWechatJobs()
+	s.reloadAlarmJobs()
 
 	if mins := sys.MemoryReleaseIntervalMinutes(); mins > 0 {
 		_, _ = s.cron.AddJob(fmt.Sprintf("@every %dm", mins), job.NewMemoryReleaseJob())
@@ -496,13 +489,6 @@ func (s *Server) cpuAlarmWanted() bool {
 			return true
 		}
 	}
-	if on, _ := s.settingService.GetWechatEnable(); on {
-		events, _ := s.settingService.GetWechatEnabledEvents()
-		threshold, _ := s.settingService.GetWechatCpu()
-		if wants(events, threshold) {
-			return true
-		}
-	}
 	return false
 }
 
@@ -537,13 +523,6 @@ func (s *Server) memoryAlarmWanted() bool {
 		events, _ := s.settingService.GetDiscordEnabledEvents()
 		mem, _ := s.settingService.GetDiscordMemory()
 		if wants(events, mem) {
-			return true
-		}
-	}
-	if on, _ := s.settingService.GetWechatEnable(); on {
-		events, _ := s.settingService.GetWechatEnabledEvents()
-		threshold, _ := s.settingService.GetWechatMemory()
-		if wants(events, threshold) {
 			return true
 		}
 	}
@@ -712,11 +691,7 @@ func (s *Server) start(restartXray bool, startTgBot bool) (err error) {
 	// Wire email service to controller for test endpoint
 	controller.SetEmailService(emailService)
 
-	s.wechatService = wechat.NewService(s.settingService)
-	wechatSub := wechat.NewSubscriber(s.settingService, s.wechatService)
-	s.bus.Subscribe("wechat-notifier", wechatSub.HandleEvent)
-	controller.SetWechatService(s.wechatService)
-	controller.SetReloadWechatFunc(s.reloadWechatJobs)
+	controller.SetReloadAlarmFunc(s.reloadAlarmJobs)
 
 	// Register discord subscriber (always — it checks discordBotEnable at runtime)
 	s.discordService = discord.NewDiscordService(s.settingService)

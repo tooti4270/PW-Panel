@@ -20,32 +20,43 @@ import (
 	"github.com/tooti4270/pw-panel/v3/internal/xray"
 )
 
-func TestDepletionSettingsAreIndependentAndSurviveLegacySaves(t *testing.T) {
+func TestDepletionSettingInheritsDisableUnlessExplicitlyStored(t *testing.T) {
 	dbtest.InitDB(t, filepath.Join(t.TempDir(), "pw-panel.db"))
 	setRestartOnClientDisable(t, false)
 	settings := new(SettingService)
+
+	// No restartXrayOnClientDepleted row: the depletion restart follows
+	// the disable switch (the setting is no longer exposed in the UI).
+	depletion, err := settings.GetRestartXrayOnClientDepleted()
+	if err != nil || depletion {
+		t.Fatalf("depletion = %t, error %v; want inherited false", depletion, err)
+	}
+
+	// A legacy save (AllSetting has no depletion field anymore) must not
+	// create or clobber the row.
 	all, err := settings.GetAllSetting()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if all.RestartOnClientDepleted == nil || *all.RestartOnClientDepleted {
-		t.Fatal("an unset depletion switch did not inherit the legacy value")
-	}
-	all.RestartOnClientDepleted = new(true)
 	all.NodeTrafficFetchTimeout = 15
 	if err := settings.UpdateAllSetting(all, SecretClears{}); err != nil {
 		t.Fatal(err)
 	}
-	all.RestartOnClientDepleted, all.NodeTrafficFetchTimeout = nil, 0
-	if err := settings.UpdateAllSetting(all, SecretClears{}); err != nil {
+	depletion, err = settings.GetRestartXrayOnClientDepleted()
+	if err != nil || depletion {
+		t.Fatalf("depletion = %t, error %v; want inherited false after legacy save", depletion, err)
+	}
+
+	// An explicitly stored row still wins over the disable switch.
+	if err := settings.saveSetting("restartXrayOnClientDepleted", "true"); err != nil {
 		t.Fatal(err)
 	}
-	depletion, err := settings.GetRestartXrayOnClientDepleted()
+	depletion, err = settings.GetRestartXrayOnClientDepleted()
 	if err != nil || !depletion {
-		t.Fatalf("depletion = %t, error %v", depletion, err)
+		t.Fatalf("depletion = %t, error %v; want explicit true", depletion, err)
 	}
 	if ordinary, err := settings.GetRestartXrayOnClientDisable(); err != nil || ordinary {
-		t.Fatalf("enabling depletion restarts also enabled ordinary disable restarts: %t, error %v", ordinary, err)
+		t.Fatalf("explicit depletion row also enabled ordinary disable restarts: %t, error %v", ordinary, err)
 	}
 	timeout, err := settings.GetNodeTrafficFetchTimeout()
 	if err != nil || timeout != 15*time.Second {

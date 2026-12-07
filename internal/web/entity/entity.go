@@ -62,10 +62,10 @@ type AllSetting struct {
 	SubTrafficDepletedTemplate string `json:"subTrafficDepletedTemplate" form:"subTrafficDepletedTemplate"`
 	SubDisabledTemplate        string `json:"subDisabledTemplate" form:"subDisabledTemplate"`
 	// Rebecca-parity runtime toggles (Settings mirror, 2026-12-07).
-	ApiDocsEnabled    bool `json:"apiDocsEnabled" form:"apiDocsEnabled"`
-	SpeedLimitEnabled bool `json:"speedLimitEnabled" form:"speedLimitEnabled"`
-	SubReadOnly       bool `json:"subReadOnly" form:"subReadOnly"`
-	Datepicker                 string `json:"datepicker" form:"datepicker"`
+	ApiDocsEnabled    bool   `json:"apiDocsEnabled" form:"apiDocsEnabled"`
+	SpeedLimitEnabled bool   `json:"speedLimitEnabled" form:"speedLimitEnabled"`
+	SubReadOnly       bool   `json:"subReadOnly" form:"subReadOnly"`
+	Datepicker        string `json:"datepicker" form:"datepicker"`
 
 	TgBotEnable     bool   `json:"tgBotEnable" form:"tgBotEnable"`
 	TgBotToken      string `json:"tgBotToken" form:"tgBotToken"`
@@ -92,17 +92,6 @@ type AllSetting struct {
 	SmtpCpu            int    `json:"smtpCpu" form:"smtpCpu" validate:"gte=0,lte=100"`
 	SmtpMemory         int    `json:"smtpMemory" form:"smtpMemory" validate:"gte=0,lte=100"`
 
-	WechatEnable        bool   `json:"wechatEnable" form:"wechatEnable"`
-	WechatMode          string `json:"wechatMode" form:"wechatMode"`
-	WechatWebhookURL    string `json:"wechatWebhookURL" form:"wechatWebhookURL"`
-	WechatToken         string `json:"wechatToken" form:"wechatToken"`
-	WechatLang          string `json:"wechatLang" form:"wechatLang"`
-	WechatReportEnable  bool   `json:"wechatReportEnable" form:"wechatReportEnable"`
-	WechatRunTime       string `json:"wechatRunTime" form:"wechatRunTime"`
-	WechatEnabledEvents string `json:"wechatEnabledEvents" form:"wechatEnabledEvents"`
-	WechatCpu           int    `json:"wechatCpu" form:"wechatCpu" validate:"gte=0,lte=100"`
-	WechatMemory        int    `json:"wechatMemory" form:"wechatMemory" validate:"gte=0,lte=100"`
-
 	DiscordBotEnable     bool   `json:"discordBotEnable" form:"discordBotEnable"`
 	DiscordBotToken      string `json:"discordBotToken" form:"discordBotToken"`
 	DiscordChannelId     string `json:"discordChannelId" form:"discordChannelId"`
@@ -117,7 +106,7 @@ type AllSetting struct {
 	OutboundDownThreshold int `json:"outboundDownThreshold" form:"outboundDownThreshold" validate:"gte=1,lte=100"`
 	NodeDownThreshold     int `json:"nodeDownThreshold" form:"nodeDownThreshold" validate:"gte=1,lte=100"`
 
-	TimeLocation    string `json:"timeLocation" form:"timeLocation"`
+	TimeLocation string `json:"timeLocation" form:"timeLocation"`
 	// OpenVPN emergency window (Phase 2; reworked 2026-12-06): the
 	// panel-global daily window "HH:MM" in the panel time zone
 	// (TimeLocation). It is the FORCE window — mandatory for every
@@ -132,10 +121,10 @@ type AllSetting struct {
 	// OpenVPN per-window speeds (Phase 3): panel-global defaults in
 	// megabits per second; 0 = unlimited. An OpenVPN inbound may
 	// override either value in its own settings.
-	OpenvpnSpeedNormalMbps    int `json:"openvpnSpeedNormalMbps" form:"openvpnSpeedNormalMbps"`
-	OpenvpnSpeedEmergencyMbps int `json:"openvpnSpeedEmergencyMbps" form:"openvpnSpeedEmergencyMbps"`
-	TwoFactorEnable bool   `json:"twoFactorEnable" form:"twoFactorEnable"`
-	TwoFactorToken  string `json:"twoFactorToken" form:"twoFactorToken"`
+	OpenvpnSpeedNormalMbps    int    `json:"openvpnSpeedNormalMbps" form:"openvpnSpeedNormalMbps"`
+	OpenvpnSpeedEmergencyMbps int    `json:"openvpnSpeedEmergencyMbps" form:"openvpnSpeedEmergencyMbps"`
+	TwoFactorEnable           bool   `json:"twoFactorEnable" form:"twoFactorEnable"`
+	TwoFactorToken            string `json:"twoFactorToken" form:"twoFactorToken"`
 
 	HappLinkEnable              bool   `json:"happLinkEnable" form:"happLinkEnable"`
 	SubEnable                   bool   `json:"subEnable" form:"subEnable"`
@@ -168,9 +157,10 @@ type AllSetting struct {
 	ExternalTrafficInformURI    string `json:"externalTrafficInformURI" form:"externalTrafficInformURI"`
 	TrafficInformInterval       int    `json:"externalTrafficInformInterval" form:"externalTrafficInformInterval" example:"5"`
 	RestartXrayOnClientDisable  bool   `json:"restartXrayOnClientDisable" form:"restartXrayOnClientDisable"`
+	RecordNodeUsage             bool   `json:"recordNodeUsage" form:"recordNodeUsage"`
+	RecordNodeUserUsage         bool   `json:"recordNodeUserUsage" form:"recordNodeUserUsage"`
 
-	RestartOnClientDepleted *bool `json:"restartXrayOnClientDepleted,omitempty" form:"restartXrayOnClientDepleted"`
-	NodeTrafficFetchTimeout int   `json:"nodeTrafficFetchTimeout" form:"nodeTrafficFetchTimeout" example:"4"`
+	NodeTrafficFetchTimeout int `json:"nodeTrafficFetchTimeout" form:"nodeTrafficFetchTimeout" example:"4"`
 
 	SubEncrypt            bool   `json:"subEncrypt" form:"subEncrypt"`
 	SubURI                string `json:"subURI" form:"subURI"`
@@ -260,44 +250,19 @@ type AllSetting struct {
 	SubIncyResolveDnsDomain    string `json:"subIncyResolveDnsDomain" form:"subIncyResolveDnsDomain"`
 	SubIncyResolveDnsIp        string `json:"subIncyResolveDnsIp" form:"subIncyResolveDnsIp"`
 
-	LdapEnable             bool   `json:"ldapEnable" form:"ldapEnable"`
-	LdapHost               string `json:"ldapHost" form:"ldapHost"`
-	LdapPort               int    `json:"ldapPort" form:"ldapPort" validate:"gte=0,lte=65535"`
-	LdapUseTLS             bool   `json:"ldapUseTLS" form:"ldapUseTLS"`
-	LdapInsecureSkipVerify bool   `json:"ldapInsecureSkipVerify" form:"ldapInsecureSkipVerify"`
-	LdapBindDN             string `json:"ldapBindDN" form:"ldapBindDN"`
-	LdapPassword           string `json:"ldapPassword" form:"ldapPassword"`
-	LdapBaseDN             string `json:"ldapBaseDN" form:"ldapBaseDN"`
-	LdapUserFilter         string `json:"ldapUserFilter" form:"ldapUserFilter"`
-	LdapUserAttr           string `json:"ldapUserAttr" form:"ldapUserAttr"`
-	LdapVlessField         string `json:"ldapVlessField" form:"ldapVlessField"`
-	LdapSyncCron           string `json:"ldapSyncCron" form:"ldapSyncCron"`
-	LdapFlagField          string `json:"ldapFlagField" form:"ldapFlagField"`
-	LdapTruthyValues       string `json:"ldapTruthyValues" form:"ldapTruthyValues"`
-	LdapInvertFlag         bool   `json:"ldapInvertFlag" form:"ldapInvertFlag"`
-	LdapInboundTags        string `json:"ldapInboundTags" form:"ldapInboundTags"`
-	LdapAutoCreate         bool   `json:"ldapAutoCreate" form:"ldapAutoCreate"`
-	LdapAutoDelete         bool   `json:"ldapAutoDelete" form:"ldapAutoDelete"`
-	LdapDefaultTotalGB     int    `json:"ldapDefaultTotalGB" form:"ldapDefaultTotalGB" validate:"gte=0"`
-	LdapDefaultExpiryDays  int    `json:"ldapDefaultExpiryDays" form:"ldapDefaultExpiryDays" validate:"gte=0"`
-	LdapDefaultLimitIP     int    `json:"ldapDefaultLimitIP" form:"ldapDefaultLimitIP" validate:"gte=0"`
-
 	WarpUpdateInterval int `json:"warpUpdateInterval" form:"warpUpdateInterval" validate:"gte=0"`
 }
 
 type AllSettingView struct {
 	AllSetting
 
-	HasTgBotToken       bool `json:"hasTgBotToken"`
-	HasTwoFactorToken   bool `json:"hasTwoFactorToken"`
-	HasLdapPassword     bool `json:"hasLdapPassword"`
-	HasApiToken         bool `json:"hasApiToken"`
-	HasWarpSecret       bool `json:"hasWarpSecret"`
-	HasNordSecret       bool `json:"hasNordSecret"`
-	HasSmtpPassword     bool `json:"hasSmtpPassword"`
-	HasDiscordBotToken  bool `json:"hasDiscordBotToken"`
-	HasWechatWebhookURL bool `json:"hasWechatWebhookURL"`
-	HasWechatToken      bool `json:"hasWechatToken"`
+	HasTgBotToken      bool `json:"hasTgBotToken"`
+	HasTwoFactorToken  bool `json:"hasTwoFactorToken"`
+	HasApiToken        bool `json:"hasApiToken"`
+	HasWarpSecret      bool `json:"hasWarpSecret"`
+	HasNordSecret      bool `json:"hasNordSecret"`
+	HasSmtpPassword    bool `json:"hasSmtpPassword"`
+	HasDiscordBotToken bool `json:"hasDiscordBotToken"`
 }
 
 func pathHasForbiddenChar(s string) bool {
@@ -465,7 +430,6 @@ func (s *AllSetting) CheckValid() error {
 	for _, sched := range []struct{ name, spec string }{
 		{"tgRunTime", s.TgRunTime},
 		{"discordRunTime", s.DiscordRunTime},
-		{"ldapSyncCron", s.LdapSyncCron},
 	} {
 		if strings.TrimSpace(sched.spec) == "" {
 			continue

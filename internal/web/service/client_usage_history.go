@@ -96,6 +96,12 @@ func (s *ClientService) GetUsageHistory(email string) (*ClientUsageHistory, erro
 // archiveClosedWindowsTx is the one place a client's used counters become history. Call it
 // before zeroing them, in the same transaction; nil emails means every client.
 func archiveClosedWindowsTx(tx *gorm.DB, emails []string, reason string) error {
+	// recordNodeUserUsage gate (wave 1, Rebecca adopt): when off, counters
+	// still reset (callers zero them in the same tx) but no per-user usage
+	// history windows are written.
+	if record, err := (&SettingService{}).GetRecordNodeUserUsage(); err == nil && !record {
+		return nil
+	}
 	if emails != nil && len(emails) == 0 {
 		return nil
 	}

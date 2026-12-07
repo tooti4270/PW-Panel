@@ -1135,16 +1135,21 @@ func (s *NodeService) UpdateHeartbeat(id int, p HeartbeatPatch) error {
 		return err
 	}
 	if p.Status == "online" {
+		// recordNodeUsage gate (wave 1, Rebecca adopt): when off, heartbeat
+		// state is still stored above but no usage-history samples are kept.
+		recordUsage, _ := (&SettingService{}).GetRecordNodeUsage()
 		now := time.Unix(p.LastHeartbeat, 0)
-		if !slices.Contains(p.UnavailableMetrics, "cpu") {
-			nodeMetrics.append(nodeMetricKey(id, "cpu"), now, p.CpuPct)
-		}
-		nodeMetrics.append(nodeMetricKey(id, "mem"), now, p.MemPct)
-		if !slices.Contains(p.UnavailableMetrics, "netUp") {
-			nodeMetrics.append(nodeMetricKey(id, "netUp"), now, float64(p.NetUp))
-		}
-		if !slices.Contains(p.UnavailableMetrics, "netDown") {
-			nodeMetrics.append(nodeMetricKey(id, "netDown"), now, float64(p.NetDown))
+		if recordUsage {
+			if !slices.Contains(p.UnavailableMetrics, "cpu") {
+				nodeMetrics.append(nodeMetricKey(id, "cpu"), now, p.CpuPct)
+			}
+			nodeMetrics.append(nodeMetricKey(id, "mem"), now, p.MemPct)
+			if !slices.Contains(p.UnavailableMetrics, "netUp") {
+				nodeMetrics.append(nodeMetricKey(id, "netUp"), now, float64(p.NetUp))
+			}
+			if !slices.Contains(p.UnavailableMetrics, "netDown") {
+				nodeMetrics.append(nodeMetricKey(id, "netDown"), now, float64(p.NetDown))
+			}
 		}
 	}
 	return nil

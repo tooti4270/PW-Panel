@@ -24,22 +24,22 @@ func SetDistFS(fsys fs.FS) {
 
 var distPageBuildTime = time.Now()
 
-// ServeOpenAPISpec returns the generated OpenAPI 3.0 description of the
-// panel API. Postman / Insomnia / openapi-generator consume this URL
-// directly; the in-panel Swagger UI page also fetches it. The spec is
-// produced at frontend build time by scripts/build-openapi.mjs and
-// embedded into the binary via the dist FS.
+// ServeOpenAPISpec returns the OpenAPI 3.0 description of the panel API,
+// generated at runtime from the registered gin routes (wave 1 replaced
+// the hand-written catalog + build-time spec). Postman / Insomnia /
+// openapi-generator consume this URL directly; the in-panel Swagger UI
+// page also fetches it.
 func ServeOpenAPISpec(c *gin.Context) {
-	body, err := fs.ReadFile(distFS, "dist/openapi.json")
+	body, err := buildOpenAPISpec(apiRoutes)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"success": false, "msg": "openapi.json not found"})
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "msg": "openapi generation failed"})
 		return
 	}
 
-	// The embedded spec ships with `servers: [{url: "/"}]`. When the panel runs
-	// under a non-root web base path, Swagger UI "Try it out" and external
-	// generators must target that prefix, so rewrite the single server entry to
-	// the runtime base path before serving.
+	// The generated spec ships with `servers: [{url: "/"}]`. When the panel
+	// runs under a non-root web base path, Swagger UI "Try it out" and
+	// external generators must target that prefix, so rewrite the single
+	// server entry to the runtime base path before serving.
 	if basePath := c.GetString("base_path"); basePath != "" && basePath != "/" {
 		if rebuilt, err := withServerBasePath(body, basePath); err != nil {
 			logger.Warning("openapi.json: could not inject base path:", err)
