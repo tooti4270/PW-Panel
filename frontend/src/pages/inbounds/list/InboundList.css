@@ -212,6 +212,55 @@
   font-weight: 400;
 }
 
+/* Rebecca-style diagnostics under the remark: red broken text / yellow
+   compatibility warning, clamped to two lines, theme tokens only. */
+.inbound-diagnostics {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.inbound-diagnostics__error {
+  color: var(--ant-color-error);
+  font-size: 11px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.inbound-diagnostics__warning {
+  color: var(--ant-color-warning);
+  font-size: 11px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.inbound-card .inbound-diagnostics {
+  align-items: flex-start;
+}
+
+/* The mobile card's .tag-name is a nowrap ellipsis line; only when a
+   diagnostic rides inside it does it become a column so the badge and
+   text can wrap under the remark instead of being clipped. */
+.inbound-card .tag-name:has(.inbound-diagnostics, .inbound-diagnostics__warning) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: normal;
+  overflow: visible;
+}
+
 /* ——— Rebecca-mirror toolbar + selection bar ——— */
 .rb-list-toolbar {
   display: flex;

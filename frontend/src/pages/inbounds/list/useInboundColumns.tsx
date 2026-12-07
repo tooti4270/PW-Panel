@@ -10,6 +10,7 @@ import type { NodeRecord } from '@/api/queries/useNodesQuery';
 import { coerceInboundJsonField } from '@/models/dbinbound';
 
 import { RowActionsCell } from './RowActions';
+import { InboundDiagnostics } from './InboundDiagnostics';
 import {
   SPEED_COLUMN_WIDTH,
   SPEED_TAG_CLASS_NAME,
@@ -17,6 +18,7 @@ import {
 } from '@/components/utility/speedTagStyle';
 import { InboundSpeedTag, isActiveSpeed } from './InboundSpeedTag';
 import {
+  inboundDiagnostic,
   readStreamHints,
   networkLabel,
   networkL4,
@@ -160,16 +162,19 @@ export function useInboundColumns({
         sortOrder: sortOrderFor('remark'),
         render: (_, record) => {
           const hostRemarks = hostRemarksByInboundId.get(record.id) ?? [];
-          if (hostRemarks.length === 0) {
+          if (hostRemarks.length === 0 && !inboundDiagnostic(record)) {
             return record.remark || null;
           }
           const { display, full } = formatHostRemarksLabel(hostRemarks);
           return (
             <div className="inbound-remark-cell">
               <div className="inbound-remark">{record.remark}</div>
-              <Tooltip title={full}>
-                <div className="inbound-host-remarks">({display})</div>
-              </Tooltip>
+              {hostRemarks.length > 0 && (
+                <Tooltip title={full}>
+                  <div className="inbound-host-remarks">({display})</div>
+                </Tooltip>
+              )}
+              <InboundDiagnostics record={record} />
             </div>
           );
         },
@@ -260,7 +265,7 @@ export function useInboundColumns({
             <>
               <Tag
                 className="client-count-tag"
-                style={{ margin: 0, marginRight: 4, padding: '0 2px' }}
+                style={{ margin: 0, marginInlineEnd: 4, padding: '0 2px' }}
               >
                 <TeamOutlined aria-hidden /> {cc.clients}
               </Tag>
@@ -278,7 +283,7 @@ export function useInboundColumns({
                   <Tag
                     color="green"
                     className="client-count-tag"
-                    style={{ margin: 0, marginRight: 4, padding: '0 2px' }}
+                    style={{ margin: 0, marginInlineEnd: 4, padding: '0 2px' }}
                   >
                     {cc.active.length}
                   </Tag>
@@ -287,7 +292,7 @@ export function useInboundColumns({
                 <Tag
                   color="green"
                   className="client-count-tag"
-                  style={{ margin: 0, marginRight: 4, padding: '0 2px' }}
+                  style={{ margin: 0, marginInlineEnd: 4, padding: '0 2px' }}
                 >
                   0
                 </Tag>
@@ -305,7 +310,7 @@ export function useInboundColumns({
                 >
                   <Tag
                     className="client-count-tag"
-                    style={{ margin: 0, marginRight: 4, padding: '0 2px' }}
+                    style={{ margin: 0, marginInlineEnd: 4, padding: '0 2px' }}
                   >
                     {cc.deactive.length}
                   </Tag>
@@ -325,7 +330,7 @@ export function useInboundColumns({
                   <Tag
                     color="red"
                     className="client-count-tag"
-                    style={{ margin: 0, marginRight: 4, padding: '0 2px' }}
+                    style={{ margin: 0, marginInlineEnd: 4, padding: '0 2px' }}
                   >
                     {cc.depleted.length}
                   </Tag>

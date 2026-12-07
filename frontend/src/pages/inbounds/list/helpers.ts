@@ -1,7 +1,13 @@
 import { coerceInboundJsonField } from '@/models/dbinbound';
 import type { HostRecord } from '@/schemas/api/host';
+import { InboundFormSchema } from '@/schemas/forms/inbound-form';
+import { ProtocolSchema } from '@/schemas/primitives/protocol';
+import {
+  rawInboundToFormValues,
+  type RawInboundRow,
+} from '@/lib/xray/inbound-form-adapter';
 
-import type { StreamHints } from './types';
+import type { DBInboundRecord, StreamHints } from './types';
 
 export function readStreamHints(streamSettings: unknown): StreamHints {
   const stream = coerceInboundJsonField(streamSettings) as { network?: string; security?: string };
@@ -135,4 +141,92 @@ export function formatHostRemarksLabel(
   const visible = remarks.slice(0, visibleLimit).join(', ');
   const more = remarks.length - visibleLimit;
   return { display: `${visible}, +${more}`, full };
+}
+
+// ——— Rebecca-style list diagnostics (broken / compatibility warning) ———
+// Least-invasive wiring: PW has no server-side validation_error /
+// compatibility_warning fields (Rebecca computes them in its xrayconfig
+// repository), so the list derives them client-side from the validation
+// state that already exists — the inbound form's own Zod schema
+// (InboundFormSchema via rawInboundToFormValues). A stored row the form
+// itself would refuse is "broken"; the compatibility warning ports
+// Rebecca's InboundCompatibilityWarning rule verbatim (plain vless/trojan
+// with no TLS/REALITY and no VLESS encryption).
+
+export type InboundDiagnostic =
+  | { kind: 'invalidJson'; field: string }
+  | { kind: 'unknownProtocol'; protocol: string }
+  | {
+      kind: 'schema';
+      issues: { path: PropertyKey[]; message: string }[];
+      values: unknown;
+    }
+  | { kind: 'plainWarning' };
+
+// The backend validator's protocol list (model.Inbound `oneof` tag) —
+// includes protocols the frontend form does not model yet (openvpn is
+// covered by a dedicated form task), which must never read as "broken".
+const KNOWN_PROTOCOLS = new Set([
+  'vmess', 'vless', 'trojan', 'shadowsocks', 'wireguard', 'hysteria', 'http',
+  'mixed', 'tunnel', 'tun', 'mtproto', 'amneziawg', 'tuic', 'masque',
+  'shadowtls', 'snell', 'mieru', 'trusttunnel', 'anytls', 'naive', 'openvpn',
+]);
+
+function jsonFieldBroken(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (trimmed === '') return false;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    return !parsed || typeof parsed !== 'object' || Array.isArray(parsed);
+  } catch {
+    return true;
+  }
+}
+
+const diagnosticCache = new WeakMap<object, InboundDiagnostic | null>();
+
+export function inboundDiagnostic(record: DBInboundRecord): InboundDiagnostic | null {
+  const cached = diagnosticCache.get(record);
+  if (cached !== undefined) return cached;
+  const result = computeInboundDiagnostic(record);
+  diagnosticCache.set(record, result);
+  return result;
+}
+
+function computeInboundDiagnostic(record: DBInboundRecord): InboundDiagnostic | null {
+  const loose = record as unknown as Record<string, unknown>;
+  for (const field of ['settings', 'streamSettings', 'sniffing'] as const) {
+    if (jsonFieldBroken(loose[field])) return { kind: 'invalidJson', field };
+  }
+  const protocol = (record.protocol || '').toLowerCase();
+  if (!KNOWN_PROTOCOLS.has(protocol)) {
+    return { kind: 'unknownProtocol', protocol: record.protocol || '' };
+  }
+  // Schema check only for protocols the form schema actually models;
+  // anything else (openvpn) is validated by its own surface, not here.
+  if ((ProtocolSchema.options as readonly string[]).includes(protocol)) {
+    const values = rawInboundToFormValues(record as unknown as RawInboundRow);
+    const parsed = InboundFormSchema.safeParse(values);
+    if (!parsed.success) {
+      return {
+        kind: 'schema',
+        issues: parsed.error.issues.map((i) => ({ path: i.path, message: i.message })),
+        values,
+      };
+    }
+  }
+  // Rebecca's compatibility rule: plain vless/trojan on a public address.
+  if (protocol === 'vless' || protocol === 'trojan') {
+    const stream = coerceInboundJsonField(record.streamSettings) as { security?: string };
+    const security = (stream.security ?? '').toLowerCase();
+    if (security === '' || security === 'none') {
+      const settings = coerceInboundJsonField(record.settings) as { decryption?: string };
+      const decryption = (settings.decryption ?? '').toLowerCase();
+      if (protocol !== 'vless' || decryption === '' || decryption === 'none') {
+        return { kind: 'plainWarning' };
+      }
+    }
+  }
+  return null;
 }
