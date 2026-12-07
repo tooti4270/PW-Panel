@@ -73,11 +73,7 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 	g.GET("/coreStatus", a.getCoreStatus)
 	g.GET("/coreOverview", a.getCoreOverview)
 	g.GET("/corepage/status", a.getCorePageStatus)
-	g.GET("/corepage/catalog", a.getCorePageCatalog)
-	g.GET("/corepage/provision-status", a.getCorePageProvisionStatus)
-	g.GET("/corepage/uninstall-status", a.getCorePageUninstallStatus)
 	g.GET("/corepage/logs/:core", a.getCorePageLogs)
-	g.GET("/corepage/config/:core", a.getCorePageConfig)
 	g.GET("/fail2banStatus", a.getFail2banStatus)
 	g.GET("/networkInterfaces", a.getNetworkInterfaces)
 
@@ -101,13 +97,9 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 	g.POST("/components/install/:name", a.installComponent)
 	g.POST("/components/remove/:name", a.removeComponent)
 	g.POST("/switchCore/:version", a.switchCore)
-	g.POST("/corepage/provision", a.corePageProvision)
-	g.POST("/corepage/uninstall", a.corePageUninstall)
 	g.POST("/corepage/restart/:core", a.corePageRestart)
 	g.POST("/corepage/restart-all", a.corePageRestartAll)
 	g.POST("/corepage/stop/:core", a.corePageStop)
-	g.POST("/corepage/config/:core", a.saveCorePageConfig)
-	g.POST("/corepage/reboot", a.corePageReboot)
 }
 
 // --- §4 Core Settings: on-demand components + the two-core switch ---
@@ -159,64 +151,6 @@ func (a *ServerController) getCorePageStatus(c *gin.Context) {
 	jsonObj(c, corePageService.CorePageStatus(), nil)
 }
 
-func (a *ServerController) getCorePageCatalog(c *gin.Context) {
-	jsonObj(c, gin.H{
-		"cores":       corePageService.CorePageCatalog(),
-		"provisioned": true,
-	}, nil)
-}
-
-// corePageSelected reads the `cores` form field, a comma-separated
-// list of core names (the fork's selectedCores).
-func corePageSelected(c *gin.Context) []string {
-	var out []string
-	for _, p := range strings.Split(c.PostForm("cores"), ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-func (a *ServerController) corePageProvision(c *gin.Context) {
-	started := corePageService.StartCorePageProvision(corePageSelected(c))
-	st := corePageService.CorePageProvisionState()
-	jsonObj(c, gin.H{
-		"started":        started,
-		"running":        st.Running,
-		"done":           st.Done,
-		"steps":          st.Steps,
-		"rebootRequired": st.RebootRequired,
-		"rebootModules":  st.RebootModules,
-		"rebootPkg":      st.RebootPkg,
-	}, nil)
-}
-
-func (a *ServerController) getCorePageProvisionStatus(c *gin.Context) {
-	jsonObj(c, corePageService.CorePageProvisionState(), nil)
-}
-
-func (a *ServerController) corePageUninstall(c *gin.Context) {
-	started, err := corePageService.StartCorePageUninstall(corePageSelected(c), c.PostForm("inbounds"))
-	if err != nil {
-		jsonMsg(c, "uninstall core", err)
-		return
-	}
-	st := corePageService.CorePageUninstallState()
-	jsonObj(c, gin.H{
-		"started": started,
-		"running": st.Running,
-		"done":    st.Done,
-		"steps":   st.Steps,
-		"kept":    st.Kept,
-		"cores":   st.Cores,
-	}, nil)
-}
-
-func (a *ServerController) getCorePageUninstallStatus(c *gin.Context) {
-	jsonObj(c, corePageService.CorePageUninstallState(), nil)
-}
-
 func (a *ServerController) corePageRestart(c *gin.Context) {
 	err := corePageService.RestartCorePageCore(c.Param("core"))
 	jsonMsg(c, "core restarted", err)
@@ -234,28 +168,6 @@ func (a *ServerController) corePageStop(c *gin.Context) {
 
 func (a *ServerController) getCorePageLogs(c *gin.Context) {
 	jsonObj(c, corePageService.CorePageLogs(c.Param("core")), nil)
-}
-
-func (a *ServerController) getCorePageConfig(c *gin.Context) {
-	core := c.Param("core")
-	jsonObj(c, gin.H{
-		"core":    core,
-		"targets": corePageService.CorePageConfigTargets(core),
-	}, nil)
-}
-
-// saveCorePageConfig has no v3 counterpart: no core exposes an
-// editable file (see CorePageConfigTargets), so a save is refused
-// rather than written anywhere.
-func (a *ServerController) saveCorePageConfig(c *gin.Context) {
-	jsonMsg(c, "config saved", errors.New("this core has no editable config file in this build"))
-}
-
-// corePageReboot: no v3 run ever requires a host reboot (nothing
-// installs kernel packages), so the page never offers it; the
-// endpoint refuses rather than rebooting the host from a stale call.
-func (a *ServerController) corePageReboot(c *gin.Context) {
-	jsonMsg(c, "rebooting", errors.New("host reboot is not available from this build"))
 }
 
 // startTask registers the @2s ticker that refreshes server status, samples
