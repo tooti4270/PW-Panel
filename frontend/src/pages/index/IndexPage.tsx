@@ -850,7 +850,6 @@ export default function IndexPage() {
         <LazyMount when={versionOpen}>
           <VersionModal
             open={versionOpen}
-            status={status}
             onClose={() => setVersionOpen(false)}
             onBusy={setBusy}
           />

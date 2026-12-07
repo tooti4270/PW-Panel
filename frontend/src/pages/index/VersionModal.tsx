@@ -5,7 +5,6 @@ import { ReloadOutlined } from '@ant-design/icons';
 
 import { HttpUtil } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
-import type { Status } from '@/models/status';
 import './VersionModal.css';
 
 interface BusyEvent {
@@ -15,7 +14,6 @@ interface BusyEvent {
 
 interface VersionModalProps {
   open: boolean;
-  status: Status;
   onClose: () => void;
   onBusy: (e: BusyEvent) => void;
 }
