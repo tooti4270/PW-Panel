@@ -13,6 +13,7 @@ package controller
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -83,16 +84,21 @@ func (a *InboundGroupController) get(c *gin.Context) {
 	jsonObj(c, view, nil)
 }
 
+// The React page posts through HttpUtil, which form-encodes bodies
+// (application/x-www-form-urlencoded); API clients post JSON. Bind with
+// ShouldBind + dual tags — the sponsor/reseller convention — so both
+// transports work. (ShouldBindJSON alone rejects the browser's form body
+// in the JSON decoder: "invalid character 'a' in literal null".)
 type inboundGroupForm struct {
-	Name           string `json:"name"`
-	Note           string `json:"note"`
-	VolumeCapBytes int64  `json:"volumeCapBytes"`
-	MaxClients     int    `json:"maxClients"`
+	Name           string `json:"name" form:"name"`
+	Note           string `json:"note" form:"note"`
+	VolumeCapBytes int64  `json:"volumeCapBytes" form:"volumeCapBytes"`
+	MaxClients     int    `json:"maxClients" form:"maxClients"`
 }
 
 func (a *InboundGroupController) add(c *gin.Context) {
 	var form inboundGroupForm
-	if err := c.ShouldBindJSON(&form); err != nil {
+	if err := c.ShouldBind(&form); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
@@ -110,7 +116,7 @@ func (a *InboundGroupController) update(c *gin.Context) {
 		return
 	}
 	var form inboundGroupForm
-	if err := c.ShouldBindJSON(&form); err != nil {
+	if err := c.ShouldBind(&form); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
@@ -134,7 +140,7 @@ func (a *InboundGroupController) del(c *gin.Context) {
 }
 
 type setGroupInboundsForm struct {
-	Inbounds []service.GroupInboundInput `json:"inbounds"`
+	Inbounds []service.GroupInboundInput `json:"inbounds" form:"inbounds"`
 }
 
 func (a *InboundGroupController) setInbounds(c *gin.Context) {
@@ -143,9 +149,12 @@ func (a *InboundGroupController) setInbounds(c *gin.Context) {
 		return
 	}
 	var form setGroupInboundsForm
-	if err := c.ShouldBindJSON(&form); err != nil {
+	if err := c.ShouldBind(&form); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
+	}
+	if len(form.Inbounds) == 0 && c.ContentType() != "application/json" {
+		form.Inbounds = parseFlattenedGroupInbounds(c)
 	}
 	if err := a.groupService.SetGroupInbounds(actorOf(c), id, form.Inbounds, &a.inboundService); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
@@ -154,8 +163,33 @@ func (a *InboundGroupController) setInbounds(c *gin.Context) {
 	jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySuccess"), nil)
 }
 
+// parseFlattenedGroupInbounds rebuilds the membership list from the
+// browser transport's flattened form encoding: encodeForm emits repeated
+// inbounds[inboundId]= / inbounds[alias]= pairs (no index), which Gin's
+// form binder cannot zip into a slice of structs. The two value lists
+// pair up by position; an alias list shorter than the id list (alias is
+// optional) pads with empty aliases. A genuinely empty membership posts
+// no pairs at all and still parses to an empty list.
+func parseFlattenedGroupInbounds(c *gin.Context) []service.GroupInboundInput {
+	ids := c.PostFormArray("inbounds[inboundId]")
+	aliases := c.PostFormArray("inbounds[alias]")
+	out := make([]service.GroupInboundInput, 0, len(ids))
+	for i, raw := range ids {
+		id, err := strconv.Atoi(strings.TrimSpace(raw))
+		if err != nil || id <= 0 {
+			continue
+		}
+		alias := ""
+		if i < len(aliases) {
+			alias = aliases[i]
+		}
+		out = append(out, service.GroupInboundInput{InboundId: id, Alias: alias})
+	}
+	return out
+}
+
 type groupAssignForm struct {
-	UserId int `json:"userId"`
+	UserId int `json:"userId" form:"userId"`
 }
 
 func (a *InboundGroupController) assign(c *gin.Context) {
@@ -164,7 +198,7 @@ func (a *InboundGroupController) assign(c *gin.Context) {
 		return
 	}
 	var form groupAssignForm
-	if err := c.ShouldBindJSON(&form); err != nil {
+	if err := c.ShouldBind(&form); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
@@ -181,7 +215,7 @@ func (a *InboundGroupController) unassign(c *gin.Context) {
 		return
 	}
 	var form groupAssignForm
-	if err := c.ShouldBindJSON(&form); err != nil {
+	if err := c.ShouldBind(&form); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
@@ -217,8 +251,8 @@ func (a *InboundGroupController) unfreeze(c *gin.Context) {
 }
 
 type groupTransferForm struct {
-	FromUserId int `json:"fromUserId"`
-	ToUserId   int `json:"toUserId"`
+	FromUserId int `json:"fromUserId" form:"fromUserId"`
+	ToUserId   int `json:"toUserId" form:"toUserId"`
 }
 
 func (a *InboundGroupController) transfer(c *gin.Context) {
@@ -227,7 +261,7 @@ func (a *InboundGroupController) transfer(c *gin.Context) {
 		return
 	}
 	var form groupTransferForm
-	if err := c.ShouldBindJSON(&form); err != nil {
+	if err := c.ShouldBind(&form); err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
