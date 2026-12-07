@@ -77,6 +77,16 @@ func applyClientRecordMerge(row *model.ClientRecord, incoming *model.ClientRecor
 		row.ForwardedPorts = incoming.ForwardedPorts
 	}
 	row.SubID = incoming.SubID
+	// Wave-1 clients: per-client speed limits and the Rebecca-parity
+	// contact / auto-delete fields are applied unconditionally like
+	// LimitIP — the client form is the authoritative writer and clearing
+	// a limit (back to 0 = inherit) must take effect. Before this, the
+	// merge silently dropped SpeedLimitDown/Up, so a record rebuilt from
+	// inbound settings kept whatever the column already held.
+	row.SpeedLimitDown = incoming.SpeedLimitDown
+	row.SpeedLimitUp = incoming.SpeedLimitUp
+	row.Contact = incoming.Contact
+	row.AutoDeleteDays = incoming.AutoDeleteDays
 	// OpenVPN emergency rework: applied unconditionally like Enable —
 	// the client form is the one writer that matters and clearing the
 	// switch / window / cap must take effect; the values ride the

@@ -49,11 +49,16 @@ type ClientPageParams struct {
 	Page     int    `form:"page"`
 	PageSize int    `form:"pageSize"`
 	Search   string `form:"search"`
-	Filter   string `form:"filter"`
-	Protocol string `form:"protocol"`
-	Inbound  string `form:"inbound"`
-	Sort     string `form:"sort"`
-	Order    string `form:"order"`
+	// Wave-1 clients: Rebecca's search toggles. MatchCase makes the
+	// search case-sensitive, MatchWhole restricts it to whole words
+	// (bounded by non-alphanumeric characters or the string edges).
+	MatchCase  bool   `form:"matchCase"`
+	MatchWhole bool   `form:"matchWhole"`
+	Filter     string `form:"filter"`
+	Protocol   string `form:"protocol"`
+	Inbound    string `form:"inbound"`
+	Sort       string `form:"sort"`
+	Order      string `form:"order"`
 
 	ExpiryFrom int64  `form:"expiryFrom"`
 	ExpiryTo   int64  `form:"expiryTo"`
@@ -167,6 +172,71 @@ func clientSearchCond(variants []string) (string, []any) {
 	return "(" + strings.Join(parts, " OR ") + ")", args
 }
 
+// escapeGlobLiteral quotes a needle for a SQLite GLOB pattern: GLOB is
+// case-sensitive (unlike LIKE, which folds ASCII case), which is what
+// makes the match-case and whole-word search modes expressible at all.
+func escapeGlobLiteral(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch r {
+		case '*':
+			b.WriteString("[*]")
+		case '?':
+			b.WriteString("[?]")
+		case '[':
+			b.WriteString("[[]")
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// clientSearchCondMode builds the search predicate for the match-case /
+// whole-word modes. Whole-word uses four GLOB shapes per column: the
+// needle as the whole value, at the start, at the end, or in the middle,
+// each bounded by a non-alphanumeric character. Without whole-word a
+// plain GLOB contains-match is enough (and, with match-case off, runs
+// against LOWER(col) with a lowered needle, mirroring clientSearchCond).
+func clientSearchCondMode(needle string, matchCase, matchWhole bool) (string, []any) {
+	expr := func(col string) string {
+		if matchCase {
+			return col
+		}
+		return "LOWER(" + col + ")"
+	}
+	n := needle
+	if !matchCase {
+		n = strings.ToLower(needle)
+	}
+	esc := escapeGlobLiteral(n)
+	const nonWord = "[^A-Za-z0-9]"
+	var parts []string
+	var args []any
+	for _, col := range clientSearchCols {
+		e := expr(col)
+		if matchWhole {
+			for _, pat := range []string{
+				esc,
+				esc + nonWord + "*",
+				"*" + nonWord + esc,
+				"*" + nonWord + esc + nonWord + "*",
+			} {
+				parts = append(parts, e+" GLOB ?")
+				args = append(args, pat)
+			}
+		} else {
+			parts = append(parts, e+" GLOB ?")
+			args = append(args, "*"+esc+"*")
+		}
+	}
+	// Telegram ids are digits: case and word boundaries do not apply, so
+	// the plain contains-match from the default mode is kept.
+	parts = append(parts, "(COALESCE(c.tg_id, 0) <> 0 AND CAST(c.tg_id AS TEXT) LIKE ? ESCAPE '\\')")
+	args = append(args, "%"+escapeLikeLiteral(strings.ToLower(needle))+"%")
+	return "(" + strings.Join(parts, " OR ") + ")", args
+}
+
 // clientQuery builds the statements behind the clients page: a clients row
 // joined to its traffic counters, plus the expressions every bucket predicate
 // shares. Filtering, sorting, paging and the summary all run in the database.
@@ -270,8 +340,13 @@ func (q clientQuery) applyParams(tx *gorm.DB, params ClientPageParams, onlines [
 	}
 
 	if needle := strings.TrimSpace(params.Search); needle != "" {
-		cond, args := clientSearchCond(caseVariants(needle))
-		where(cond, args...)
+		if params.MatchCase || params.MatchWhole {
+			cond, args := clientSearchCondMode(needle, params.MatchCase, params.MatchWhole)
+			where(cond, args...)
+		} else {
+			cond, args := clientSearchCond(caseVariants(needle))
+			where(cond, args...)
+		}
 	}
 	if protocols := parseCSVStrings(params.Protocol); len(protocols) > 0 {
 		where("EXISTS (SELECT 1 FROM client_inbounds ci JOIN inbounds ib ON ib.id = ci.inbound_id"+

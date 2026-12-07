@@ -126,6 +126,21 @@ func fillAbsentClientFields(rec *model.ClientRecord, updated *model.Client, limi
 	if !keys.has("limitHwid") {
 		*limitHwid = rec.LimitHwid
 	}
+	// Wave-1 clients: a partial update that omits these must not clear
+	// them (the bot API sets speed limits out-of-band; a metadata-only
+	// panel/MCP update would otherwise silently wipe them).
+	if !keys.has("speedLimitDown") {
+		updated.SpeedLimitDown = stored.SpeedLimitDown
+	}
+	if !keys.has("speedLimitUp") {
+		updated.SpeedLimitUp = stored.SpeedLimitUp
+	}
+	if !keys.has("contact") {
+		updated.Contact = stored.Contact
+	}
+	if !keys.has("autoDeleteDays") {
+		updated.AutoDeleteDays = stored.AutoDeleteDays
+	}
 }
 
 // inboundFlowOverrides returns each linked inbound's flow_override: the reliable

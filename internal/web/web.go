@@ -316,6 +316,7 @@ const (
 	cadenceXrayLogPrune   = "@every 10m"
 	cadenceCheckHash      = "@every 2m"
 	cadenceResellerCutoff = "@every 1m"
+	cadenceClientAutoDel  = "@every 1h"
 	// cpu.Percent samples over a full minute (blocking), so a finer cadence just
 	// stacks overlapping samplers; subscribers rate-limit alerts to 1/min anyway.
 	cadenceCPUAlarm    = "@every 1m"
@@ -395,6 +396,9 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 	_, _ = s.cron.AddJob(cadenceOutboundSub, job.NewOutboundSubscriptionJob())
 
 	_, _ = s.cron.AddJob(cadenceReapOrphans, job.NewReapSyncOrphansJob())
+
+	// Per-client auto-delete after expiry (autoDeleteDays field).
+	_, _ = s.cron.AddJob(cadenceClientAutoDel, job.NewClientAutoDeleteJob())
 
 	// Warm permanent routing URLs immediately and refresh them outside the
 	// latency-sensitive subscription request path.

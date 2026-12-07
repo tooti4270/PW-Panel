@@ -1163,8 +1163,15 @@ type Client struct {
 	// §10's enforcement will read it.
 	SpeedLimitDown int `json:"speedLimitDown,omitempty"`
 	SpeedLimitUp   int `json:"speedLimitUp,omitempty"`
+	// Rebecca parity (wave-1 clients): a free-form contact number and an
+	// auto-delete delay — the client is deleted AutoDeleteDays days after
+	// its expiry time passes (0 = never auto-delete). Both ride the
+	// standard client identity like Comment; the persisted values live on
+	// ClientRecord.
+	Contact        string `json:"contact,omitempty"`
+	AutoDeleteDays int    `json:"autoDeleteDays,omitempty"`
 	// §7b: account-template id for a create (transient, never persisted).
-	TemplateId     int    `json:"templateId,omitempty" gorm:"-"`
+	TemplateId int `json:"templateId,omitempty" gorm:"-"`
 	// OpenVPN Phase 4: emergency-pool quota (bytes) carried by a
 	// create/update payload (transient, never persisted on the client
 	// record). The granted quota itself lives ONLY on the client
@@ -1186,19 +1193,19 @@ type Client struct {
 	EmergencyWindowStart string `json:"emergencyWindowStart,omitempty" gorm:"-"`
 	EmergencyWindowEnd   string `json:"emergencyWindowEnd,omitempty" gorm:"-"`
 	OpenVPNDeviceLimit   int    `json:"openvpnDeviceLimit,omitempty" gorm:"-"`
-	Email          string `json:"email"` // Client email identifier
-	LimitIP             int              `json:"limitIp"`                          // IP limit for this client
-	TotalGB             int64            `json:"totalGB" form:"totalGB"`           // Total traffic limit in GB
-	ExpiryTime          int64            `json:"expiryTime" form:"expiryTime"`     // Expiration timestamp
-	Enable              bool             `json:"enable" form:"enable"`             // Whether the client is enabled
-	TgID                int64            `json:"tgId" form:"tgId"`                 // Telegram user ID for notifications
-	SubID               string           `json:"subId" form:"subId"`               // Subscription identifier
-	Group               string           `json:"group,omitempty" form:"group"`     // Logical grouping label
-	Comment             string           `json:"comment" form:"comment"`           // Client comment
-	Reset               int              `json:"reset" form:"reset"`               // Reset period in days
-	ResetDay            int              `json:"resetDay" form:"resetDay"`         // Calendar renewal day 1-31, 0 disables monthly renewal
-	ResetWeekday        int              `json:"resetWeekday" form:"resetWeekday"` // Calendar weekday 1-7 (Mon-Sun), 0 disables weekly renewal
-	ResetMax            int              `json:"resetMax" form:"resetMax"`         // Max auto-renew count, 0 = unlimited
+	Email                string `json:"email"`                            // Client email identifier
+	LimitIP              int    `json:"limitIp"`                          // IP limit for this client
+	TotalGB              int64  `json:"totalGB" form:"totalGB"`           // Total traffic limit in GB
+	ExpiryTime           int64  `json:"expiryTime" form:"expiryTime"`     // Expiration timestamp
+	Enable               bool   `json:"enable" form:"enable"`             // Whether the client is enabled
+	TgID                 int64  `json:"tgId" form:"tgId"`                 // Telegram user ID for notifications
+	SubID                string `json:"subId" form:"subId"`               // Subscription identifier
+	Group                string `json:"group,omitempty" form:"group"`     // Logical grouping label
+	Comment              string `json:"comment" form:"comment"`           // Client comment
+	Reset                int    `json:"reset" form:"reset"`               // Reset period in days
+	ResetDay             int    `json:"resetDay" form:"resetDay"`         // Calendar renewal day 1-31, 0 disables monthly renewal
+	ResetWeekday         int    `json:"resetWeekday" form:"resetWeekday"` // Calendar weekday 1-7 (Mon-Sun), 0 disables weekly renewal
+	ResetMax             int    `json:"resetMax" form:"resetMax"`         // Max auto-renew count, 0 = unlimited
 	// Per-client traffic reset cycle, independent of the inbound's own (#5497).
 	TrafficReset    string `json:"trafficReset,omitempty" form:"trafficReset" validate:"omitempty,oneof=never hourly daily weekly monthly"`
 	TrafficResetDay int    `json:"trafficResetDay,omitempty" form:"trafficResetDay" validate:"omitempty,gte=1,lte=31"`
@@ -1235,6 +1242,10 @@ type ClientRecord struct {
 	SnellUserkey      string `json:"snellUserkey" gorm:"column:snell_userkey;default:''"`
 	SpeedLimitDown    int    `json:"speedLimitDown" gorm:"column:speed_limit_down;default:0"`
 	SpeedLimitUp      int    `json:"speedLimitUp" gorm:"column:speed_limit_up;default:0"`
+	// Rebecca parity (wave-1 clients): contact number + auto-delete delay
+	// in days after expiry (0 = never). See Client.Contact.
+	Contact        string `json:"contact" gorm:"column:contact;default:''"`
+	AutoDeleteDays int    `json:"autoDeleteDays" gorm:"column:auto_delete_days;default:0"`
 	// OpenVPN emergency rework: the per-client emergency switch, the
 	// client's own daily emergency window ("HH:MM" bounds) and the
 	// per-client OpenVPN connection cap (see Client).
@@ -1245,23 +1256,23 @@ type ClientRecord struct {
 	// §6 host salt: a stable per-client random string minted once by the
 	// subscription service and substituted for "*" in host address
 	// templates (see internal/sub/host_salt.go). Never rotated once set.
-	HostSalt string `json:"hostSalt" gorm:"column:host_salt;default:''"`
-	LimitIP           int               `json:"limitIp" gorm:"column:limit_ip"`
-	LimitHwid         int               `json:"limitHwid" gorm:"column:limit_hwid;default:0"`
-	TotalGB           int64             `json:"totalGB" gorm:"column:total_gb"`
-	ExpiryTime        int64             `json:"expiryTime" gorm:"column:expiry_time"`
-	Enable            bool              `json:"enable" gorm:"default:true"`
-	TgID              int64             `json:"tgId" gorm:"column:tg_id;index:idx_clients_tg_id"`
-	Group             string            `json:"group" gorm:"column:group_name;default:'';index:idx_client_record_group"`
-	Comment           string            `json:"comment"`
-	Reset             int               `json:"reset" gorm:"default:0"`
-	ResetDay          int               `json:"resetDay" gorm:"column:reset_day;default:0"`
-	ResetWeekday      int               `json:"resetWeekday" gorm:"column:reset_weekday;default:0"`
-	ResetMax          int               `json:"resetMax" gorm:"column:reset_max;default:0"`
-	TrafficReset      string            `json:"trafficReset" gorm:"column:traffic_reset;default:never;index:idx_clients_traffic_reset"`
-	TrafficResetDay   int               `json:"trafficResetDay" gorm:"column:traffic_reset_day;default:1"`
-	CreatedAt         int64             `json:"createdAt" gorm:"autoCreateTime:milli"`
-	UpdatedAt         int64             `json:"updatedAt" gorm:"autoUpdateTime:milli"`
+	HostSalt        string `json:"hostSalt" gorm:"column:host_salt;default:''"`
+	LimitIP         int    `json:"limitIp" gorm:"column:limit_ip"`
+	LimitHwid       int    `json:"limitHwid" gorm:"column:limit_hwid;default:0"`
+	TotalGB         int64  `json:"totalGB" gorm:"column:total_gb"`
+	ExpiryTime      int64  `json:"expiryTime" gorm:"column:expiry_time"`
+	Enable          bool   `json:"enable" gorm:"default:true"`
+	TgID            int64  `json:"tgId" gorm:"column:tg_id;index:idx_clients_tg_id"`
+	Group           string `json:"group" gorm:"column:group_name;default:'';index:idx_client_record_group"`
+	Comment         string `json:"comment"`
+	Reset           int    `json:"reset" gorm:"default:0"`
+	ResetDay        int    `json:"resetDay" gorm:"column:reset_day;default:0"`
+	ResetWeekday    int    `json:"resetWeekday" gorm:"column:reset_weekday;default:0"`
+	ResetMax        int    `json:"resetMax" gorm:"column:reset_max;default:0"`
+	TrafficReset    string `json:"trafficReset" gorm:"column:traffic_reset;default:never;index:idx_clients_traffic_reset"`
+	TrafficResetDay int    `json:"trafficResetDay" gorm:"column:traffic_reset_day;default:1"`
+	CreatedAt       int64  `json:"createdAt" gorm:"autoCreateTime:milli"`
+	UpdatedAt       int64  `json:"updatedAt" gorm:"autoUpdateTime:milli"`
 	// Owned solely by the node-snapshot sweep, which soft-orphans instead of
 	// deleting; orphans from any other cause stay at zero and are never reaped.
 	SyncOrphanedAt int64 `json:"-" gorm:"column:sync_orphaned_at;default:0"`
@@ -1590,20 +1601,22 @@ func (c *Client) ToRecord() *ClientRecord {
 		CreatedAt:         c.CreatedAt,
 		UpdatedAt:         c.UpdatedAt,
 
-		WireguardDevices: CloneWireguardDevices(c.WireguardDevices),
-		WgDeviceLimit:    c.WgDeviceLimit,
-		PrivateKey:       c.PrivateKey,
-		PublicKey:        c.PublicKey,
-		AllowedIPs:       strings.Join(c.AllowedIPs, ","),
-		PreSharedKey:     c.PreSharedKey,
-		KeepAlive:        keepAliveValue(c.KeepAlive),
-		ForwardedPorts:   c.ForwardedPortsSpec(),
+		WireguardDevices:  CloneWireguardDevices(c.WireguardDevices),
+		WgDeviceLimit:     c.WgDeviceLimit,
+		PrivateKey:        c.PrivateKey,
+		PublicKey:         c.PublicKey,
+		AllowedIPs:        strings.Join(c.AllowedIPs, ","),
+		PreSharedKey:      c.PreSharedKey,
+		KeepAlive:         keepAliveValue(c.KeepAlive),
+		ForwardedPorts:    c.ForwardedPortsSpec(),
 		Secret:            c.Secret,
 		AdTag:             c.AdTag,
 		ShadowTlsPassword: c.ShadowTlsPassword,
 		SnellUserkey:      c.SnellUserkey,
 		SpeedLimitDown:    c.SpeedLimitDown,
 		SpeedLimitUp:      c.SpeedLimitUp,
+		Contact:           c.Contact,
+		AutoDeleteDays:    c.AutoDeleteDays,
 
 		EmergencyEnabled:     c.EmergencyEnabled,
 		EmergencyWindowStart: c.EmergencyWindowStart,
@@ -1661,20 +1674,22 @@ func (r *ClientRecord) ToClient() *Client {
 		CreatedAt:         r.CreatedAt,
 		UpdatedAt:         r.UpdatedAt,
 
-		WireguardDevices: CloneWireguardDevices(r.WireguardDevices),
-		WgDeviceLimit:    r.WgDeviceLimit,
-		PrivateKey:       r.PrivateKey,
-		PublicKey:        r.PublicKey,
-		AllowedIPs:       splitWireguardAllowedIPs(r.AllowedIPs),
-		PreSharedKey:     r.PreSharedKey,
-		KeepAlive:        keepAlivePtr(r.KeepAlive),
-		ForwardedPorts:   nonEmptyForwardedPorts(r.ForwardedPorts),
+		WireguardDevices:  CloneWireguardDevices(r.WireguardDevices),
+		WgDeviceLimit:     r.WgDeviceLimit,
+		PrivateKey:        r.PrivateKey,
+		PublicKey:         r.PublicKey,
+		AllowedIPs:        splitWireguardAllowedIPs(r.AllowedIPs),
+		PreSharedKey:      r.PreSharedKey,
+		KeepAlive:         keepAlivePtr(r.KeepAlive),
+		ForwardedPorts:    nonEmptyForwardedPorts(r.ForwardedPorts),
 		Secret:            r.Secret,
 		AdTag:             r.AdTag,
 		ShadowTlsPassword: r.ShadowTlsPassword,
 		SnellUserkey:      r.SnellUserkey,
 		SpeedLimitDown:    r.SpeedLimitDown,
 		SpeedLimitUp:      r.SpeedLimitUp,
+		Contact:           r.Contact,
+		AutoDeleteDays:    r.AutoDeleteDays,
 
 		EmergencyEnabled:     r.EmergencyEnabled,
 		EmergencyWindowStart: r.EmergencyWindowStart,
@@ -2079,15 +2094,15 @@ func (n *Node) IsAgent() bool { return n != nil && n.Kind == "agent" }
 // is (inbound, common name, virtual IP): duplicate-cn lets one client
 // hold several sessions on one inbound, told apart by virtual IP.
 type OpenVPNSession struct {
-	Id         int    `json:"id" gorm:"primaryKey;autoIncrement"`
-	InboundId  int    `json:"inboundId" gorm:"column:inbound_id;uniqueIndex:idx_ovpn_session,priority:1;index"`
-	NodeId     int    `json:"nodeId" gorm:"column:node_id;default:0"` // 0 = panel-local daemon
-	Email      string `json:"email" gorm:"column:email;uniqueIndex:idx_ovpn_session,priority:2;index"`
-	CommonName string `json:"commonName" gorm:"column:common_name"`
-	VirtualIP  string `json:"virtualIp" gorm:"column:virtual_ip;uniqueIndex:idx_ovpn_session,priority:3"`
-	RealIP     string `json:"realIp" gorm:"column:real_ip"`
-	ConnectedAt int64 `json:"connectedAt" gorm:"column:connected_at"` // unix seconds
-	LastSeen   int64  `json:"lastSeen" gorm:"column:last_seen"`       // unix seconds
+	Id          int    `json:"id" gorm:"primaryKey;autoIncrement"`
+	InboundId   int    `json:"inboundId" gorm:"column:inbound_id;uniqueIndex:idx_ovpn_session,priority:1;index"`
+	NodeId      int    `json:"nodeId" gorm:"column:node_id;default:0"` // 0 = panel-local daemon
+	Email       string `json:"email" gorm:"column:email;uniqueIndex:idx_ovpn_session,priority:2;index"`
+	CommonName  string `json:"commonName" gorm:"column:common_name"`
+	VirtualIP   string `json:"virtualIp" gorm:"column:virtual_ip;uniqueIndex:idx_ovpn_session,priority:3"`
+	RealIP      string `json:"realIp" gorm:"column:real_ip"`
+	ConnectedAt int64  `json:"connectedAt" gorm:"column:connected_at"` // unix seconds
+	LastSeen    int64  `json:"lastSeen" gorm:"column:last_seen"`       // unix seconds
 }
 
 type NodeDaemonBaseline struct {

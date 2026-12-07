@@ -147,6 +147,12 @@ func parseUpdateClient(body []byte, old *model.ClientRecord) model.Client {
 	if !has("speedLimitUp") {
 		cl.SpeedLimitUp = old.SpeedLimitUp
 	}
+	if !has("contact") {
+		cl.Contact = old.Contact
+	}
+	if !has("autoDeleteDays") {
+		cl.AutoDeleteDays = old.AutoDeleteDays
+	}
 	return cl
 }
 
