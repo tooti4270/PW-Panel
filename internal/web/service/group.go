@@ -55,6 +55,13 @@ var (
 	ErrGroupFrozen      = errors.New("this group is frozen; no new accounts can be created under it | این گروه فریز شده است؛ ساخت حساب جدید در آن ممکن نیست")
 	ErrGroupPoolFull    = errors.New("the group pool is exhausted | ظرفیت گروه تکمیل شده است")
 	ErrGroupNotAssigned = errors.New("this group is not assigned to that user")
+	// ErrGroupSoleMembership refuses a group deletion that would strip a
+	// client of EVERY inbound: under the group-assignment model a client's
+	// attachments are the union of its groups, so deleting its only group
+	// silently detaches it everywhere (2026-12-07 incident: the auto group
+	// holding alltest's 19 inbounds was deleted from the UI and the client
+	// lost everything at once).
+	ErrGroupSoleMembership = errors.New("this group is the only group of one or more clients; deleting it would strip them of all inbounds — assign them another group first | این گروه تنها گروه یک یا چند مشتری است؛ حذف آن همه ایندباندهایشان را می‌گیرد — اول به آن‌ها گروه دیگری بدهید")
 )
 
 // GroupService owns the group tables and every rule above.
@@ -169,6 +176,21 @@ func (s *GroupService) DeleteGroup(caller *model.User, id int, inboundSvc ...*In
 	if err := db.Model(&model.ClientGroupMembership{}).
 		Where("group_id = ?", id).Pluck("client_id", &memberIds).Error; err != nil {
 		return err
+	}
+	// Sole-membership guard: a member whose ONLY group this is would be
+	// re-expanded onto zero inbounds by the deletion below — every
+	// attachment gone in one click, with nothing in the UI saying so.
+	// Refuse; the admin must give the client another group first (or
+	// remove the client). Members with other groups are unaffected.
+	for _, cid := range memberIds {
+		var n int64
+		if err := db.Model(&model.ClientGroupMembership{}).
+			Where("client_id = ?", cid).Count(&n).Error; err != nil {
+			return err
+		}
+		if n <= 1 {
+			return ErrGroupSoleMembership
+		}
 	}
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		res := tx.Where("id = ?", id).Delete(&model.Group{})

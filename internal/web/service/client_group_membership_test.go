@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/tooti4270/pw-panel/v3/internal/database"
@@ -206,5 +207,55 @@ func TestGroupContentChangeReexpandsMembers(t *testing.T) {
 	}
 	if got := attachedSet(t, s, rec.Id); len(got) != 1 || got[0] != ib2.Id {
 		t.Fatalf("after content change attachments = %v, want [%d]", got, ib2.Id)
+	}
+}
+
+// Regression for the 2026-12-07 incident: deleting the auto group that was
+// alltest's ONLY group detached the client from all 19 inbounds at once
+// (DeleteGroup re-expands members onto their remaining groups — none).
+// DeleteGroup must refuse when a member would be left with no group, and
+// must still work when every member keeps another group.
+func TestDeleteGroupRefusesSoleMembership(t *testing.T) {
+	setupBulkDB(t)
+	s := &ClientService{}
+	gs := &GroupService{}
+	inboundSvc := &InboundService{}
+	ib1 := mkInbound(t, 24031, model.VLESS, `{"clients":[]}`)
+	ib2 := mkInbound(t, 24032, model.VLESS, `{"clients":[]}`)
+	g1 := mkGroupWithInbounds(t, gs, "sole", ib1.Id)
+	g2 := mkGroupWithInbounds(t, gs, "spare", ib2.Id)
+
+	if _, err := s.Create(inboundSvc, &ClientCreatePayload{
+		Client:   model.Client{Email: "sole@x", ID: "ffffffff-1111-2222-3333-999999999999", SubID: "sub-sole", Enable: true},
+		GroupIds: []int{g1.Id},
+	}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	rec := lookupClientRecord(t, "sole@x")
+
+	if err := gs.DeleteGroup(groupTestSuper(), g1.Id, inboundSvc); !errors.Is(err, ErrGroupSoleMembership) {
+		t.Fatalf("DeleteGroup(sole group) err = %v, want ErrGroupSoleMembership", err)
+	}
+	if _, err := gs.GetGroup(g1.Id); err != nil {
+		t.Fatalf("group must survive a refused delete: %v", err)
+	}
+	if got := attachedSet(t, s, rec.Id); len(got) != 1 || got[0] != ib1.Id {
+		t.Fatalf("attachments after refused delete = %v, want [%d]", got, ib1.Id)
+	}
+	if gids, _ := s.GetGroupIdsForRecord(rec.Id); len(gids) != 1 || gids[0] != g1.Id {
+		t.Fatalf("memberships after refused delete = %v, want [%d]", gids, g1.Id)
+	}
+
+	if _, err := s.SetClientGroups(inboundSvc, rec.Id, []int{g1.Id, g2.Id}); err != nil {
+		t.Fatalf("SetClientGroups both: %v", err)
+	}
+	if err := gs.DeleteGroup(groupTestSuper(), g1.Id, inboundSvc); err != nil {
+		t.Fatalf("DeleteGroup with spare group: %v", err)
+	}
+	if got := attachedSet(t, s, rec.Id); len(got) != 1 || got[0] != ib2.Id {
+		t.Fatalf("attachments after delete = %v, want [%d]", got, ib2.Id)
+	}
+	if gids, _ := s.GetGroupIdsForRecord(rec.Id); len(gids) != 1 || gids[0] != g2.Id {
+		t.Fatalf("memberships after delete = %v, want [%d]", gids, g2.Id)
 	}
 }
