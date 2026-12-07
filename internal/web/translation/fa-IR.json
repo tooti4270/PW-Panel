@@ -101,6 +101,8 @@
     "tabLinks": "اشتراک",
     "tabApps": "اپلیکیشن‌ها",
     "tabConfigs": "کانفیگ‌ها",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": "دانلود فایل .ovpn",
     "scanTitle": "اسکن با گوشی",
     "scanHint": "این کد را در اپلیکیشن VPN اسکن کنید تا اشتراک بدون کپی‌کردن لینک اضافه شود.",
     "updateInterval": "به‌روزرسانی خودکار هر {hours} ساعت",

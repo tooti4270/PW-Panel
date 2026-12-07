@@ -101,6 +101,8 @@
     "tabLinks": "Subscription",
     "tabApps": "Apps",
     "tabConfigs": "Configs",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": "Download .ovpn",
     "scanTitle": "Scan with your phone",
     "scanHint": "Scan this code in your VPN app to add the subscription without copying the link.",
     "updateInterval": "Auto-updates every {hours} hours",

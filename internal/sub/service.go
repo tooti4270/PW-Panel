@@ -3573,6 +3573,10 @@ type PageData struct {
 	// Phase 4: emergency-pool display block; nil unless the client
 	// holds emergency quota on an OpenVPN inbound.
 	Emergency *EmergencyDisplay
+	// OpenVPN .ovpn download entries for the subscription page (one
+	// per enabled OpenVPN inbound); nil unless the client is
+	// attached to at least one OpenVPN inbound.
+	OpenVPNDownloads []OpenVPNDownload
 }
 
 // ResolveRequest extracts scheme, host, and header information from an HTTP request.

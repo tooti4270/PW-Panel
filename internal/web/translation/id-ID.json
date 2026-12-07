@@ -101,6 +101,8 @@
     "tabLinks": "Langganan",
     "tabApps": "Aplikasi",
     "tabConfigs": "Konfigurasi",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": "Unduh .ovpn",
     "scanTitle": "Pindai dengan ponsel",
     "scanHint": "Pindai kode ini di aplikasi VPN untuk menambahkan langganan tanpa menyalin tautan.",
     "updateInterval": "Diperbarui otomatis setiap {hours} jam",

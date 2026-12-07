@@ -101,6 +101,8 @@
     "tabLinks": "订阅",
     "tabApps": "应用",
     "tabConfigs": "配置",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": "下载 .ovpn",
     "scanTitle": "用手机扫码",
     "scanHint": "在 VPN 应用中扫描此二维码，无需复制链接即可添加订阅。",
     "updateInterval": "每 {hours} 小时自动更新",

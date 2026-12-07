@@ -101,6 +101,8 @@
     "tabLinks": "الاشتراك",
     "tabApps": "التطبيقات",
     "tabConfigs": "الكونفيجات",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": "تنزيل ملف .ovpn",
     "scanTitle": "امسح بهاتفك",
     "scanHint": "امسح هذا الرمز في تطبيق VPN لإضافة الاشتراك دون نسخ الرابط.",
     "updateInterval": "تحديث تلقائي كل {hours} ساعة",

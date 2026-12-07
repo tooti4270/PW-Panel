@@ -101,6 +101,8 @@
     "tabLinks": "Gói đăng ký",
     "tabApps": "Ứng dụng",
     "tabConfigs": "Cấu hình",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": "Tải xuống .ovpn",
     "scanTitle": "Quét bằng điện thoại",
     "scanHint": "Quét mã này trong ứng dụng VPN để thêm gói đăng ký mà không cần sao chép liên kết.",
     "updateInterval": "Tự động cập nhật mỗi {hours} giờ",

@@ -6,6 +6,7 @@ import {
   AppstoreOutlined,
   ClockCircleOutlined,
   CustomerServiceOutlined,
+  DownloadOutlined,
   LinkOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
@@ -18,6 +19,7 @@ import SubConfigsTab from './SubConfigsTab';
 import SubHeader from './SubHeader';
 import SubHero from './SubHero';
 import SubLinksTab from './SubLinksTab';
+import SubOpenVPNTab, { type OpenVPNDownload } from './SubOpenVPNTab';
 import { buildSubApps, daysUntil, detectPlatform, resolveSubStatus } from './subPageModel';
 import './SubPage.css';
 
@@ -36,6 +38,11 @@ const announce = subData.announce || '';
 const links: string[] = Array.isArray(subData.links) ? subData.links : [];
 const linkEmails: string[] = Array.isArray(subData.emails) ? subData.emails : [];
 const linkRemarks: string[] = Array.isArray(subData.linkRemarks) ? subData.linkRemarks : [];
+// OpenVPN .ovpn downloads: present only for clients attached to at
+// least one OpenVPN inbound; absent keys keep the page as-is.
+const openvpnDownloads: OpenVPNDownload[] = Array.isArray(subData.openvpnDownloads)
+  ? subData.openvpnDownloads
+  : [];
 const totalByte = Number(subData.totalByte || 0);
 const usedByte =
   Number(subData.usedByte || 0) ||
@@ -143,6 +150,14 @@ export default function SubPage() {
         children: <SubConfigsTab links={links} linkRemarks={linkRemarks} onCopy={copy} />,
       });
     }
+    if (openvpnDownloads.length > 0) {
+      items.push({
+        key: 'openvpn',
+        icon: <DownloadOutlined aria-hidden />,
+        label: t('subscription.tabOpenVPN'),
+        children: <SubOpenVPNTab downloads={openvpnDownloads} onCopy={copy} />,
+      });
+    }
     return items;
   }, [t, copy, open]);
 
@@ -166,7 +181,19 @@ export default function SubPage() {
             />
             {announce && <Alert type="info" showIcon title={announce} className="sub-announce" />}
             <SubHero {...heroData} lang={lang} />
-            {tabs.length > 0 && <Tabs className="sub-tabs" tabBarGutter={24} items={tabs} />}
+            {tabs.length > 0 && (
+              <Tabs
+                className="sub-tabs"
+                tabBarGutter={24}
+                items={tabs}
+                // An OpenVPN-only subscription has no link lines: open
+                // straight on its download tab instead of the empty
+                // subscription tab.
+                defaultActiveKey={
+                  links.length === 0 && openvpnDownloads.length > 0 ? 'openvpn' : undefined
+                }
+              />
+            )}
             {(updateHours > 0 || subSupportUrl) && (
               <footer className="sub-footer">
                 {updateHours > 0 && (

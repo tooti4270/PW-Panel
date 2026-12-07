@@ -101,6 +101,8 @@
     "tabLinks": "Assinatura",
     "tabApps": "Aplicativos",
     "tabConfigs": "Configurações",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": "Baixar .ovpn",
     "scanTitle": "Escaneie com o celular",
     "scanHint": "Escaneie este código no seu aplicativo de VPN para adicionar a assinatura sem copiar o link.",
     "updateInterval": "Atualiza automaticamente a cada {hours} horas",

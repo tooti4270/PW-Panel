@@ -101,6 +101,8 @@
     "tabLinks": "サブスクリプション",
     "tabApps": "アプリ",
     "tabConfigs": "設定",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": ".ovpnをダウンロード",
     "scanTitle": "スマートフォンでスキャン",
     "scanHint": "VPN アプリでこのコードをスキャンすると、リンクをコピーせずにサブスクリプションを追加できます。",
     "updateInterval": "{hours} 時間ごとに自動更新",

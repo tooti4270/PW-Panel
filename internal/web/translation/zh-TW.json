@@ -101,6 +101,8 @@
     "tabLinks": "訂閱",
     "tabApps": "應用程式",
     "tabConfigs": "設定檔",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": "下載 .ovpn",
     "scanTitle": "用手機掃描",
     "scanHint": "在 VPN 應用程式中掃描此 QR 碼，無需複製連結即可新增訂閱。",
     "updateInterval": "每 {hours} 小時自動更新",

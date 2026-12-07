@@ -101,6 +101,8 @@
     "tabLinks": "Odber konfigurácií",
     "tabApps": "Aplikácie",
     "tabConfigs": "Konfigurácie",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": "Stiahnuť .ovpn",
     "scanTitle": "Naskenujte telefónom",
     "scanHint": "Naskenujte tento kód vo svojej VPN aplikácii. Odber konfigurácií sa pridá bez kopírovania odkazu.",
     "updateInterval": "Interval automatického obnovenia (hodiny): {hours}",

@@ -36,6 +36,9 @@ interface SubPageData {
   emergencyWindowStart?: string;
   emergencyWindowEnd?: string;
   emergencyTimezone?: string;
+  // OpenVPN .ovpn downloads, present only when the client is
+  // attached to at least one OpenVPN inbound.
+  openvpnDownloads?: Array<{ inboundId: number; remark: string; url: string }>;
 }
 
 interface Window {

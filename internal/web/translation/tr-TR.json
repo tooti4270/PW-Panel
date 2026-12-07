@@ -101,6 +101,8 @@
     "tabLinks": "Abonelik",
     "tabApps": "Uygulamalar",
     "tabConfigs": "Yapılandırmalar",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": ".ovpn indir",
     "scanTitle": "Telefonunuzla tarayın",
     "scanHint": "Bağlantıyı kopyalamadan aboneliği eklemek için bu kodu VPN uygulamanızda tarayın.",
     "updateInterval": "Her {hours} saatte bir otomatik güncellenir",

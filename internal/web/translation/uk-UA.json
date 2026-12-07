@@ -101,6 +101,8 @@
     "tabLinks": "Підписка",
     "tabApps": "Застосунки",
     "tabConfigs": "Конфіги",
+    "tabOpenVPN": "OpenVPN",
+    "openvpnDownload": "Завантажити .ovpn",
     "scanTitle": "Скануйте телефоном",
     "scanHint": "Відскануйте цей код у VPN-застосунку, щоб додати підписку без копіювання посилання.",
     "updateInterval": "Автооновлення кожні {hours} год",

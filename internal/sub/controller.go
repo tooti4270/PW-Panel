@@ -569,6 +569,9 @@ func (a *SUBController) buildSubPageData(c *gin.Context) (PageData, bool) {
 	}
 	page.SubSingboxUrl = subSingboxURL
 	page.SubAnnounce = metadata.Announce
+	// OpenVPN .ovpn downloads: the page is the delivery surface for
+	// the artefact (the raw body carries no link lines for it).
+	page.OpenVPNDownloads = subReq.openVPNDownloads(subId, subURL)
 	// Phase 4: dual-pool display (nil for non-OpenVPN / no-quota
 	// clients — the page and info payload stay byte-identical).
 	page.Emergency = subReq.emergencyDisplay(subId, traffic)
@@ -929,6 +932,12 @@ func (a *SUBController) subPageContext(page PageData) map[string]any {
 		"linkRemarks":   page.LinkRemarks,
 		"datepicker":    datepicker,
 		"announce":      page.SubAnnounce,
+	}
+	// OpenVPN .ovpn downloads ride the same view model (page SPA,
+	// custom themes and ?format=info all read it). Absent — not
+	// zeroed — when the client is attached to no OpenVPN inbound.
+	if len(page.OpenVPNDownloads) > 0 {
+		ctx["openvpnDownloads"] = page.OpenVPNDownloads
 	}
 	// Phase 4: the emergency block rides the same view model (page
 	// SPA, custom themes and ?format=info all read it). Absent —
