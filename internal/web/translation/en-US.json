@@ -3217,7 +3217,30 @@
       "allRoles": "All roles",
       "allStatuses": "All statuses",
       "apiKeys": "API keys",
-      "standard": "Standard admin"
+      "standard": "Standard admin",
+      "lifecycle": "Lifecycle limits",
+      "expiry": "Expiry (blank = never)",
+      "usersLimit": "User limit (0 = none)",
+      "dataLimitGB": "Traffic limit (GB, 0 = none)",
+      "trafficMode": "Traffic limit counts",
+      "modeUsed": "Used traffic",
+      "modeCreated": "Created traffic",
+      "usage": "Usage",
+      "users": "Users",
+      "expires": "Expiry",
+      "disabledReason": "Disabled reason",
+      "reasonExpired": "Expired",
+      "reasonUsersLimit": "User limit reached",
+      "reasonDataLimit": "Traffic limit reached",
+      "profileOverrides": "A permission profile is selected — its permissions and client scope replace the individual permissions, so that tab is disabled.",
+      "selected": "selected",
+      "bulkEnable": "Enable",
+      "bulkDisable": "Disable",
+      "bulkDelete": "Delete",
+      "never": "Never",
+      "groupLimits": "Service limits",
+      "groupLimitsNote": "Per-service limits for this admin (set on each service).",
+      "noGroups": "Not assigned to any service yet."
     },
     "resellers": {
       "title": "Resellers",
@@ -3287,7 +3310,10 @@
       "noSubs": "This reseller has no sub-resellers",
       "subsNote": "Sub-resellers are read from the main reseller list; creating or settling a sub-reseller against the parent wallet is only possible from the parent reseller’s own session.",
       "expireAt": "Reseller expiry",
-      "templateOnly": "Template-only mode"
+      "templateOnly": "Template-only mode",
+      "sectionCreate": "Client creation",
+      "sectionPricing": "Pricing",
+      "sectionBranding": "Branding"
     },
     "wallet": {
       "title": "Wallet",
@@ -3402,7 +3428,10 @@
       "summaryUsage": "Usage",
       "summaryLifetime": "Lifetime",
       "summaryBroken": "Broken",
-      "house": "House"
+      "house": "House",
+      "deleteTransferLabel": "Move member clients to",
+      "deleteTransferNone": "Do not move them",
+      "deleteTransferNote": "Moving members to another service keeps them attached; without a move, a service that is a client’s only service cannot be deleted."
     },
     "guide": {
       "title": "Reseller System Guide",
