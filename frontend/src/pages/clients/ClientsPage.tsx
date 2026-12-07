@@ -26,14 +26,18 @@ import {
 } from 'antd';
 import type { ColumnsType, TableProps } from 'antd/es/table';
 import {
+  CalendarOutlined,
   CloseOutlined,
   DeleteOutlined,
   DisconnectOutlined,
   DownloadOutlined,
   EditOutlined,
   FilterOutlined,
+  GlobalOutlined,
   InfoCircleOutlined,
+  LinkOutlined,
   MoreOutlined,
+  PlusCircleOutlined,
   PlusOutlined,
   QrcodeOutlined,
   ReloadOutlined,
@@ -80,8 +84,8 @@ const ClientBulkAddModal = lazy(() => import('./ClientBulkAddModal'));
 const ClientBulkAdjustModal = lazy(() => import('./ClientBulkAdjustModal'));
 const FilterDrawer = lazy(() => import('./FilterDrawer'));
 const SubLinksModal = lazy(() => import('./SubLinksModal'));
-const BulkAddToGroupModal = lazy(() => import('./BulkAddToGroupModal'));
 const BulkAttachInboundsModal = lazy(() => import('./BulkAttachInboundsModal'));
+const ClientIpsDialog = lazy(() => import('./ClientIpsDialog'));
 const BulkDetachInboundsModal = lazy(() => import('./BulkDetachInboundsModal'));
 const TextModal = lazy(() => import('@/components/feedback/TextModal'));
 const PromptModal = lazy(() => import('@/components/feedback/PromptModal'));
@@ -119,6 +123,8 @@ interface PersistedFilterState {
   searchKey: string;
   filters: ClientFilters;
   sort: string;
+  matchCase: boolean;
+  matchWhole: boolean;
   // The page size resolved on the previous visit. Without it the first list
   // request has to wait for /setting/defaultSettings just to learn how many rows
   // to ask for, which serialises two round trips on every load.
@@ -162,9 +168,18 @@ function readFilterState(): PersistedFilterState {
       },
       sort: typeof raw.sort === 'string' ? raw.sort : '',
       pageSize: typeof raw.pageSize === 'number' && raw.pageSize > 0 ? raw.pageSize : null,
+      matchCase: raw.matchCase === true,
+      matchWhole: raw.matchWhole === true,
     };
   } catch {
-    return { searchKey: '', filters: emptyFilters(), sort: '', pageSize: null };
+    return {
+      searchKey: '',
+      filters: emptyFilters(),
+      sort: '',
+      pageSize: null,
+      matchCase: false,
+      matchWhole: false,
+    };
   }
 }
 
@@ -278,13 +293,13 @@ export default function ClientsPage() {
     bulkAdjust,
     bulkEnable,
     bulkDisable,
-    bulkAddToGroup,
     bulkRemoveFromGroup,
     setGroups,
     setExternalLinks,
     bulkAttach,
     bulkDetach,
     resetTraffic,
+    revokeSub,
     resetAllTraffics,
     delDepleted,
     delOrphans,
@@ -354,8 +369,9 @@ export default function ClientsPage() {
     for (const g of groupCatalog ?? []) map.set(g.id, g.name);
     return map;
   }, [groupCatalog]);
-  const [bulkGroupOpen, setBulkGroupOpen] = useState(false);
   const [bulkAttachOpen, setBulkAttachOpen] = useState(false);
+  // Rebecca "Get IPs" dialog (row action), scoped to one client email.
+  const [ipsEmail, setIpsEmail] = useState<string | null>(null);
   const [bulkDetachOpen, setBulkDetachOpen] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
 
@@ -381,6 +397,10 @@ export default function ClientsPage() {
   );
   const [filters, setFilters] = useState<ClientFilters>(initial.filters);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  // Rebecca search toggles (services-page pattern): Aa = match case,
+  // W = whole word. They ride the paged query to the server.
+  const [matchCase, setMatchCase] = useState(initial.matchCase);
+  const [matchWhole, setMatchWhole] = useState(initial.matchWhole);
 
   const initialSort = SORT_OPTIONS.find((o) => o.value === initial.sort) ?? DEFAULT_SORT;
   const [sortColumn, setSortColumn] = useState<string | null>(initialSort.column);
@@ -420,9 +440,11 @@ export default function ClientsPage() {
         sort: sortValueFor(sortColumn, sortOrder),
         // Only ever persist a size we actually resolved, never the render fallback.
         pageSize: resolvedPageSize,
+        matchCase,
+        matchWhole,
       }),
     );
-  }, [searchKey, filters, sortColumn, sortOrder, resolvedPageSize]);
+  }, [searchKey, filters, sortColumn, sortOrder, resolvedPageSize, matchCase, matchWhole]);
 
   useEffect(() => {
     const handle = window.setTimeout(() => setDebouncedSearch(searchKey), 300);
@@ -431,14 +453,23 @@ export default function ClientsPage() {
 
   // A filter or sort change returns to page 1 — otherwise an empty result set
   // on a high page number leaves the user staring at "no clients".
-  const [pagedFor, setPagedFor] = useState({ debouncedSearch, filters, sortColumn, sortOrder });
+  const [pagedFor, setPagedFor] = useState({
+    debouncedSearch,
+    filters,
+    sortColumn,
+    sortOrder,
+    matchCase,
+    matchWhole,
+  });
   if (
     pagedFor.debouncedSearch !== debouncedSearch ||
     pagedFor.filters !== filters ||
     pagedFor.sortColumn !== sortColumn ||
-    pagedFor.sortOrder !== sortOrder
+    pagedFor.sortOrder !== sortOrder ||
+    pagedFor.matchCase !== matchCase ||
+    pagedFor.matchWhole !== matchWhole
   ) {
-    setPagedFor({ debouncedSearch, filters, sortColumn, sortOrder });
+    setPagedFor({ debouncedSearch, filters, sortColumn, sortOrder, matchCase, matchWhole });
     setCurrentPage(1);
   }
 
@@ -466,6 +497,8 @@ export default function ClientsPage() {
       page: currentPage,
       pageSize: tablePageSize,
       search: debouncedSearch,
+      matchCase,
+      matchWhole,
       filter: filters.buckets.join(','),
       protocol: filters.protocols.join(','),
       inbound: effectiveInboundCsv,
@@ -488,6 +521,8 @@ export default function ClientsPage() {
     currentPage,
     tablePageSize,
     debouncedSearch,
+    matchCase,
+    matchWhole,
     filters,
     effectiveInboundCsv,
     sortColumn,
@@ -720,6 +755,57 @@ export default function ClientsPage() {
     },
     [modal, t, resetTraffic, messageApi],
   );
+
+  // Rebecca row-menu quick actions: one-click +GB / +days through the
+  // bulkAdjust funnel (single email). Its result reports skipped rows
+  // with reasons ("unlimited traffic" / "unlimited expiry"), which the
+  // menu guards already prevent; surface them if they ever slip through.
+  const onQuickAdd = useCallback(
+    async (email: string, addDays: number, addBytes: number) => {
+      const msg = await bulkAdjust([email], addDays, addBytes);
+      if (!msg?.success) {
+        messageApi.error(msg?.msg || t('somethingWentWrong'));
+        return;
+      }
+      const skipped = msg.obj?.skipped ?? [];
+      if (skipped.length > 0) {
+        messageApi.warning(skipped[0]?.reason || t('somethingWentWrong'));
+        return;
+      }
+      messageApi.success(
+        addBytes > 0
+          ? t('pages.clients.toasts.quickTrafficAdded', {
+              email,
+              gb: Math.round(addBytes / (1024 * 1024 * 1024)),
+            })
+          : t('pages.clients.toasts.quickDaysAdded', { email, days: addDays }),
+      );
+    },
+    [bulkAdjust, messageApi, t],
+  );
+
+  const onRevokeSub = useCallback(
+    (email: string) => {
+      const row = rowsByEmail.current.get(email);
+      if (!row) return;
+      modal.confirm({
+        title: t('pages.clients.revokeSubConfirmTitle', { email: row.email }),
+        content: t('pages.clients.revokeSubConfirmContent'),
+        okText: t('pages.clients.revokeSub'),
+        okType: 'danger',
+        cancelText: t('cancel'),
+        onOk: async () => {
+          const msg = await revokeSub(row.email);
+          if (msg?.success) messageApi.success(t('pages.clients.toasts.subRevoked'));
+        },
+      });
+    },
+    [modal, t, revokeSub, messageApi],
+  );
+
+  const onGetIps = useCallback((email: string) => {
+    setIpsEmail(email);
+  }, []);
 
   const onShowInfo = useCallback(
     async (email: string) => {
@@ -1179,6 +1265,19 @@ export default function ClientsPage() {
         ),
       },
       {
+        // Rebecca's Users table shows when the user was created; PW
+        // sorted by createdAt without ever displaying it (wave-1).
+        title: t('pages.clients.createdAt'),
+        key: 'createdAt',
+        width: 130,
+        render: (_v, record) =>
+          record.createdAt ? (
+            IntlUtil.formatDate(record.createdAt, datepicker)
+          ) : (
+            <Typography.Text type="secondary">—</Typography.Text>
+          ),
+      },
+      {
         // Rebecca places the action icons at the end of the row.
         title: t('pages.clients.actions'),
         key: 'actions',
@@ -1187,6 +1286,8 @@ export default function ClientsPage() {
           <ClientRowActions
             email={record.email}
             enable={!!record.enable}
+            totalGB={record.totalGB || 0}
+            expiryTime={record.expiryTime || 0}
             subLink={
               subSettings?.enable && subSettings?.subURI && record.subId
                 ? subSettings.subURI + record.subId
@@ -1199,6 +1300,9 @@ export default function ClientsPage() {
             onDelete={onDelete}
             onToggleEnable={onRowToggleEnable}
             onShowSubLinks={(email) => openSubLinks([email])}
+            onQuickAdd={onQuickAdd}
+            onRevokeSub={onRevokeSub}
+            onGetIps={onGetIps}
           />
         ),
       },
@@ -1218,6 +1322,9 @@ export default function ClientsPage() {
       clientSpeed,
       onRowToggleEnable,
       openSubLinks,
+      onQuickAdd,
+      onRevokeSub,
+      onGetIps,
     ],
   );
 
@@ -1444,6 +1551,29 @@ export default function ClientsPage() {
                           style={{ maxWidth: 320, flex: '1 1 200px' }}
                           aria-label={t('search')}
                         />
+                        <Tooltip title={t('pages.clients.matchCase')}>
+                          <Button
+                            size="small"
+                            type={matchCase ? 'primary' : 'default'}
+                            ghost={matchCase}
+                            aria-pressed={matchCase}
+                            onClick={() => setMatchCase((v) => !v)}
+                          >
+                            Aa
+                          </Button>
+                        </Tooltip>
+                        <Tooltip title={t('pages.clients.matchWholeWord')}>
+                          <Button
+                            size="small"
+                            type={matchWhole ? 'primary' : 'default'}
+                            ghost={matchWhole}
+                            aria-pressed={matchWhole}
+                            onClick={() => setMatchWhole((v) => !v)}
+                            style={{ textDecoration: 'underline' }}
+                          >
+                            W
+                          </Button>
+                        </Tooltip>
                         <Select
                           value={sortValueFor(sortColumn, sortOrder)}
                           aria-label={t('sort')}
@@ -1589,9 +1719,6 @@ export default function ClientsPage() {
                           </Button>
                           <Button size="small" onClick={() => setBulkDetachOpen(true)}>
                             {t('pages.clients.detach')}
-                          </Button>
-                          <Button size="small" onClick={() => setBulkGroupOpen(true)}>
-                            {t('pages.clients.addToGroup')}
                           </Button>
                           <Button size="small" onClick={onBulkUngroup}>
                             {t('pages.clients.ungroup')}
@@ -1857,6 +1984,16 @@ export default function ClientsPage() {
                                               onClick: () => onShowQr(row.email),
                                             },
                                             {
+                                              key: 'getIps',
+                                              label: (
+                                                <>
+                                                  <GlobalOutlined aria-hidden />{' '}
+                                                  {t('pages.clients.getIps')}
+                                                </>
+                                              ),
+                                              onClick: () => onGetIps(row.email),
+                                            },
+                                            {
                                               key: 'reset',
                                               label: (
                                                 <>
@@ -1865,6 +2002,66 @@ export default function ClientsPage() {
                                                 </>
                                               ),
                                               onClick: () => onResetTraffic(row.email),
+                                            },
+                                            {
+                                              key: 'subLinks',
+                                              label: (
+                                                <>
+                                                  <LinkOutlined aria-hidden />{' '}
+                                                  {t('pages.clients.subLinks')}
+                                                </>
+                                              ),
+                                              onClick: () => openSubLinks([row.email]),
+                                            },
+                                            {
+                                              key: 'addTraffic',
+                                              label: (
+                                                <>
+                                                  <PlusCircleOutlined aria-hidden />{' '}
+                                                  {t('pages.clients.addTraffic')}
+                                                </>
+                                              ),
+                                              disabled: !(row.totalGB > 0),
+                                              children: [10, 20, 50].map((gb) => ({
+                                                key: `m-addTraffic-${gb}`,
+                                                label: <span dir="ltr">+{gb} GB</span>,
+                                                onClick: () =>
+                                                  onQuickAdd(
+                                                    row.email,
+                                                    0,
+                                                    gb * 1024 * 1024 * 1024,
+                                                  ),
+                                              })),
+                                            },
+                                            {
+                                              key: 'addDays',
+                                              label: (
+                                                <>
+                                                  <CalendarOutlined aria-hidden />{' '}
+                                                  {t('pages.clients.addDays')}
+                                                </>
+                                              ),
+                                              disabled: !((row.expiryTime || 0) > 0),
+                                              children: [7, 30, 90].map((days) => ({
+                                                key: `m-addDays-${days}`,
+                                                label: (
+                                                  <span dir="ltr">
+                                                    +{days} {t('pages.clients.daysUnit')}
+                                                  </span>
+                                                ),
+                                                onClick: () => onQuickAdd(row.email, days, 0),
+                                              })),
+                                            },
+                                            {
+                                              key: 'revokeSub',
+                                              danger: true,
+                                              label: (
+                                                <>
+                                                  <DisconnectOutlined aria-hidden />{' '}
+                                                  {t('pages.clients.revokeSub')}
+                                                </>
+                                              ),
+                                              onClick: () => onRevokeSub(row.email),
                                             },
                                             {
                                               key: 'edit',
@@ -2015,19 +2212,12 @@ export default function ClientsPage() {
             }}
           />
         </LazyMount>
-        <LazyMount when={bulkGroupOpen}>
-          <BulkAddToGroupModal
-            open={bulkGroupOpen}
-            count={selectedRowKeys.length}
-            groups={allGroups}
-            onOpenChange={setBulkGroupOpen}
-            onSubmit={async (group) => {
-              const msg = await bulkAddToGroup([...selectedRowKeys], group);
-              if (msg?.success) {
-                setSelectedRowKeys([]);
-                return (msg.obj as { affected?: number } | undefined) ?? { affected: 0 };
-              }
-              return null;
+        <LazyMount when={ipsEmail !== null}>
+          <ClientIpsDialog
+            open={ipsEmail !== null}
+            email={ipsEmail}
+            onOpenChange={(open) => {
+              if (!open) setIpsEmail(null);
             }}
           />
         </LazyMount>

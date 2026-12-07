@@ -16,6 +16,7 @@ const HIDEABLE_CLIENT_COLUMNS = [
   'speed',
   'remaining',
   'expiryTime',
+  'createdAt',
 ] as const;
 
 export type HideableClientColumn = (typeof HIDEABLE_CLIENT_COLUMNS)[number];

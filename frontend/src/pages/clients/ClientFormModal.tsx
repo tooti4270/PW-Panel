@@ -171,6 +171,10 @@ const EMPTY: Values = {
   trafficResetDay: 1,
   limitIp: 0,
   limitHwid: 0,
+  speedLimitDown: 0,
+  speedLimitUp: 0,
+  contact: '',
+  autoDeleteDays: 0,
   wgDeviceLimit: 5,
   tgId: 0,
   group: '',
@@ -403,6 +407,10 @@ export default function ClientFormModal({
         trafficResetDay: Number(client.trafficResetDay) || 1,
         limitIp: client.limitIp || 0,
         limitHwid: client.limitHwid || 0,
+        speedLimitDown: client.speedLimitDown || 0,
+        speedLimitUp: client.speedLimitUp || 0,
+        contact: client.contact || '',
+        autoDeleteDays: client.autoDeleteDays || 0,
         wgDeviceLimit: client.wgDeviceLimit || 5,
         tgId: Number(client.tgId) || 0,
         group: client.group || '',
@@ -811,6 +819,10 @@ export default function ClientFormModal({
       trafficResetDay: values.trafficResetDay,
       limitIp: values.limitIp,
       limitHwid: values.limitHwid,
+      speedLimitDown: values.speedLimitDown,
+      speedLimitUp: values.speedLimitUp,
+      contact: values.contact,
+      autoDeleteDays: values.autoDeleteDays,
       tgId: values.tgId,
       group: values.group,
       comment: values.comment,
@@ -853,6 +865,14 @@ export default function ClientFormModal({
       trafficResetDay: Number(values.trafficResetDay) || 1,
       limitIp: Number(values.limitIp) || 0,
       limitHwid: Number(values.limitHwid) || 0,
+      // Per-client speed limits (KB/s; 0 = inherit the inbound default)
+      // plus the Rebecca-parity contact / auto-delete fields. Always
+      // sent: the form is the authoritative writer and clearing a field
+      // must take effect (partial writers are preserved server-side).
+      speedLimitDown: Number(values.speedLimitDown) || 0,
+      speedLimitUp: Number(values.speedLimitUp) || 0,
+      contact: (values.contact || '').trim(),
+      autoDeleteDays: Number(values.autoDeleteDays) || 0,
       tgId: Number(values.tgId) || 0,
       group: values.group,
       comment: values.comment,
@@ -1155,6 +1175,36 @@ export default function ClientFormModal({
                             </span>
                           </Form.Item>
                         </Col>
+                        <Col xs={24} md={12}>
+                          <FormField
+                            name="speedLimitDown"
+                            label={t('pages.clients.speedLimitDown')}
+                            tooltip={t('pages.clients.speedLimitDesc')}
+                            transform={{ output: (v) => Number(v) || 0 }}
+                          >
+                            <InputNumber
+                              min={0}
+                              step={512}
+                              addonAfter="KB/s"
+                              style={{ width: '100%' }}
+                            />
+                          </FormField>
+                        </Col>
+                        <Col xs={24} md={12}>
+                          <FormField
+                            name="speedLimitUp"
+                            label={t('pages.clients.speedLimitUp')}
+                            tooltip={t('pages.clients.speedLimitDesc')}
+                            transform={{ output: (v) => Number(v) || 0 }}
+                          >
+                            <InputNumber
+                              min={0}
+                              step={512}
+                              addonAfter="KB/s"
+                              style={{ width: '100%' }}
+                            />
+                          </FormField>
+                        </Col>
                         {showWireguard && (
                           <Col xs={24} md={12}>
                             <FormField
@@ -1222,6 +1272,16 @@ export default function ClientFormModal({
                             />
                           </Form.Item>
                         </Col>
+                        <Col xs={12} md={6}>
+                          <FormField
+                            name="autoDeleteDays"
+                            label={t('pages.clients.autoDeleteDays')}
+                            tooltip={t('pages.clients.autoDeleteDaysDesc')}
+                            transform={{ output: (v) => Number(v) || 0 }}
+                          >
+                            <InputNumber min={0} max={3650} style={{ width: '100%' }} />
+                          </FormField>
+                        </Col>
                       </Row>
 
                       <Row gutter={16}>
@@ -1265,6 +1325,21 @@ export default function ClientFormModal({
                             <Input />
                           </FormField>
                         </Col>
+                        <Col xs={24} md={12}>
+                          <FormField
+                            name="contact"
+                            label={t('pages.clients.contactNumber')}
+                            transform={{ output: (v) => v ?? '' }}
+                          >
+                            <Input
+                              dir="ltr"
+                              placeholder={t('pages.clients.contactNumberPlaceholder')}
+                            />
+                          </FormField>
+                        </Col>
+                      </Row>
+
+                      <Row gutter={16}>
                         <Col xs={24} md={12}>
                           <FormField
                             name="group"
@@ -1376,7 +1451,7 @@ export default function ClientFormModal({
                           checked={enable}
                           onChange={(v) => methods.setValue('enable', v)}
                         />
-                        <span style={{ marginLeft: 8 }}>{t('enable')}</span>
+                        <span style={{ marginInlineStart: 8 }}>{t('enable')}</span>
                       </Form.Item>
 
                       <Form.Item>
@@ -1385,7 +1460,7 @@ export default function ClientFormModal({
                           checked={!!emergencyEnabled}
                           onChange={onEmergencyToggle}
                         />
-                        <span style={{ marginLeft: 8 }}>{t('pages.clients.emergencyEnabled')}</span>
+                        <span style={{ marginInlineStart: 8 }}>{t('pages.clients.emergencyEnabled')}</span>
                       </Form.Item>
                     </>
                   ),

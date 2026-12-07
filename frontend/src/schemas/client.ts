@@ -38,6 +38,12 @@ export const ClientRecordSchema = z
     expiryTime: z.number().optional(),
     limitIp: z.number().optional(),
     limitHwid: z.number().optional(),
+    // Per-client speed limits (KB/s per direction, 0 = inherit) and the
+    // Rebecca-parity contact / auto-delete-after-expiry fields.
+    speedLimitDown: z.number().optional(),
+    speedLimitUp: z.number().optional(),
+    contact: z.string().optional(),
+    autoDeleteDays: z.number().optional(),
     tgId: z.union([z.number(), z.string()]).optional(),
     group: z.string().optional(),
     comment: z.string().optional(),
@@ -364,6 +370,10 @@ export const ClientFormSchema = z.object({
   trafficResetDay: z.number().int().min(1).max(31),
   limitIp: z.number().int().min(0),
   limitHwid: z.number().int().min(0),
+  speedLimitDown: z.number().int().min(0).optional(),
+  speedLimitUp: z.number().int().min(0).optional(),
+  contact: z.string().optional(),
+  autoDeleteDays: z.number().int().min(0).max(3650).optional(),
   tgId: z.number().int().min(0),
   group: z.string(),
   comment: z.string(),

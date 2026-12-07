@@ -2,13 +2,17 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dropdown, Popover, Space, Tag, Tooltip } from 'antd';
 import {
+  CalendarOutlined,
   CheckCircleOutlined,
   CheckOutlined,
   DeleteOutlined,
+  DisconnectOutlined,
   EditOutlined,
+  GlobalOutlined,
   InfoCircleOutlined,
   LinkOutlined,
   MoreOutlined,
+  PlusCircleOutlined,
   QrcodeOutlined,
   RetweetOutlined,
   StopOutlined,
@@ -19,10 +23,21 @@ import type { InboundOption } from '@/hooks/useClients';
 
 const ICON_BUTTON_STYLE = { fontSize: 16 } as const;
 
+// Rebecca's quick-add steps (user-row-actions.tsx TRAFFIC_STEPS_GB /
+// EXPIRY_STEPS_DAYS).
+export const QUICK_TRAFFIC_STEPS_GB = [10, 20, 50] as const;
+export const QUICK_EXPIRY_STEPS_DAYS = [7, 30, 90] as const;
+
 interface ClientRowActionsProps {
   email: string;
   enable: boolean;
   subLink: string | null;
+  // Row quota/expiry for the quick-add guards: an unlimited quota has no
+  // counter to raise and a never-expiring (or not-yet-started) client has
+  // no date to move — Rebecca disables the submenus in exactly those
+  // cases, and the backend bulkAdjust skips them as a second line.
+  totalGB: number;
+  expiryTime: number;
   onShowQr: (email: string) => void;
   onShowInfo: (email: string) => void;
   onResetTraffic: (email: string) => void;
@@ -30,6 +45,9 @@ interface ClientRowActionsProps {
   onDelete: (email: string) => void;
   onToggleEnable: (email: string, next: boolean) => void;
   onShowSubLinks: (email: string) => void;
+  onQuickAdd: (email: string, addDays: number, addBytes: number) => void;
+  onRevokeSub: (email: string) => void;
+  onGetIps: (email: string) => void;
 }
 
 // Rebecca-style row actions (mirrors Rebecca's Users table ActionButtons):
@@ -42,6 +60,8 @@ export const ClientRowActions = memo(function ClientRowActions({
   email,
   enable,
   subLink,
+  totalGB,
+  expiryTime,
   onShowQr,
   onShowInfo,
   onResetTraffic,
@@ -49,6 +69,9 @@ export const ClientRowActions = memo(function ClientRowActions({
   onDelete,
   onToggleEnable,
   onShowSubLinks,
+  onQuickAdd,
+  onRevokeSub,
+  onGetIps,
 }: ClientRowActionsProps) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
@@ -137,6 +160,12 @@ export const ClientRowActions = memo(function ClientRowActions({
         menu={{
           items: [
             {
+              key: 'getIps',
+              icon: <GlobalOutlined aria-hidden />,
+              label: t('pages.clients.getIps'),
+              onClick: () => onGetIps(email),
+            },
+            {
               key: 'resetTraffic',
               icon: <RetweetOutlined aria-hidden />,
               label: t('pages.inbounds.resetTraffic'),
@@ -147,6 +176,39 @@ export const ClientRowActions = memo(function ClientRowActions({
               icon: <LinkOutlined aria-hidden />,
               label: t('pages.clients.subLinks'),
               onClick: () => onShowSubLinks(email),
+            },
+            {
+              key: 'addTraffic',
+              icon: <PlusCircleOutlined aria-hidden />,
+              label: t('pages.clients.addTraffic'),
+              disabled: !(totalGB > 0),
+              children: QUICK_TRAFFIC_STEPS_GB.map((gb) => ({
+                key: `addTraffic-${gb}`,
+                label: <span dir="ltr">+{gb} GB</span>,
+                onClick: () => onQuickAdd(email, 0, gb * 1024 * 1024 * 1024),
+              })),
+            },
+            {
+              key: 'addDays',
+              icon: <CalendarOutlined aria-hidden />,
+              label: t('pages.clients.addDays'),
+              disabled: !(expiryTime > 0),
+              children: QUICK_EXPIRY_STEPS_DAYS.map((days) => ({
+                key: `addDays-${days}`,
+                label: (
+                  <span dir="ltr">
+                    +{days} {t('pages.clients.daysUnit')}
+                  </span>
+                ),
+                onClick: () => onQuickAdd(email, days, 0),
+              })),
+            },
+            {
+              key: 'revokeSub',
+              icon: <DisconnectOutlined aria-hidden />,
+              label: t('pages.clients.revokeSub'),
+              danger: true,
+              onClick: () => onRevokeSub(email),
             },
             { type: 'divider' as const },
             enable

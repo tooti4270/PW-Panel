@@ -74,6 +74,9 @@ export interface ClientQueryParams {
   group?: string;
   // §7a: admin opt-in to see reseller-owned customers (hidden by default).
   showResellerClients?: boolean;
+  // Rebecca search toggles (wave-1 clients): case-sensitive / whole-word.
+  matchCase?: boolean;
+  matchWhole?: boolean;
 }
 
 const DEFAULT_QUERY: ClientQueryParams = { page: 1, pageSize: 25 };
@@ -133,6 +136,8 @@ function buildQS(p: ClientQueryParams): string {
   if (p.hasComment) sp.set('hasComment', p.hasComment);
   if (p.group) sp.set('group', p.group);
   if (p.showResellerClients) sp.set('showResellerClients', '1');
+  if (p.matchCase) sp.set('matchCase', '1');
+  if (p.matchWhole) sp.set('matchWhole', '1');
   return sp.toString();
 }
 
@@ -539,6 +544,16 @@ export function useClients(options: UseClientsOptions = {}) {
     },
   });
 
+  // Wave-1 clients: regenerate the subscription token; the response
+  // carries the new subId and every old sub link stops resolving.
+  const revokeSubMut = useMutation({
+    mutationFn: (email: string) =>
+      HttpUtil.post(`/panel/api/clients/revokeSub/${encodeURIComponent(email)}`),
+    onSuccess: (msg) => {
+      if (msg?.success) invalidateAll();
+    },
+  });
+
   const resetAllTrafficsMut = useMutation({
     mutationFn: () => HttpUtil.post('/panel/api/clients/resetAllTraffics'),
     onSuccess: (msg) => {
@@ -714,6 +729,13 @@ export function useClients(options: UseClientsOptions = {}) {
       return resetTrafficMut.mutateAsync(client.email);
     },
     [resetTrafficMut],
+  );
+  const revokeSub = useCallback(
+    (email: string) => {
+      if (!email) return Promise.resolve(null as unknown as Msg<{ subId: string }>);
+      return revokeSubMut.mutateAsync(email) as Promise<Msg<{ subId: string }>>;
+    },
+    [revokeSubMut],
   );
   const resetAllTraffics = useCallback(
     () => resetAllTrafficsMut.mutateAsync(),
@@ -922,6 +944,7 @@ export function useClients(options: UseClientsOptions = {}) {
     detach,
     bulkDetach,
     resetTraffic,
+    revokeSub,
     resetAllTraffics,
     delDepleted,
     delOrphans,
