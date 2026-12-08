@@ -493,8 +493,10 @@ export interface Client {
   allowedIPs?: string[];
   allowedIPsByInbound?: Record<number, string[]>;
   auth?: string;
+  autoDeleteDays?: number;
   clientHostRuleIds?: number[];
   comment: string;
+  contact?: string;
   created_at?: number;
   email: string;
   emergencyEnabled?: boolean;
@@ -574,8 +576,10 @@ export interface ClientRecord {
   adTag: string;
   allowedIPs: string;
   auth: string;
+  autoDeleteDays: number;
   clientHostRuleIds?: number[];
   comment: string;
+  contact: string;
   createdAt: number;
   email: string;
   emergencyEnabled: boolean;
@@ -1046,6 +1050,8 @@ export interface Node {
   lastHeartbeat: number;
   latencyMs: number;
   memPct: number;
+  memTotal: number;
+  memUsed: number;
   multiplier: number;
   name: string;
   netDown: number;
@@ -1072,7 +1078,9 @@ export interface Node {
   unavailableMetrics?: string[];
   updatedAt: number;
   uptimeSecs: number;
+  usedDown: number;
   usedTraffic: number;
+  usedUp: number;
   xrayError: string;
   xrayState: string;
   xrayVersion: string;
@@ -1190,7 +1198,10 @@ export interface NodeView {
   lastError: string;
   lastHeartbeat: number;
   latencyMs: number;
+  limited: boolean;
   memPct: number;
+  memTotal: number;
+  memUsed: number;
   multiplier: number;
   name: string;
   netDown: number;
@@ -1217,7 +1228,9 @@ export interface NodeView {
   unavailableMetrics?: string[];
   updatedAt: number;
   uptimeSecs: number;
+  usedDown: number;
   usedTraffic: number;
+  usedUp: number;
   xrayError: string;
   xrayState: string;
   xrayVersion: string;
@@ -1263,6 +1276,8 @@ export interface ProbeResultUI {
   error: string;
   latencyMs: number;
   memPct: number;
+  memTotal: number;
+  memUsed: number;
   panelVersion: string;
   status: string;
   unavailableMetrics?: string[];
@@ -1489,16 +1504,23 @@ export interface TuicServerSettings {
 }
 
 export interface User {
+  autoDisabled: boolean;
   createdBy: number;
+  dataLimitBytes: number;
+  deleted: boolean;
+  disabledReason: string;
   enable: boolean;
+  expireAt: number;
   id: number;
   isReseller: boolean;
   isSuperAdmin: boolean;
   nickname: string;
   password: string;
   profileId: number;
+  trafficLimitMode: string;
   twoFactorEnable: boolean;
   username: string;
+  usersLimit: number;
 }
 
 export interface WireguardDevice {

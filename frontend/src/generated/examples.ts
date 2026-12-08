@@ -502,11 +502,13 @@ export const EXAMPLES: Record<string, unknown> = {
     ],
     "allowedIPsByInbound": {},
     "auth": "",
+    "autoDeleteDays": 0,
     "clientHostRuleIds": [
       1,
       2
     ],
     "comment": "",
+    "contact": "",
     "created_at": 0,
     "email": "",
     "emergencyEnabled": false,
@@ -635,11 +637,13 @@ export const EXAMPLES: Record<string, unknown> = {
     "adTag": "",
     "allowedIPs": "",
     "auth": "",
+    "autoDeleteDays": 0,
     "clientHostRuleIds": [
       1,
       2
     ],
     "comment": "",
+    "contact": "",
     "createdAt": 0,
     "email": "",
     "emergencyEnabled": false,
@@ -1194,6 +1198,8 @@ export const EXAMPLES: Record<string, unknown> = {
     "lastHeartbeat": 1700000000,
     "latencyMs": 42,
     "memPct": 45.1,
+    "memTotal": 4294967296,
+    "memUsed": 536870912,
     "multiplier": 0,
     "name": "de-fra-1",
     "netDown": 2097152,
@@ -1222,7 +1228,9 @@ export const EXAMPLES: Record<string, unknown> = {
     ],
     "updatedAt": 1700000000,
     "uptimeSecs": 86400,
+    "usedDown": 0,
     "usedTraffic": 0,
+    "usedUp": 0,
     "xrayError": "",
     "xrayState": "",
     "xrayVersion": "25.10.31"
@@ -1369,7 +1377,10 @@ export const EXAMPLES: Record<string, unknown> = {
     "lastError": "",
     "lastHeartbeat": 1700000000,
     "latencyMs": 42,
+    "limited": false,
     "memPct": 45.2,
+    "memTotal": 4294967296,
+    "memUsed": 536870912,
     "multiplier": 1,
     "name": "edge-1",
     "netDown": 1048576,
@@ -1398,7 +1409,9 @@ export const EXAMPLES: Record<string, unknown> = {
     ],
     "updatedAt": 1700003600,
     "uptimeSecs": 86400,
+    "usedDown": 0,
     "usedTraffic": 0,
+    "usedUp": 0,
     "xrayError": "",
     "xrayState": "running",
     "xrayVersion": "25.10.31"
@@ -1439,6 +1452,8 @@ export const EXAMPLES: Record<string, unknown> = {
     "error": "",
     "latencyMs": 42,
     "memPct": 45.2,
+    "memTotal": 4294967296,
+    "memUsed": 536870912,
     "panelVersion": "v3.x.x",
     "status": "online",
     "unavailableMetrics": [
@@ -1712,16 +1727,23 @@ export const EXAMPLES: Record<string, unknown> = {
     "zero_rtt_handshake": false
   },
   "User": {
+    "autoDisabled": false,
     "createdBy": 0,
+    "dataLimitBytes": 0,
+    "deleted": false,
+    "disabledReason": "",
     "enable": false,
+    "expireAt": 0,
     "id": 0,
     "isReseller": false,
     "isSuperAdmin": false,
     "nickname": "",
     "password": "",
     "profileId": 0,
+    "trafficLimitMode": "",
     "twoFactorEnable": false,
-    "username": ""
+    "username": "",
+    "usersLimit": 0
   },
   "WireguardDevice": {
     "allowedIPs": [

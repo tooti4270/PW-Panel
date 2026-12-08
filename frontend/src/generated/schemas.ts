@@ -2060,6 +2060,9 @@ export const SCHEMAS: Record<string, unknown> = {
         "description": "Auth password (Hysteria)",
         "type": "string"
       },
+      "autoDeleteDays": {
+        "type": "integer"
+      },
       "clientHostRuleIds": {
         "description": "ClientHostRuleIds binds the client to these host rules, one link each; nil preserves, empty\nclears, and bindings with no usable host leave that inbound out of the subscription.",
         "example": [
@@ -2073,6 +2076,10 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "comment": {
         "description": "Client comment",
+        "type": "string"
+      },
+      "contact": {
+        "description": "Rebecca parity (wave-1 clients): a free-form contact number and an\nauto-delete delay — the client is deleted AutoDeleteDays days after\nits expiry time passes (0 = never auto-delete). Both ride the\nstandard client identity like Comment; the persisted values live on\nClientRecord.",
         "type": "string"
       },
       "created_at": {
@@ -2430,6 +2437,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "auth": {
         "type": "string"
       },
+      "autoDeleteDays": {
+        "type": "integer"
+      },
       "clientHostRuleIds": {
         "example": [
           1,
@@ -2441,6 +2451,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "array"
       },
       "comment": {
+        "type": "string"
+      },
+      "contact": {
+        "description": "Rebecca parity (wave-1 clients): contact number + auto-delete delay\nin days after expiry (0 = never). See Client.Contact.",
         "type": "string"
       },
       "createdAt": {
@@ -2585,7 +2599,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "adTag",
       "allowedIPs",
       "auth",
+      "autoDeleteDays",
       "comment",
+      "contact",
       "createdAt",
       "email",
       "emergencyEnabled",
@@ -4571,6 +4587,17 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": 45.1,
         "type": "number"
       },
+      "memTotal": {
+        "example": 4294967296,
+        "format": "int64",
+        "type": "integer"
+      },
+      "memUsed": {
+        "description": "MemUsed/MemTotal are the byte counts behind MemPct, reported by a\npanel-kind node's status document (mem.current/mem.total). Agent\nnodes report no memory at all, so both stay 0 there and the UI\nhides the byte readout (graceful absence).",
+        "example": 536870912,
+        "format": "int64",
+        "type": "integer"
+      },
       "multiplier": {
         "description": "Multiplier is the agent node's traffic coefficient, 1–100: every\nbyte the agent reports is counted Multiplier times when the sync\nfolds it. 1 counts raw. The node DataLimit quota is charged with\nRAW bytes, never multiplied.",
         "type": "integer"
@@ -4590,6 +4617,7 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "integer"
       },
       "note": {
+        "description": "Note is the legacy agent-only free-text field. It is folded into\nRemark at the service layer (service.mergeNodeRemark) and by the\nmergeNodeNoteIntoRemark backfill; the column survives only so old\nrows and old API clients keep working. New writes leave it empty.",
         "type": "string"
       },
       "onlineCount": {
@@ -4690,7 +4718,16 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "type": "integer"
       },
+      "usedDown": {
+        "format": "int64",
+        "type": "integer"
+      },
       "usedTraffic": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "usedUp": {
+        "description": "UsedUp/UsedDown are the directional split of UsedTraffic. The agent\nreports up/down separately (xray.Traffic), so the sync charges the\nsplit alongside the total. Rows charged before the split existed\ncarry their volume in UsedTraffic only (split stays 0).",
         "format": "int64",
         "type": "integer"
       },
@@ -4738,6 +4775,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "lastHeartbeat",
       "latencyMs",
       "memPct",
+      "memTotal",
+      "memUsed",
       "multiplier",
       "name",
       "netDown",
@@ -4761,7 +4800,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "tlsVerifyMode",
       "updatedAt",
       "uptimeSecs",
+      "usedDown",
       "usedTraffic",
+      "usedUp",
       "xrayError",
       "xrayState",
       "xrayVersion"
@@ -5291,9 +5332,24 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": 42,
         "type": "integer"
       },
+      "limited": {
+        "description": "Limited is the derived quota state: DataLimit \u003e 0 and the charged\nUsedTraffic has reached it. When a limited node is otherwise\nonline, Status is reported as \"limited\" (Rebecca's third state).",
+        "example": false,
+        "type": "boolean"
+      },
       "memPct": {
         "example": 45.2,
         "type": "number"
+      },
+      "memTotal": {
+        "example": 4294967296,
+        "format": "int64",
+        "type": "integer"
+      },
+      "memUsed": {
+        "example": 536870912,
+        "format": "int64",
+        "type": "integer"
       },
       "multiplier": {
         "example": 1,
@@ -5314,6 +5370,7 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "integer"
       },
       "note": {
+        "description": "Note is kept for API compatibility only: it carries the same\nmerged value as Remark since the remark/note merge (wave-1).",
         "type": "string"
       },
       "onlineCount": {
@@ -5399,7 +5456,17 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "type": "integer"
       },
+      "usedDown": {
+        "example": 0,
+        "format": "int64",
+        "type": "integer"
+      },
       "usedTraffic": {
+        "example": 0,
+        "format": "int64",
+        "type": "integer"
+      },
+      "usedUp": {
         "example": 0,
         "format": "int64",
         "type": "integer"
@@ -5450,7 +5517,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "lastError",
       "lastHeartbeat",
       "latencyMs",
+      "limited",
       "memPct",
+      "memTotal",
+      "memUsed",
       "multiplier",
       "name",
       "netDown",
@@ -5474,7 +5544,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "tlsVerifyMode",
       "updatedAt",
       "uptimeSecs",
+      "usedDown",
       "usedTraffic",
+      "usedUp",
       "xrayError",
       "xrayState",
       "xrayVersion"
@@ -5648,6 +5720,16 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": 45.2,
         "type": "number"
       },
+      "memTotal": {
+        "example": 4294967296,
+        "format": "int64",
+        "type": "integer"
+      },
+      "memUsed": {
+        "example": 536870912,
+        "format": "int64",
+        "type": "integer"
+      },
       "panelVersion": {
         "example": "v3.x.x",
         "type": "string"
@@ -5684,6 +5766,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "error",
       "latencyMs",
       "memPct",
+      "memTotal",
+      "memUsed",
       "panelVersion",
       "status",
       "uptimeSecs",
@@ -6637,11 +6721,30 @@ export const SCHEMAS: Record<string, unknown> = {
   "User": {
     "description": "User represents a user account in the PW-Panel panel.",
     "properties": {
+      "autoDisabled": {
+        "type": "boolean"
+      },
       "createdBy": {
         "type": "integer"
       },
+      "dataLimitBytes": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "deleted": {
+        "description": "Deleted is the soft-delete flag: the row, its wallet profile and its\nledger history stay; the account can no longer log in (Enable is\nalso cleared and LoginEpoch bumped, revoking sessions) and it is\nhidden from the admin/reseller lists.",
+        "type": "boolean"
+      },
+      "disabledReason": {
+        "type": "string"
+      },
       "enable": {
         "type": "boolean"
+      },
+      "expireAt": {
+        "description": "Wave-1 admin lifecycle (Rebecca parity; plain admins only — resellers\nare governed by their wallet cutoff, the super admin is exempt).\nExpireAt is unix SECONDS, 0 = never. UsersLimit / DataLimitBytes are\nglobal caps over the admin's attributed clients (0 = unlimited);\nTrafficLimitMode picks which counter DataLimitBytes reads: \"used\"\n(live usage) or \"created\" (sum of client quotas). DisabledReason is\nthe system-set reason shown on the admins table while the lifecycle\nholds the admin down (\"\" = not lifecycle-disabled). AutoDisabled +\nLifecycleClients/LifecycleHadLogin are the reconciler's restore\nbookkeeping, mirroring ResellerProfile's cutoff fields.",
+        "format": "int64",
+        "type": "integer"
       },
       "id": {
         "type": "integer"
@@ -6662,24 +6765,37 @@ export const SCHEMAS: Record<string, unknown> = {
       "profileId": {
         "type": "integer"
       },
+      "trafficLimitMode": {
+        "type": "string"
+      },
       "twoFactorEnable": {
         "type": "boolean"
       },
       "username": {
         "type": "string"
+      },
+      "usersLimit": {
+        "type": "integer"
       }
     },
     "required": [
+      "autoDisabled",
       "createdBy",
+      "dataLimitBytes",
+      "deleted",
+      "disabledReason",
       "enable",
+      "expireAt",
       "id",
       "isReseller",
       "isSuperAdmin",
       "nickname",
       "password",
       "profileId",
+      "trafficLimitMode",
       "twoFactorEnable",
-      "username"
+      "username",
+      "usersLimit"
     ],
     "type": "object"
   },
