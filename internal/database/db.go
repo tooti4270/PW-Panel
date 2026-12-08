@@ -4252,7 +4252,13 @@ func mergeNodeNoteIntoRemark(db *gorm.DB) error {
 	}
 	if err := db.Exec(`UPDATE nodes SET remark = remark || '; ' || note, note = ''
 		WHERE note IS NOT NULL AND note != ''
-		AND remark IS NOT NULL AND remark != ''`).Error; err != nil {
+		AND remark IS NOT NULL AND remark != '' AND remark != note`).Error; err != nil {
+		return err
+	}
+	// remark == note: nothing to append (mergeNodeRemark dedups the same
+	// way on the write path); just clear the legacy column.
+	if err := db.Exec(`UPDATE nodes SET note = ''
+		WHERE note IS NOT NULL AND note != '' AND remark = note`).Error; err != nil {
 		return err
 	}
 	return nil

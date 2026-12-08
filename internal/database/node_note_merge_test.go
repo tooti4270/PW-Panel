@@ -23,6 +23,7 @@ func TestMergeNodeNoteIntoRemark(t *testing.T) {
 		{Name: "both", Remark: "edge", Note: "agent note"},
 		{Name: "note-only", Note: "moved"},
 		{Name: "remark-only", Remark: "kept"},
+		{Name: "same", Remark: "dup", Note: "dup"},
 		{Name: "neither"},
 	}
 	for _, r := range rows {
@@ -41,6 +42,7 @@ func TestMergeNodeNoteIntoRemark(t *testing.T) {
 		"both":        {"edge; agent note", ""},
 		"note-only":   {"moved", ""},
 		"remark-only": {"kept", ""},
+		"same":        {"dup", ""},
 		"neither":     {"", ""},
 	}
 	var got []*model.Node
