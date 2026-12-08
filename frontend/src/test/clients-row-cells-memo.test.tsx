@@ -105,6 +105,8 @@ describe('clients table row cells', () => {
               email="alice@x"
               enable
               subLink={null}
+              totalGB={0}
+              expiryTime={0}
               onShowQr={onShowQr}
               onShowInfo={noop}
               onResetTraffic={noop}
@@ -112,6 +114,9 @@ describe('clients table row cells', () => {
               onDelete={noop}
               onToggleEnable={noop}
               onShowSubLinks={noop}
+              onQuickAdd={noop}
+              onRevokeSub={noop}
+              onGetIps={noop}
             />
           );
         }}
