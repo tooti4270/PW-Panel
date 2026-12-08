@@ -2021,7 +2021,7 @@ export default function ClientsPage() {
                                                   {t('pages.clients.addTraffic')}
                                                 </>
                                               ),
-                                              disabled: !(row.totalGB > 0),
+                                              disabled: !((row.totalGB || 0) > 0),
                                               children: [10, 20, 50].map((gb) => ({
                                                 key: `m-addTraffic-${gb}`,
                                                 label: <span dir="ltr">+{gb} GB</span>,
