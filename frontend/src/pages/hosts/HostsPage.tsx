@@ -351,14 +351,24 @@ export default function HostsPage() {
                         >
                           {!isMobile && t('refresh')}
                         </Button>
-                        <Button
-                          type="primary"
-                          icon={<PlusOutlined aria-hidden />}
-                          onClick={onAdd}
-                          disabled={inboundOptions.length === 0}
+                        <Tooltip
+                          title={
+                            inboundOptions.length === 0
+                              ? t('pages.hosts.addHostNoInbounds')
+                              : ''
+                          }
                         >
-                          {!isMobile && t('pages.hosts.addHost')}
-                        </Button>
+                          <span>
+                            <Button
+                              type="primary"
+                              icon={<PlusOutlined aria-hidden />}
+                              onClick={onAdd}
+                              disabled={inboundOptions.length === 0}
+                            >
+                              {!isMobile && t('pages.hosts.addHost')}
+                            </Button>
+                          </span>
+                        </Tooltip>
                       </div>
                     </Card>
                   </Col>

@@ -1419,6 +1419,7 @@
       "matchCase": "Match case",
       "matchWholeWord": "Match whole word",
       "addHost": "Add Host",
+      "addHostNoInbounds": "Create an inbound first — a host must belong to an inbound",
       "editHost": "Edit Host",
       "selectInbound": "Select an inbound",
       "selectedCount": "{count} selected",
