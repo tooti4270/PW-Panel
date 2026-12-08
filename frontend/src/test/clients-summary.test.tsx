@@ -33,6 +33,7 @@ describe('client summary always reflects the server, never a client_stats recomp
     depletedCount: 0,
     expiringCount: 0,
     deactiveCount: 0,
+    expiredCount: 0,
     online: [],
     depleted: [],
     expiring: [],
