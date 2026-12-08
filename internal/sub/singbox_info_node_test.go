@@ -129,7 +129,7 @@ func TestSubSingbox_InfoNode_Depleted(t *testing.T) {
 
 func TestSubSingbox_InfoNode_Disabled(t *testing.T) {
 	setupInfoNodeTestDB(t)
-	seedSingboxStateClient(t, "sub-sb-dis", "dis@test.com", false, 0, 0, 0)
+	seedSingboxStateClient(t, "sub-sb-dis", "dis@test.com", false, 0, 0, 0, 0)
 
 	sub := NewSubService("{{INBOUND}}")
 	sub.subInfoNodeEnable = true
