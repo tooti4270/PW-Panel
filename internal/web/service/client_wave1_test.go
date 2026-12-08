@@ -53,8 +53,14 @@ func TestRevokeSubscriptionRotatesToken(t *testing.T) {
 	if len(news) != 1 || news[0].Email != "revoke@x" {
 		t.Fatalf("new subId resolves to %v, want revoke@x only", news)
 	}
-	// The inbound settings JSON carries the new token too.
-	ibClients, err := inboundSvc.GetClients(ib)
+	// The inbound settings JSON carries the new token too. (Reload the
+	// inbound first: GetClients parses the passed object's Settings, and
+	// the seeded ib still holds the pre-revoke settings string.)
+	freshIb, err := inboundSvc.GetInbound(ib.Id)
+	if err != nil {
+		t.Fatalf("GetInbound: %v", err)
+	}
+	ibClients, err := inboundSvc.GetClients(freshIb)
 	if err != nil {
 		t.Fatalf("GetClients: %v", err)
 	}
