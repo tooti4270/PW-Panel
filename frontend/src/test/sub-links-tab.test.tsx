@@ -9,6 +9,7 @@ import { renderWithProviders } from './test-utils';
 const SUB_URL = 'https://vpn.example.com/sub/abc';
 const JSON_URL = 'https://vpn.example.com/json/abc';
 const CLASH_URL = 'https://vpn.example.com/clash/abc';
+const SINGBOX_URL = 'https://vpn.example.com/singbox/abc';
 
 function expectedQrMarkup(value: string): string {
   const { container, unmount } = render(
@@ -33,6 +34,7 @@ describe('SubLinksTab inline QR card', () => {
         subUrl={SUB_URL}
         subJsonUrl={JSON_URL}
         subClashUrl={CLASH_URL}
+        subSingboxUrl={SINGBOX_URL}
         format="raw"
         onCopy={vi.fn()}
       />,
@@ -61,6 +63,7 @@ describe('SubLinksTab inline QR card', () => {
         subUrl={SUB_URL}
         subJsonUrl={JSON_URL}
         subClashUrl={CLASH_URL}
+        subSingboxUrl={SINGBOX_URL}
         format={format}
         onCopy={vi.fn()}
       />,
@@ -72,7 +75,14 @@ describe('SubLinksTab inline QR card', () => {
 
   it('offers no switcher when only the raw subscription is enabled', () => {
     const view = renderWithProviders(
-      <SubLinksTab subUrl={SUB_URL} subJsonUrl="" subClashUrl="" format="raw" onCopy={vi.fn()} />,
+      <SubLinksTab
+        subUrl={SUB_URL}
+        subJsonUrl=""
+        subClashUrl=""
+        subSingboxUrl=""
+        format="raw"
+        onCopy={vi.fn()}
+      />,
     );
 
     const card = view.container.querySelector('.sub-qr-card') as HTMLElement;
