@@ -29,7 +29,11 @@ func TestGetFactoryDefaultsExposesBrowserSafeKeys(t *testing.T) {
 	}{
 		{key: "webPort", want: "2053"},
 		{key: "subPort", want: "2096"},
-		{key: restartOnDepletedKey, want: "true"},
+		// restartXrayOnClientDepleted is intentionally absent: wave 1
+		// removed its AllSetting field, so it is no longer a factory
+		// default — a missing row means "inherit the disable switch"
+		// (see GetRestartXrayOnClientDepleted and
+		// TestDepletionSettingInheritsDisableUnlessExplicitlyStored).
 		{key: nodeFetchTimeoutKey, want: "4"},
 	}
 	for _, tc := range tests {
