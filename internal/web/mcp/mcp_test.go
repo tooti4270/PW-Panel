@@ -6,9 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -103,27 +100,6 @@ func (p *testPanel) callTool(t *testing.T, name string, args map[string]any) (st
 	return b.String(), res.IsError
 }
 
-// documentedRoutes parses endpoints.ts, the registry TestRouteRegistryContract
-// pins to the real router, into method -> path patterns.
-func documentedRoutes(t *testing.T) map[string][]*regexp.Regexp {
-	t.Helper()
-	src, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend", "src", "pages", "api-docs", "endpoints.ts"))
-	if err != nil {
-		t.Fatalf("read endpoints.ts: %v", err)
-	}
-	entry := regexp.MustCompile(`method:\s*'([A-Z]+)',\s*\n?\s*path:\s*'([^']+)'`)
-	param := regexp.MustCompile(`:[A-Za-z]+`)
-	routes := map[string][]*regexp.Regexp{}
-	for _, m := range entry.FindAllStringSubmatch(string(src), -1) {
-		pattern := "^" + param.ReplaceAllString(regexp.QuoteMeta(m[2]), `[^/]+`) + "$"
-		routes[m[1]] = append(routes[m[1]], regexp.MustCompile(pattern))
-	}
-	if len(routes["GET"]) < 10 {
-		t.Fatalf("parsed only %d GET routes from endpoints.ts; the entry regexp no longer matches", len(routes["GET"]))
-	}
-	return routes
-}
-
 func allToolCases() []toolCase {
 	var cases []toolCase
 	for _, group := range [][]toolCase{coreToolCases, inboundToolCases, clientToolCases, serverToolCases, panelToolCases} {
@@ -151,10 +127,15 @@ var coreToolCases = []toolCase{
 	},
 }
 
-// TestToolsHitDocumentedRoutes catches a tool aimed at a route or method the
-// panel does not serve, a wrong base path, and a tool shipped without a case.
-func TestToolsHitDocumentedRoutes(t *testing.T) {
-	routes := documentedRoutes(t)
+// TestToolsHitExpectedRoutes catches a tool sending the wrong method, path,
+// body or auth for its route, a wrong base path, and a tool shipped without
+// a case. That each target route actually exists on the panel is pinned by
+// TestRouteRegistryContract (package web), which diffs the real router
+// against the runtime-generated OpenAPI spec both ways; the hand-written
+// endpoints.ts catalog this test used to parse was removed in wave 1, and
+// package mcp cannot import the router or spec generator (controller
+// imports mcp).
+func TestToolsHitExpectedRoutes(t *testing.T) {
 	p := newTestPanel(t)
 
 	covered := map[string]bool{"get_openapi_spec": true}
@@ -183,13 +164,6 @@ func TestToolsHitDocumentedRoutes(t *testing.T) {
 			// The encoding must match the handler's binding (PostForm vs ShouldBindJSON), not just the bytes.
 			if want := wantContentType(tc.wantBody); tc.wantBody != "" && got.contentType != want {
 				t.Fatalf("Content-Type %q, want %q", got.contentType, want)
-			}
-			documented := false
-			for _, re := range routes[got.method] {
-				documented = documented || re.MatchString(apiPath)
-			}
-			if !documented {
-				t.Fatalf("%s %s is not a route in endpoints.ts", got.method, apiPath)
 			}
 		})
 	}
