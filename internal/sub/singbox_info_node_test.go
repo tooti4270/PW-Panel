@@ -47,6 +47,16 @@ func seedSingboxStateClient(t *testing.T, subId, email string, enable bool, expi
 	if err := db.Create(rec).Error; err != nil {
 		t.Fatal(err)
 	}
+	if !enable {
+		// ClientRecord.Enable carries gorm:"default:true", so Create
+		// drops the zero value and the DB default (enabled) wins; force
+		// the disabled state with an explicit update, as the panel's
+		// own disable path does.
+		if err := db.Model(&model.ClientRecord{}).Where("id = ?", rec.Id).
+			Update("enable", false).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := db.Create(&model.ClientInbound{InboundId: 1, ClientId: 1}).Error; err != nil {
 		t.Fatal(err)
 	}
